@@ -40,6 +40,7 @@ import { discussionProgress } from '@/app/utils/discussion-progress';
 import Link from 'next/link';
 import { UIControlsProvider, useUIControls } from './context/UIControlsContext';
 import React from 'react';
+import { usePresence } from './use-presence';
 import { useGamePulse, type GamePulse } from './use-game-pulse';
 
 // How long a screen that follows another one waits for the next change before it takes the
@@ -270,7 +271,10 @@ function GamePageContent({
     // How many other people sit at the table. The vote and night loops wait for a person at
     // the head of a queue; when the host removes that player the character is a bot again
     // and the loop has to ask once more, though the queue itself has not changed.
+    const [seatGone, setSeatGone] = useState(false); // see useGamePulse below
     const peopleAtTable = game.bots.filter(bot => bot.human).length;
+    // Who of them is away from their screen: marked in the players list for everybody.
+    const awayPlayers = usePresence(initialGame.id, !!game.table?.shared && !seatGone);
     // (the host's "Skip" for a person holding up the vote: see skipVoteButtonElement)
     const absentVoter = game.table?.shared && game.table.host && game.gameState === GAME_STATES.VOTE
         && game.bots.some(bot => bot.human && bot.name === game.gameStateProcessQueue[0])
@@ -441,7 +445,6 @@ function GamePageContent({
 
     // This player's place at the table is gone while the page is open (removed by the host,
     // left on another screen, or the game was deleted): every action would be refused.
-    const [seatGone, setSeatGone] = useState(false);
     useGamePulse(initialGame.id, pulse => {
         if (pulse.v <= ownPulseRef.current) return;
         if (inFlightRef.current) {
@@ -1395,6 +1398,15 @@ function GamePageContent({
                                     >
                                         {participant.name}
                                     </span>
+                                    {/* A person whose page is closed or hidden (use-presence.ts) */}
+                                    {awayPlayers.includes(participant.name) && !isDead && (
+                                        <span
+                                            title={`${participant.name}'s player is not looking at the game right now`}
+                                            className="text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border bg-[var(--warn-soft)] border-[var(--warn-line)] text-[var(--warn-fg)]"
+                                        >
+                                            away
+                                        </span>
+                                    )}
                                     {/* "You" chip */}
                                     {isHuman && (
                                         <span className="text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]">

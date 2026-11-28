@@ -8,7 +8,7 @@ import {Game, GAME_STATES, GameSeat} from '@/app/api/game-models';
 import {getGame} from '@/app/api/game-actions';
 import {seatFor, seatsOfGame} from '@/app/api/game-seats';
 import {changedGameForSession, publishGame} from '@/app/api/game-session-view';
-import {deleteSeatView} from '@/app/api/game-live';
+import {deleteSeatView, writePresenceMembers} from '@/app/api/game-live';
 import {humanCastNames} from '@/app/utils/cast';
 import {isGuestEmail} from '@/app/utils/guest';
 import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
@@ -144,13 +144,23 @@ export async function joinGameSeat(gameId: string, token: string): Promise<{ ok:
             logger.info(`Seat taken: ${outcome.joined} in ${gameId}`, {gameId, character: outcome.joined});
             // Every screen at the table learns that a person now plays this character.
             const game = await getGame(gameId);
-            if (game) await publishGame(game);
+            if (game) {
+                await syncPresence(game);
+                await publishGame(game);
+            }
         }
         return {ok: true};
     } catch (error: any) {
         logger.error(`joinGameSeat failed: ${error?.message}`, {gameId});
         return {ok: false, error: 'Could not join the game. Try again.'};
     }
+}
+
+/** Who may read and write the table's presence document: the seats as they now are. */
+async function syncPresence(game: Game): Promise<void> {
+    const members: Record<string, string> = {};
+    if (game.seats) for (const seat of seatsOfGame(game)) members[seat.uid] = seat.character;
+    await writePresenceMembers(game.id, game.seats ? members : null);
 }
 
 /**
@@ -185,6 +195,7 @@ export async function removeGameSeat(gameId: string, character: string): Promise
         await deleteSeatView(gameId, outcome.uid!);
         logger.info(`Seat given up: ${character} in ${gameId}`, {gameId, character, self: outcome.self});
         const game = await getGame(gameId) as Game;
+        await syncPresence(game);
         if (outcome.self) {
             await publishGame(game);
             return {ok: true, game: null};

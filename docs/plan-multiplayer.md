@@ -246,7 +246,9 @@ rules for playing with several humans (most of step 3: day discussion, vote, nig
 host-only phases and controls). Done on 2026-11-28: the send cooldown (shared games
 only), dead players watching, the removed player's page, the error line and game-over
 buttons for a joined player, and the host's "Skip <name>" for a person holding up the
-vote (they abstain). Replace-with-bot is the existing "remove player". Left from step 3:
+vote (they abstain). Replace-with-bot is the existing "remove player". Also built 2026-11-28:
+presence (who is away from their screen, written by each browser straight to Firestore,
+marked in the players list) and the turn alert (sound and tab title). Left from step 3:
 a skip at night (today the host removes the absent player; an unnamed "skip pending
 player" needs the night code to pass a slot), the composer open while bots talk (the
 server accepts it, the page still locks), and a day with a dead first human played

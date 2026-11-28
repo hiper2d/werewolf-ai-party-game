@@ -15,7 +15,7 @@ jest.mock('@/app/api/game-session-view', () => ({
     publishGame: jest.fn(async () => 1),
     changedGameForSession: jest.fn(async (game: any) => game),
 }));
-jest.mock('@/app/api/game-live', () => ({deleteSeatView: jest.fn()}));
+jest.mock('@/app/api/game-live', () => ({deleteSeatView: jest.fn(), writePresenceMembers: jest.fn()}));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
 
 const HOST = 'host@example.com';

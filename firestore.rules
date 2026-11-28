@@ -1,7 +1,7 @@
 rules_version = '2';
 
-// Browsers read ONE kind of document directly and write nothing: a seat's live view of a
-// game, already cut on the server to what that player may see
+// Browsers read a seat's live view of a game and write nothing but their own presence
+// entry (below): the view is already cut on the server to what that player may see
 // (werewolf-client/app/api/game-live.ts). Everything else, the games above all (a game
 // holds every role), is read only by the server (firebase-admin, which these rules do not
 // apply to).
@@ -16,6 +16,24 @@ service cloud.firestore {
       allow get: if request.auth != null
                  && viewId.split('__')[1] == request.auth.uid
                  && (resource == null || resource.data.uid == request.auth.uid);
+    }
+
+    // WHO IS AT THE TABLE of a shared game (game-live.ts, "presence"): the one document a
+    // browser writes. The server writes `members` (uid -> character) and nothing here lets
+    // a browser change it, create the document or delete it. A member may read it and may
+    // change exactly one thing: their own entry in `s`, to `{at: <the server's clock now>,
+    // state: 'here' | 'away'}`.
+    match /gamePresence/{gameId} {
+      allow get: if request.auth != null
+                 && resource != null
+                 && request.auth.uid in resource.data.members;
+      allow update: if request.auth != null
+                    && request.auth.uid in resource.data.members
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['s'])
+                    && request.resource.data.s.diff(resource.data.get('s', {})).affectedKeys().hasOnly([request.auth.uid])
+                    && request.resource.data.s[request.auth.uid].keys().hasOnly(['at', 'state'])
+                    && request.resource.data.s[request.auth.uid].at == request.time
+                    && request.resource.data.s[request.auth.uid].state in ['here', 'away'];
     }
 
     match /{document=**} {

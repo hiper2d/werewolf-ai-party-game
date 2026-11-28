@@ -69,7 +69,37 @@ export async function deleteSeatViews(gameId: string): Promise<void> {
     try {
         const views = await db?.collection(GAME_VIEWS_COLLECTION).where('gameId', '==', gameId).get();
         await Promise.all((views?.docs ?? []).map((doc: any) => doc.ref.delete()));
+        await db?.collection('gamePresence').doc(gameId).delete();
     } catch (error: any) {
         logger.warn('Could not delete the live views of a game', {gameId, error: error?.message});
+    }
+}
+
+/**
+ * WHO IS AT THE TABLE (docs/plan-multiplayer.md, presence). One document per shared game,
+ * `gamePresence/{gameId}`, the only one a browser WRITES: `members` (uid -> character,
+ * written here, by the server only) says who may read it and write to it, and `s` holds
+ * each member's own `{at, state}`, written by that member's browser straight to Firestore
+ * (`firestore.rules`: only one's own entry, `at` the server's clock, `state` here or away).
+ * Every page at the table listens to it (app/games/[id]/use-presence.ts). No game data is
+ * in it; seatmates see each other's uid, which is a hash of the email.
+ */
+export const GAME_PRESENCE_COLLECTION = 'gamePresence';
+
+/** The seats changed: the list of members follows. A game back to one seat has no presence. */
+export async function writePresenceMembers(gameId: string, members: Record<string, string> | null): Promise<void> {
+    try {
+        const ref = db?.collection(GAME_PRESENCE_COLLECTION).doc(gameId);
+        if (!ref) return;
+        if (!members || Object.keys(members).length <= 1) {
+            await ref.delete();
+            return;
+        }
+        // `members` is replaced as a whole (a removed player must lose access); `s` is kept.
+        await ref.set({
+            gameId, members, expireAt: firestore.Timestamp.fromMillis(Date.now() + VIEW_TTL_MS),
+        }, {mergeFields: ['gameId', 'members', 'expireAt']});
+    } catch (error: any) {
+        logger.warn('Could not write the presence list of a game', {gameId, error: error?.message});
     }
 }

@@ -41,6 +41,7 @@ import { DISCORD_URL } from "@/app/config/external-links";
 import Link from "next/link";
 import { useUIControls } from '../context/UIControlsContext';
 import { SEND_COOLDOWN_MS } from "@/app/utils/cast";
+import { useTurnAlert } from '../use-turn-alert';
 
 interface GameChatProps {
     gameId: string;
@@ -2021,6 +2022,9 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             game.gameStateParamQueue[0] === game.humanPlayerName) return 'night';
         return null;
     })();
+
+    // A shared game waits for whoever's turn it is: say so beyond the page (sound, tab title).
+    useTurnAlert(pendingHumanAction, !!game.table?.shared && isCurrentDaySelected, voiceMuted);
 
     const showComposer = isInputEnabled() || isRecording || isTranscribing;
     const artInProgress = game.avatarsStatus === 'pending' || game.avatarsStatus === 'generating';
