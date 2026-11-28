@@ -73,7 +73,7 @@ import {selectEliminatedPlayer} from "@/app/api/vote-utils";
 import { RoleProcessorFactory } from "./roles";
 import {logger} from "@/app/utils/logger";
 import {actingSeat} from "@/app/api/game-seats";
-import {aiBots, alivePlayerNames, humanNames, isHumanName, isPlayerAlive, isSharedGame, livingHumanNames, playerRole} from "@/app/utils/cast";
+import {aiBots, alivePlayerNames, humanNames, isHumanName, isPlayerAlive, isSharedGame, livingHumanNames, playerRole, sendCooldownLeft, sendCooldownMessage} from "@/app/utils/cast";
 
 /**
  * Parse a vote-tally / individual-votes blob from gameStateParamQueue.
@@ -458,6 +458,18 @@ function shouldTriggerAutoVote(game: Game): boolean {
             if (userMessage && (!queueBusy || shared)) {
                 if (shared && !isAfterGameDiscussion && !isPlayerAlive(game, seat.character)) {
                     return staleActionNoOp('talkToAll', `${seat.character} is dead and cannot speak`, game);
+                }
+                if (shared) {
+                    // One message per SEND_COOLDOWN_MS per player: nothing is saved, the
+                    // composer keeps the draft. The stamp is written before the screening
+                    // call, so a refused message counts too.
+                    const now = Date.now();
+                    const left = sendCooldownLeft(seat.lastMessageAt, now);
+                    if (left > 0) {
+                        return { game, messages: [], rejected: { reason: 'cooldown', message: sendCooldownMessage(left) } };
+                    }
+                    // A uid is 'u_' + hex (app/utils/firebase-uid.ts), so the dotted path is safe.
+                    await db.collection('games').doc(gameId).update({[`seats.${seat.uid}.lastMessageAt`]: now});
                 }
                 const handled = await handleHumanPlayerMessage(gameId, game, userMessage, session.user.email, seat.character, !queueBusy);
                 if (handled.rejected) {
@@ -1455,6 +1467,50 @@ async function humanPlayerVoteImpl(gameId: string, targetPlayer: string, reason:
 }
 
 /**
+ * The host passes over a person who is at the head of the vote and not voting (a closed
+ * laptop must not stall the table): that player abstains, nothing is counted for them.
+ * Host only, shared games only, and never the host's own vote. At night there is no such
+ * button, because the host may not know whose turn it is: the host removes an absent
+ * player instead (`removeGameSeat`), and the character goes on as a bot.
+ */
+async function skipAbsentVoteImpl(gameId: string): Promise<GameActionResponse> {
+    const session = await auth();
+    if (!session?.user?.email) {
+        throw new Error('Not authenticated');
+    }
+    if (!db) {
+        throw new Error('Firestore is not initialized');
+    }
+    const game = await getGame(gameId);
+    if (!game) {
+        throw new Error('Game not found');
+    }
+    await ensureUserCanAccessGame(gameId, session.user.email, { gameTier: game.createdWithTier, hostOnly: true });
+
+    const seat = actingSeat(game, session.user.email);
+    const head = game.gameStateProcessQueue[0];
+    if (game.gameState !== GAME_STATES.VOTE || !head) {
+        return staleActionNoOp('skipAbsentVote', `nobody is voting (${game.gameState})`, game);
+    }
+    if (!isSharedGame(game) || !isHumanName(game, head) || head === seat.character) {
+        return staleActionNoOp('skipAbsentVote', `${head} is not another player's pending vote`, game);
+    }
+
+    // Only if that player is still at the head: their vote may arrive at the same moment.
+    const gameRef = db.collection('games').doc(gameId);
+    const skipped = await db.runTransaction(async tx => {
+        const queue = (await tx.get(gameRef)).data()?.gameStateProcessQueue;
+        if (!Array.isArray(queue) || queue[0] !== head) return false;
+        tx.update(gameRef, { gameStateProcessQueue: queue.slice(1) });
+        return true;
+    });
+    if (skipped) {
+        logger.info(`The host skipped ${head}'s vote`, { gameId, player: head });
+    }
+    return { game: await getGame(gameId) as Game, messages: [] };
+}
+
+/**
  * Handles human player's final night action (werewolf, doctor, or detective)
  * NEW LOGIC: This function is only called when human player is the last in gameStateParamQueue
  * and needs to make the final target decision for their role
@@ -1807,6 +1863,7 @@ export const talkToAll = withGameErrorHandling(talkToAllImpl);
 export const keepBotsGoing = withGameErrorHandling(keepBotsGoingImpl);
 export const vote = withGameErrorHandling(voteImpl);
 export const humanPlayerVote = withGameErrorHandling(humanPlayerVoteImpl);
+export const skipAbsentVote = withGameErrorHandling(skipAbsentVoteImpl);
 export const performHumanPlayerNightAction = withGameErrorHandling(performHumanPlayerNightActionImpl);
 export const cancelBotResponses = withGameErrorHandling(cancelBotResponsesImpl);
 export const getSuggestion = getSuggestionImpl;

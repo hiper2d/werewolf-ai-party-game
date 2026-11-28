@@ -40,6 +40,7 @@ import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
 import Link from "next/link";
 import { useUIControls } from '../context/UIControlsContext';
+import { SEND_COOLDOWN_MS } from "@/app/utils/cast";
 
 interface GameChatProps {
     gameId: string;
@@ -73,6 +74,7 @@ interface GameChatProps {
     chatControls?: React.ReactNode;
     onBeforeAction?: () => void;
     cancelButton?: React.ReactNode;
+    skipVoteButton?: React.ReactNode; // the host's "Skip <name>" while another person holds up the vote
     // Opens the character card for a participant (avatar clicks in messages).
     onAvatarClick?: (name: string) => void;
     // Cinematic mode's voice line under the speaker's portrait (see CinematicMode):
@@ -547,7 +549,7 @@ function retryNoteFor(gameState: string, notice: LlmRetryNotice): string {
     return `${who} ${what}, asking again`;
 }
 
-export default function GameChat({ gameId, game, runGameAction, onGameStateChange, pendingMessages, onPendingMessagesConsumed, clearNightMessages, onErrorHandled, onRetryWithModel, onReassignProvider, onRetryBotSelection, isExternalLoading, retryNotice, phaseControls, chatControls, onBeforeAction, cancelButton, onAvatarClick, isOwner, onGameChange, onUpdateVoice, playIntro, driving = true }: GameChatProps) {
+export default function GameChat({ gameId, game, runGameAction, onGameStateChange, pendingMessages, onPendingMessagesConsumed, clearNightMessages, onErrorHandled, onRetryWithModel, onReassignProvider, onRetryBotSelection, isExternalLoading, retryNotice, phaseControls, chatControls, onBeforeAction, cancelButton, skipVoteButton, onAvatarClick, isOwner, onGameChange, onUpdateVoice, playIntro, driving = true }: GameChatProps) {
     // Without a parent-provided lock, run actions directly (standalone use).
     const runAction = useMemo(
         () => runGameAction ?? (<T,>(action: () => Promise<T>) => action()),
@@ -695,6 +697,20 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // The content screen refused the draft (enforce mode): shown above the composer until
     // the player edits the text. The draft itself is kept.
     const [composerNotice, setComposerNotice] = useState<string | null>(null);
+    // The send cooldown of a shared game: when it ends, and the seconds left (ticks once a second).
+    const [sendCooldownUntil, setSendCooldownUntil] = useState(0);
+    const [sendCooldownSeconds, setSendCooldownSeconds] = useState(0);
+    useEffect(() => {
+        if (!sendCooldownUntil) return;
+        const tick = () => {
+            const left = Math.ceil((sendCooldownUntil - Date.now()) / 1000);
+            setSendCooldownSeconds(Math.max(0, left));
+            if (left <= 0) setSendCooldownUntil(0);
+        };
+        tick();
+        const timer = setInterval(tick, 250);
+        return () => clearInterval(timer);
+    }, [sendCooldownUntil]);
     // The content screen's reason when it refused a vote reason or a night hint (enforce mode):
     // the modal stays open with the draft and shows it.
     const [voteNotice, setVoteNotice] = useState<string | null>(null);
@@ -1217,6 +1233,9 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             // errors and stale no-ops both return without a human-authored message.
             if (newMessages.some(m => m.authorName === game.humanPlayerName)) {
                 setNewMessage('');
+                // A shared game's chat stays open, so the next message waits (the server
+                // refuses an earlier one: SEND_COOLDOWN_MS).
+                if (game.table?.shared) setSendCooldownUntil(Date.now() + SEND_COOLDOWN_MS);
             }
         } catch (error) {
             console.error('Error sending message:', error);
@@ -1726,7 +1745,15 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     };
 
     // Check if chat input should be enabled
+    // In a game several people play, a dead player's game goes on without them: they
+    // watch (the server refuses their messages too) until the after-game discussion.
+    const watchingDead = !!game.table?.shared && game.humanPlayerIsAlive === false
+        && game.gameState !== GAME_STATES.GAME_OVER && game.gameState !== GAME_STATES.AFTER_GAME_DISCUSSION;
+
     const isInputEnabled = () => {
+        if (watchingDead || sendCooldownSeconds > 0) {
+            return false;
+        }
         // Disable when any modal is open
         if (!areControlsEnabled) {
             return false;
@@ -1912,6 +1939,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                         actor: playerActor(name),
                         subject: you ? 'You' : name,
                         verb: you ? 'are casting your vote' : 'is casting a vote',
+                        trailing: skipVoteButton,
                         progress: { done: Math.max(0, total - queue.length), total },
                     };
                 }
@@ -1973,7 +2001,9 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // waiting (history view, a paused error, a phase the client kicks off).
     const idleStatus = ((): { tone: PhaseTone; label: string; note?: string } => {
         if (!isCurrentDaySelected) return { tone: 'neutral', label: `Day ${selectedDay} · history`, note: 'Read-only' };
-        if (game.errorState) return { tone: 'danger', label: 'Paused', note: 'Resolve the error above to continue' };
+        if (game.errorState) return { tone: 'danger', label: 'Paused', note: game.table?.shared && !game.table.host ? 'Waiting for the host to retry' : 'Resolve the error above to continue' };
+        if (watchingDead) return { tone: 'neutral', label: 'You are out of the game', note: 'You can watch until it ends' };
+        if (sendCooldownSeconds > 0) return { tone: 'neutral', label: 'Sent', note: `You can write again in ${sendCooldownSeconds}s` };
         if (game.gameState === GAME_STATES.GAME_OVER) return { tone: 'danger', label: 'Game over' };
         return { tone: 'neutral', label: getInputPlaceholder().replace(/\.{3}$/, '') };
     })();
@@ -2209,6 +2239,16 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 {/* No in-stream activity indicator: the footer's loading rail is
                     the single "someone is busy" signal. */}
                 {!isProcessing && game.errorState && !isLoadingMessages && (() => {
+                    // A joined player cannot retry or change a model, and their view carries
+                    // no detail of the error: one line saying whose move it is.
+                    if (game.table?.shared && !game.table.host) {
+                        return (
+                            <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
+                                <div className="text-[13px] font-medium text-[var(--fg-0)]">The game has stopped on an error</div>
+                                <div className="text-[12px] mt-1 text-[var(--fg-1)]">Nothing is lost. The host can retry from their screen, and the game goes on here by itself.</div>
+                            </div>
+                        );
+                    }
                     const failedBot = game.gameState === GAME_STATES.WELCOME
                         ? game.gameStateParamQueue[0]
                         : game.gameStateProcessQueue[0];

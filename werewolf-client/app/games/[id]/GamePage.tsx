@@ -21,7 +21,7 @@ import { GAME_STATES, GAME_ROLES, MIN_VOTE_PROGRESS_PCT, BOT_SELECTION_CONFIG, F
 import type { Game, GameActionResponse, GameMessage, LlmRetryNotice } from "@/app/api/game-models";
 import { watchLlmRetryNotice } from './llm-retry-notice';
 import type { Session } from "next-auth";
-import { welcome, vote, keepBotsGoing, manualSelectBots, cancelBotResponses } from '@/app/api/bot-actions';
+import { welcome, vote, keepBotsGoing, manualSelectBots, cancelBotResponses, skipAbsentVote } from '@/app/api/bot-actions';
 import BotSelectionDialog from '@/app/games/[id]/components/BotSelectionDialog';
 import ConfirmModal from '@/app/games/[id]/components/ConfirmModal';
 import { replayNight, performNightAction } from '@/app/api/night-actions';
@@ -45,6 +45,8 @@ import { useGamePulse, type GamePulse } from './use-game-pulse';
 // How long a screen that follows another one waits for the next change before it takes the
 // game back. Longer than a model call may take (60 s), so a slow turn is not taken for silence.
 const FOLLOW_TIMEOUT_MS = 90_000;
+// How long another person may sit at the head of the vote before the host is offered "Skip".
+const SKIP_VOTE_AFTER_MS = 30_000;
 
 interface Participant {
     name: string;
@@ -265,6 +267,21 @@ function GamePageContent({
     // else's does, whoever acted last (docs/plan-multiplayer.md, "E. Who runs the game").
     const joinedPlayer = !!game.table?.shared && !game.table.host;
     const driving = game.table?.shared ? game.table.host : followingSince === null;
+    // How many other people sit at the table. The vote and night loops wait for a person at
+    // the head of a queue; when the host removes that player the character is a bot again
+    // and the loop has to ask once more, though the queue itself has not changed.
+    const peopleAtTable = game.bots.filter(bot => bot.human).length;
+    // (the host's "Skip" for a person holding up the vote: see skipVoteButtonElement)
+    const absentVoter = game.table?.shared && game.table.host && game.gameState === GAME_STATES.VOTE
+        && game.bots.some(bot => bot.human && bot.name === game.gameStateProcessQueue[0])
+        ? game.gameStateProcessQueue[0] : null;
+    const [skipOffered, setSkipOffered] = useState(false);
+    useEffect(() => {
+        setSkipOffered(false);
+        if (!absentVoter) return;
+        const timer = setTimeout(() => setSkipOffered(true), SKIP_VOTE_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [absentVoter]);
     const ownPulseRef = useRef(0);      // the newest pulse this page has already accounted for
     const missedPulseRef = useRef<GamePulse | null>(null); // a change that arrived while an action of ours was in flight
 
@@ -422,6 +439,9 @@ function GamePageContent({
         }
     }, [initialGame.id]);
 
+    // This player's place at the table is gone while the page is open (removed by the host,
+    // left on another screen, or the game was deleted): every action would be refused.
+    const [seatGone, setSeatGone] = useState(false);
     useGamePulse(initialGame.id, pulse => {
         if (pulse.v <= ownPulseRef.current) return;
         if (inFlightRef.current) {
@@ -430,7 +450,7 @@ function GamePageContent({
             return;
         }
         applyLiveView(pulse, !pulse.side);
-    });
+    }, () => setSeatGone(true));
 
     // The screen we were following went quiet: take the game back.
     useEffect(() => {
@@ -555,7 +575,7 @@ function GamePageContent({
         };
 
         handleVote();
-    }, [game.gameState, game.gameStateProcessQueue.length, game.gameStateProcessQueue.join(','), game.id, game.errorState, driving]);
+    }, [game.gameState, game.gameStateProcessQueue.length, game.gameStateProcessQueue.join(','), game.id, game.errorState, driving, peopleAtTable]);
 
     // Handle NIGHT state
     useEffect(() => {
@@ -617,7 +637,7 @@ function GamePageContent({
         };
 
         handleNightAction();
-    }, [game.gameState, game.gameStateProcessQueue.length, game.gameStateProcessQueue.join(','), game.gameStateParamQueue.length, game.gameStateParamQueue.join(','), game.humanPlayerRole, game.humanPlayerName, game.id, game.errorState, driving]);
+    }, [game.gameState, game.gameStateProcessQueue.length, game.gameStateProcessQueue.join(','), game.gameStateParamQueue.length, game.gameStateParamQueue.join(','), game.humanPlayerRole, game.humanPlayerName, game.id, game.errorState, driving, peopleAtTable]);
 
     // Handle NEW_DAY_BOT_SUMMARIES state
     useEffect(() => {
@@ -992,10 +1012,16 @@ function GamePageContent({
     const hostFlowControls = buildFlowControls();
     // Moving the game from phase to phase is the host's: a joined player sees where the
     // game is and waits.
-    const flowControlsElement: PhaseControls | null = hostFlowControls && joinedPlayer
-        ? {...hostFlowControls, actions: <span className="text-[12px] text-[var(--fg-2)]">The host moves the game on</span>}
-        : hostFlowControls;
+    // (Once the game is over the buttons are everybody's: leave, or start another game.)
     const chatControlsElement = buildChatControls();
+    // Dead in a game that goes on: no composer. The host still runs the table, so the
+    // composer's Vote and Go on move to the strip that takes its place.
+    const watchingDead = !!game.table?.shared && game.humanPlayerIsAlive === false && !isGameOver;
+    const flowControlsElement: PhaseControls | null = hostFlowControls && joinedPlayer && !isGameOver
+        ? {...hostFlowControls, actions: <span className="text-[12px] text-[var(--fg-2)]">The host moves the game on</span>}
+        : !hostFlowControls && watchingDead && !joinedPlayer && chatControlsElement
+            ? {tone: 'neutral', label: 'You are out of the game', note: 'You still run the table', actions: chatControlsElement}
+            : hostFlowControls;
 
     // Cancel sits at the right end of the chat's loading rail, after 10s of bot processing
     const cancelButtonElement = showCancel ? (
@@ -1006,6 +1032,23 @@ function GamePageContent({
             title="Cancel bot responses"
         >
             Cancel
+        </button>
+    ) : null;
+
+    // The host may pass over another PERSON who is at the head of the vote and not voting
+    // (skipAbsentVote: they abstain), so a closed laptop cannot stall the table. Offered
+    // after a wait, at the right end of the loading rail like Cancel.
+    const skipVoteButtonElement = absentVoter && skipOffered ? (
+        <button
+            type="button"
+            onClick={async () => {
+                const result = await runGameAction(() => skipAbsentVote(game.id));
+                if (result) applyActionResult(result);
+            }}
+            className={btnRailCancel}
+            title={`${absentVoter} has not voted. Skipping counts no vote for them.`}
+        >
+            Skip {absentVoter}
         </button>
     ) : null;
 
@@ -1562,6 +1605,22 @@ function GamePageContent({
         || game.gameState === GAME_STATES.NIGHT_RESULTS
         || game.gameState === GAME_STATES.NIGHT_IMPRESSION;
 
+    if (seatGone) {
+        return (
+            <div className="flex flex-1 items-center justify-center h-full px-4 text-[var(--fg-0)]">
+                <div role="alert" className="max-w-[420px] w-full p-5 rounded-[var(--radius-lg)] border border-[var(--line-2)] bg-[var(--bg-1)] text-center">
+                    <div className="text-[16px] font-semibold">You are no longer in this game</div>
+                    <div className="text-[13px] mt-2 text-[var(--fg-1)]">
+                        {joinedPlayer
+                            ? 'Your place at the table was given back to a bot. The game goes on without you.'
+                            : 'This game was removed.'}
+                    </div>
+                    <button className={`${btnFlowSecondary} mt-4`} onClick={handleExitGame}>Back to my games</button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-col lg:flex-row text-[var(--fg-0)] h-full">
             {/* Fixed edge drawer toggle buttons (mobile/tablet only) */}
@@ -1668,6 +1727,7 @@ function GamePageContent({
                     chatControls={chatControlsElement}
                     onBeforeAction={() => { preActionGameRef.current = game; }}
                     cancelButton={cancelButtonElement}
+                    skipVoteButton={skipVoteButtonElement}
                 />
             </div>
 

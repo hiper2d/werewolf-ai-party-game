@@ -79,3 +79,21 @@ export const SHARED_GAME_REWIND_MESSAGE =
 export function livingHumanNames(game: Cast): string[] {
     return humanNames(game).filter(name => isPlayerAlive(game, name));
 }
+
+/**
+ * A shared game's chat is never locked, so each player may send one message per this long
+ * (docs/plan-multiplayer.md, decision 8): a message costs a screening call, a routing call,
+ * a server invocation and writes, whoever sends it. Enforced in `talkToAll`, mirrored by
+ * the composer. Solo games have no cooldown: their chat is locked while the bots answer.
+ */
+export const SEND_COOLDOWN_MS = 5000;
+
+/** Milliseconds a seat must still wait before its next message; 0 when it may send. */
+export function sendCooldownLeft(lastMessageAt: number | undefined, now: number): number {
+    if (!lastMessageAt) return 0;
+    return Math.max(0, SEND_COOLDOWN_MS - (now - lastMessageAt));
+}
+
+export function sendCooldownMessage(leftMs: number): string {
+    return `One message every ${SEND_COOLDOWN_MS / 1000} seconds. You can send again in ${Math.max(1, Math.ceil(leftMs / 1000))}s.`;
+}

@@ -319,6 +319,7 @@ export interface GameSeat {
     character: string;   // the character it plays
     payer: boolean;      // checked in the host's "who splits the bill" list
     joinedAt: number;
+    lastMessageAt?: number; // the send cooldown (SEND_COOLDOWN_MS in app/utils/cast.ts)
 }
 
 export interface Game {

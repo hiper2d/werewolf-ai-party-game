@@ -27,11 +27,13 @@ export interface GamePulse {
  * screen that follows needs no server call. The first value the listener delivers is the
  * state the page was just rendered from, so it is skipped. With no Firebase sign-in (or a
  * listener the rules refuse) nothing is delivered and the page works as before: it learns
- * of changes from its own actions only.
+ * of changes from its own actions only. `onGone` runs when the view is deleted while the
+ * page is open: the seat no longer exists.
  */
-export function useGamePulse(gameId: string, onPulse: (pulse: GamePulse) => void): void {
+export function useGamePulse(gameId: string, onPulse: (pulse: GamePulse) => void, onGone?: () => void): void {
     const handler = useRef(onPulse);
-    useEffect(() => { handler.current = onPulse; });
+    const goneHandler = useRef(onGone);
+    useEffect(() => { handler.current = onPulse; goneHandler.current = onGone; });
 
     useEffect(() => {
         let cancelled = false;
@@ -43,12 +45,21 @@ export function useGamePulse(gameId: string, onPulse: (pulse: GamePulse) => void
             if (cancelled) return;
             let lastSeq: number | null = null;
             let first = true;
+            let hadView = false;
             unsubscribe = onSnapshot(
                 doc(client.db, GAME_VIEWS_COLLECTION, `${gameId}__${client.uid}`),
                 snapshot => {
                     const data = snapshot.data();
                     const baseline = first;
                     first = false;
+                    // The view was there and is deleted: this seat is gone (the host removed
+                    // the player, the player left on another screen, or the game was deleted).
+                    if (!snapshot.exists()) {
+                        if (hadView) goneHandler.current?.();
+                        hadView = false;
+                        return;
+                    }
+                    hadView = true;
                     if (typeof data?.v !== 'number') return;
                     const seq = typeof data.seq === 'number' ? data.seq : null;
                     const missed = lastSeq !== null && seq !== null && seq !== lastSeq + 1;

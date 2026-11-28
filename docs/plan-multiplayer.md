@@ -243,9 +243,14 @@ GitHub sign-ins may have no reachable address.
 Done on 2026-11-27 (ahead of the shared preview, because a seat written by script was the
 cheapest way to test them): seats and the cast rules (step 1) and the server and page
 rules for playing with several humans (most of step 3: day discussion, vote, night,
-host-only phases and controls). Left from step 3: the send cooldown, dead players
-read-only on the page, the skip-absent-player and replace-with-bot buttons, the error
-banner for a joined player, and a day with a dead first human played through.
+host-only phases and controls). Done on 2026-11-28: the send cooldown (shared games
+only), dead players watching, the removed player's page, the error line and game-over
+buttons for a joined player, and the host's "Skip <name>" for a person holding up the
+vote (they abstain). Replace-with-bot is the existing "remove player". Left from step 3:
+a skip at night (today the host removes the absent player; an unnamed "skip pending
+player" needs the night code to pass a slot), the composer open while bots talk (the
+server accepts it, the page still locks), and a day with a dead first human played
+through by two real accounts.
 
 1. Seats in the data model with one seat per game (no behaviour change): `seats`,
    `ensureSeat`, `viewerOf` / `seatsOf` by seat, human characters in the cast.

@@ -15,7 +15,7 @@
  * AI calls are mocked; Math.random and Date.now are pinned for determinism.
  */
 
-import { welcome, talkToAll, keepBotsGoing, manualSelectBots, vote, humanPlayerVote } from './bot-actions';
+import { welcome, talkToAll, keepBotsGoing, manualSelectBots, vote, humanPlayerVote, skipAbsentVote } from './bot-actions';
 import { db } from '@/firebase/server';
 import { auth } from '@/auth';
 import { AgentFactory } from '@/app/ai/agent-factory';
@@ -1129,5 +1129,74 @@ describe('voting with a second human at the table', () => {
         await vote(GAME_ID);
 
         expect(updatesWith('gameStateProcessQueue')[0].gameStateProcessQueue.sort()).toEqual(['Alice', 'Bob', HUMAN_NAME].sort());
+    });
+});
+
+// ---------------------------------------------------------------------------
+// A shared game: the send cooldown and the host's "skip" for a person holding up the vote
+// ---------------------------------------------------------------------------
+
+describe('a shared game (a friend plays Alice)', () => {
+    const FRIEND_EMAIL = 'friend@example.com';
+    const seats = (friendLastMessageAt?: number) => ({
+        u_host: { email: USER_EMAIL, character: HUMAN_NAME, payer: true, joinedAt: 1 },
+        u_friend: { email: FRIEND_EMAIL, character: 'Alice', payer: false, joinedAt: 2, lastMessageAt: friendLastMessageAt },
+    });
+
+    test('a second message inside the cooldown is refused and nothing is saved', async () => {
+        (auth as jest.Mock).mockResolvedValue({ user: { email: FRIEND_EMAIL } });
+        (getGame as jest.Mock).mockResolvedValue(makeGame({ seats: seats(FIXED_NOW - 2000) }));
+
+        const result = await talkToAll(GAME_ID, 'again');
+
+        expect(result.rejected?.reason).toBe('cooldown');
+        expect(result.rejected?.message).toContain('3s');
+        expect(addMessageToChatAndSaveToDb).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    test('a message after the cooldown is saved and stamps the seat', async () => {
+        (auth as jest.Mock).mockResolvedValue({ user: { email: FRIEND_EMAIL } });
+        (getGame as jest.Mock).mockResolvedValue(makeGame({ seats: seats(FIXED_NOW - 6000) }));
+        gmSelects(['Bob', 'Alice']);
+
+        const result = await talkToAll(GAME_ID, 'hello');
+
+        expect(result.rejected).toBeUndefined();
+        expect(updatesWith('seats.u_friend.lastMessageAt')[0]['seats.u_friend.lastMessageAt']).toBe(FIXED_NOW);
+        expect(addMessageToChatAndSaveToDb).toHaveBeenCalledWith(
+            expect.objectContaining({ authorName: 'Alice', msg: 'hello' }), GAME_ID);
+    });
+
+    test('the host skips a friend who is not voting: the friend leaves the queue, no vote counted', async () => {
+        const game = makeGame({ seats: seats(), gameState: GAME_STATES.VOTE, gameStateProcessQueue: ['Alice', 'Bob'], gameStateParamQueue: ['{}', '[]'] });
+        (getGame as jest.Mock).mockResolvedValue(game);
+        dbDocGame = game;
+
+        await skipAbsentVote(GAME_ID);
+
+        expect(mockUpdate).toHaveBeenCalledTimes(1);
+        expect(mockUpdate).toHaveBeenCalledWith({ gameStateProcessQueue: ['Bob'] });
+    });
+
+    test('skip changes nothing for a bot, for the host\'s own vote, or when the friend has just voted', async () => {
+        for (const queue of [['Bob', 'Alice'], [HUMAN_NAME, 'Alice']]) {
+            (getGame as jest.Mock).mockResolvedValue(makeGame({ seats: seats(), gameState: GAME_STATES.VOTE, gameStateProcessQueue: queue }));
+            await skipAbsentVote(GAME_ID);
+        }
+        // The friend's vote landed between the read and the transaction.
+        (getGame as jest.Mock).mockResolvedValue(makeGame({ seats: seats(), gameState: GAME_STATES.VOTE, gameStateProcessQueue: ['Alice', 'Bob'] }));
+        dbDocGame = makeGame({ seats: seats(), gameState: GAME_STATES.VOTE, gameStateProcessQueue: ['Bob'] });
+        await skipAbsentVote(GAME_ID);
+
+        expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    test('a solo game has no cooldown', async () => {
+        (getGame as jest.Mock).mockResolvedValue(makeGame());
+        gmSelects(['Bob', 'Alice']);
+        const result = await talkToAll(GAME_ID, 'hello');
+        expect(result.rejected).toBeUndefined();
+        expect(updatesWith('seats.u_friend.lastMessageAt')).toEqual([]);
     });
 });
