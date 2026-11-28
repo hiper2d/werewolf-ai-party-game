@@ -18,13 +18,6 @@ service cloud.firestore {
                  && (resource == null || resource.data.uid == request.auth.uid);
     }
 
-    // The first version of live updates (a bare "changed" marker), still read by pages
-    // opened before the stored views shipped. Remove with the next rules change.
-    match /gamePulse/{gameId} {
-      allow get: if request.auth != null
-                 && (resource == null || request.auth.uid in resource.data.members);
-    }
-
     match /{document=**} {
       allow read, write: if false;
     }
