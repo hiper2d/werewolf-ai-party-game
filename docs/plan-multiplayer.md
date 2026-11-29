@@ -250,8 +250,7 @@ vote (they abstain). Replace-with-bot is the existing "remove player". Also buil
 presence (who is away from their screen, written by each browser straight to Firestore,
 marked in the players list) and the turn alert (sound and tab title). Left from step 3:
 a skip at night (today the host removes the absent player; an unnamed "skip pending
-player" needs the night code to pass a slot), the composer open while bots talk (the
-server accepts it, the page still locks), and a day with a dead first human played
+player" needs the night code to pass a slot), and a day with a dead first human played
 through by two real accounts.
 
 1. Seats in the data model with one seat per game (no behaviour change): `seats`,

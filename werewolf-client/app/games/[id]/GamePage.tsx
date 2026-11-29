@@ -288,6 +288,8 @@ function GamePageContent({
     }, [absentVoter]);
     const ownPulseRef = useRef(0);      // the newest pulse this page has already accounted for
     const missedPulseRef = useRef<GamePulse | null>(null); // a change that arrived while an action of ours was in flight
+    const heldMessagesRef = useRef<GameMessage[]>([]);  // what the pulses that arrived meanwhile added to the chat
+    const heldGapRef = useRef(false);                     // one of them said a change before it was not delivered
 
     const applyActionResult = useCallback((result: GameActionResponse) => {
         setGame(prev => {
@@ -449,6 +451,11 @@ function GamePageContent({
         if (pulse.v <= ownPulseRef.current) return;
         if (inFlightRef.current) {
             // Most likely our own action's change arriving before its answer; settled when it returns.
+            // Its MESSAGES are kept whatever happens to its state: in a shared game another
+            // player's message lands in the middle of a bot's turn, and our action's answer,
+            // stamped later, would otherwise make this pulse look already accounted for.
+            heldMessagesRef.current.push(...pulse.messages);
+            if (pulse.missed) heldGapRef.current = true;
             if (!pulse.side) missedPulseRef.current = pulse;
             return;
         }
@@ -492,8 +499,21 @@ function GamePageContent({
             // A pulse newer than our own stamp came in while we were busy: another screen moved after us.
             const missed = missedPulseRef.current;
             missedPulseRef.current = null;
+            const held = heldMessagesRef.current;
+            heldMessagesRef.current = [];
+            const gap = heldGapRef.current;
+            heldGapRef.current = false;
             // Queued behind this action's own state update, so the newer view lands last.
-            if (missed && missed.v > ownPulseRef.current) setTimeout(() => applyLiveView({...missed, missed: true}, true), 0);
+            if (missed && missed.v > ownPulseRef.current) {
+                setTimeout(() => applyLiveView({...missed, messages: held, missed: gap}, true), 0);
+            } else if (held.length > 0 || gap) {
+                // The state those pulses carried is older than our own answer; what they
+                // added to the chat is not in it (the chat drops what it already has).
+                const latest = missed;
+                setTimeout(() => (gap && latest
+                    ? applyLiveView({...latest, side: true, messages: held, missed: true}, false)
+                    : setPendingMessages(prev => [...prev, ...held])), 0);
+            }
         }
     }, [initialGame.id, applyLiveView]);
 

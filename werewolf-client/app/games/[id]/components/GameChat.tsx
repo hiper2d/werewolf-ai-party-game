@@ -699,6 +699,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // the player edits the text. The draft itself is kept.
     const [composerNotice, setComposerNotice] = useState<string | null>(null);
     // The send cooldown of a shared game: when it ends, and the seconds left (ticks once a second).
+    const [isSending, setIsSending] = useState(false); // a message sent beside the action lock (open chat)
     const [sendCooldownUntil, setSendCooldownUntil] = useState(0);
     const [sendCooldownSeconds, setSendCooldownSeconds] = useState(0);
     useEffect(() => {
@@ -1166,6 +1167,33 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         e?.preventDefault();
         const trimmed = newMessage.trim();
         if (!trimmed || !isCurrentDaySelected) {
+            return;
+        }
+
+        // A shared game's chat stays open while bots are talking (docs/plan-multiplayer.md,
+        // "the queue is the lock"): the message is saved as plain chat and the bots still
+        // to come read it. It goes BESIDE the action lock, because on the host's screen a
+        // bot's turn is in flight almost all the time; the game state is not taken from
+        // the answer (the turn in flight, or the live view, brings the newer one).
+        if (openChat && game.gameStateProcessQueue.length > 0) {
+            setIsSending(true);
+            try {
+                const result = await talkToAll(gameId, trimmed);
+                if (result.rejected) {
+                    setComposerNotice(result.rejected.message);
+                    return;
+                }
+                addMessages(result.messages);
+                if (result.messages.some(m => m.authorName === game.humanPlayerName)) {
+                    setNewMessage('');
+                    setSendCooldownUntil(Date.now() + SEND_COOLDOWN_MS);
+                }
+            } catch (error) {
+                console.error('Error sending message:', error);
+                setComposerNotice('The message was not sent. Try again.');
+            } finally {
+                setIsSending(false);
+            }
             return;
         }
 
@@ -1751,9 +1779,16 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     const watchingDead = !!game.table?.shared && game.humanPlayerIsAlive === false
         && game.gameState !== GAME_STATES.GAME_OVER && game.gameState !== GAME_STATES.AFTER_GAME_DISCUSSION;
 
+    // The day's chat of a shared game is not locked while bots talk (see sendMessage).
+    const openChat = !!game.table?.shared && game.gameState === GAME_STATES.DAY_DISCUSSION && !game.errorState;
+
     const isInputEnabled = () => {
-        if (watchingDead || sendCooldownSeconds > 0) {
+        if (watchingDead || sendCooldownSeconds > 0 || isSending) {
             return false;
+        }
+        // Bots are talking in a shared game: the composer stays, the rail sits above it.
+        if (openChat && game.gameStateProcessQueue.length > 0) {
+            return areControlsEnabled && isCurrentDaySelected && !isRecording && !isTranscribing && !isDeleting;
         }
         // Disable when any modal is open
         if (!areControlsEnabled) {
@@ -1876,7 +1911,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         if (game.gameState !== GAME_STATES.DAY_DISCUSSION) {
             return "Waiting for game to start...";
         }
-        if (isProcessing || game.gameStateProcessQueue.length > 0) {
+        if (isSending) {
+            return "Sending...";
+        }
+        if (!openChat && (isProcessing || game.gameStateProcessQueue.length > 0)) {
             const currentBot = game.gameStateProcessQueue[0];
             return `Waiting for ${currentBot || 'bots'} to respond...`;
         }
@@ -2626,6 +2664,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 <PhaseBar tone={phaseControls.tone} label={phaseControls.label} note={phaseControls.note} className="border-b border-[var(--line-1)]">
                     {phaseControls.actions}
                 </PhaseBar>
+            )}
+            {/* Open chat: who is talking stays in sight above the composer. */}
+            {showComposer && openChat && railState && (
+                <LoadingRail {...railState} className="border-b border-[var(--line-1)]" />
             )}
             {!showComposer && railState ? (
                 <LoadingRail {...railState} />
