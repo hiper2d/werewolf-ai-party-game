@@ -39,6 +39,7 @@ export async function ensureUserCanAccessGame(
         ownerEmail: gameData?.ownerEmail || '',
         humanPlayerName: gameData?.humanPlayerName,
         seats: gameData?.seats,
+        hostEmail: gameData?.hostEmail,
     }, userEmail);
     if (!seat) {
         throw new Error('You do not have access to this game');

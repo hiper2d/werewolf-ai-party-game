@@ -190,9 +190,15 @@ Friends join BEFORE the game is created, in the saved preview.
 - Any living player can start a bot round (a message, Go on, Select Bots) while the queue
   is empty. While bots are talking nobody can start another round; the chat itself is
   never locked.
-- HOST TAKEOVER: when the queue is non-empty and has not moved for 2 minutes, every other
-  player sees "Take over as host". The first to press it becomes the host (a
-  transaction); the former host stays a player and can be removed like any other.
+- HOST TAKEOVER (built 2026-11-29): when the host has been away from their screen for 2
+  minutes (presence says away, or the entry is stale), every other signed-in player sees
+  "Take over as host". The first to press it runs the table (a transaction). Changed from
+  the first idea in two ways. The trigger is the host's presence, not a queue that stopped
+  moving: a host who left at a phase button leaves an EMPTY queue and nothing would ever
+  offer the takeover. And the game's OWNER does not change (`hostEmail` is a separate
+  field): the creator's character is the first human, stored outside `bots` with no model,
+  so the creator cannot be turned into a bot and therefore cannot leave or be removed; the
+  game stays theirs to delete. The creator takes the table back the same way.
 
 ### F. Active and inactive
 
@@ -248,7 +254,8 @@ only), dead players watching, the removed player's page, the error line and game
 buttons for a joined player, and the host's "Skip <name>" for a person holding up the
 vote (they abstain). Replace-with-bot is the existing "remove player". Also built 2026-11-28:
 presence (who is away from their screen, written by each browser straight to Firestore,
-marked in the players list) and the turn alert (sound and tab title). Left from step 3:
+marked in the players list) and the turn alert (sound and tab title). Built 2026-11-29: the host takeover (E), one model step per game at a time
+(`turn-lock.ts`), a longer day at a small table. Left from step 3:
 a skip at night (today the host removes the absent player; an unnamed "skip pending
 player" needs the night code to pass a slot), and a day with a dead first human played
 through by two real accounts.

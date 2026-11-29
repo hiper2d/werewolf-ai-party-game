@@ -63,6 +63,27 @@ export function alivePlayerNames(game: Cast): string[] {
     ];
 }
 
+/**
+ * The account that RUNS the table (the host): the owner, unless another seat took the table
+ * over while the owner was away (`hostEmail`, written by `takeOverAsHost`). A stored host
+ * who no longer has a seat (they left, or the game is solo again) does not count: the
+ * owner is the host again. The owner stays the owner either way.
+ */
+export function hostEmailOf(game: Pick<Game, 'ownerEmail' | 'hostEmail' | 'seats'>): string {
+    const taken = game.hostEmail?.trim().toLowerCase();
+    if (taken && game.seats && Object.values(game.seats).some(seat => seat.email.trim().toLowerCase() === taken)) {
+        return game.hostEmail!;
+    }
+    return game.ownerEmail;
+}
+
+/** The character the host plays. */
+export function hostCharacterOf(game: Pick<Game, 'ownerEmail' | 'hostEmail' | 'seats' | 'humanPlayerName'>): string {
+    const host = hostEmailOf(game).trim().toLowerCase();
+    const seat = game.seats ? Object.values(game.seats).find(candidate => candidate.email.trim().toLowerCase() === host) : undefined;
+    return seat?.character ?? game.humanPlayerName;
+}
+
 /** More than one person plays this game. */
 export function isSharedGame(game: Pick<Game, 'seats' | 'humanPlayerName'>): boolean {
     return humanCastNames(game).size > 0;

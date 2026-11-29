@@ -1,5 +1,6 @@
 import type {Game, GameSeat} from '@/app/api/game-models';
 import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
+import {hostEmailOf} from '@/app/utils/cast';
 
 /**
  * Who sits at a game's table (docs/plan-multiplayer.md, "B. Seats"). A SEAT is a human's
@@ -11,12 +12,13 @@ import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
  * human character. So a solo game, a game from before seats, and a guest's game that moved
  * to an account (`claimGuest` rewrites `ownerEmail`) need no migration and cannot drift.
  *
- * The HOST is the seat whose account is `ownerEmail`: one fact, stored once. A host
- * takeover will rewrite `ownerEmail`.
+ * The HOST is the seat that runs the table: the owner's, unless another seat took the
+ * table over while the owner was away (`hostEmail`, read through `hostEmailOf`). The owner
+ * stays the owner: the list, deleting the game and its tier follow `ownerEmail`.
  *
  * NOT a 'use server' file, and server only (the uid is a keyed-by-email hash).
  */
-type Seated = Pick<Game, 'ownerEmail' | 'humanPlayerName' | 'seats' | 'createdAt'>;
+type Seated = Pick<Game, 'ownerEmail' | 'humanPlayerName' | 'seats' | 'createdAt'> & Pick<Partial<Game>, 'hostEmail'>;
 
 export interface SeatOfGame extends GameSeat {
     uid: string;
@@ -29,8 +31,9 @@ const sameAccount = (a: string, b: string) => a.trim().toLowerCase() === b.trim(
 export function seatsOfGame(game: Seated): SeatOfGame[] {
     const stored = game.seats && Object.keys(game.seats).length > 0 ? game.seats : null;
     if (stored) {
+        const hostEmail = hostEmailOf(game);
         return Object.entries(stored).map(([uid, seat]) => ({
-            ...seat, uid, host: !!game.ownerEmail && sameAccount(seat.email, game.ownerEmail),
+            ...seat, uid, host: !!hostEmail && sameAccount(seat.email, hostEmail),
         }));
     }
     if (!game.ownerEmail) return [];

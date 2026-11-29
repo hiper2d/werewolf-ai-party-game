@@ -2,7 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {getFirebaseClient} from '@/firebase/client';
-import {awayCharacters, PRESENCE_BEAT_MS, PresenceDoc, PresenceEntry} from './presence';
+import {awayCharacters, hostAwayLongEnough, PRESENCE_BEAT_MS, PresenceDoc, PresenceEntry} from './presence';
 
 /** The same name as on the server (app/api/game-live.ts), which the browser cannot import. */
 const GAME_PRESENCE_COLLECTION = 'gamePresence';
@@ -11,14 +11,17 @@ const GAME_PRESENCE_COLLECTION = 'gamePresence';
  * Presence in a shared game: this page says "here" or "away" straight to Firestore (no
  * server call: docs/plan-multiplayer.md, decision 1) and listens to everybody else's.
  * Written when the tab is shown or hidden, when the page is left, and once a minute while
- * it is shown. Returns the characters whose players are away (presence.ts). Off (`enabled`
+ * it is shown. Returns the characters whose players are away, and whether the host has
+ * been away long enough for a takeover (presence.ts). Off (`enabled`
  * false) in a solo game: nothing is written or read.
  *
  * Best effort throughout: with no Firebase sign-in, or a write the rules refuse, nobody
  * is marked and the game plays as before.
  */
-export function usePresence(gameId: string, enabled: boolean): string[] {
+export function usePresence(gameId: string, enabled: boolean, hostCharacter?: string): {away: string[]; hostGone: boolean} {
     const [away, setAway] = useState<string[]>([]);
+    // The host has been away long enough for another player to take the table over.
+    const [hostGone, setHostGone] = useState(false);
 
     useEffect(() => {
         if (!enabled) return;
@@ -32,7 +35,11 @@ export function usePresence(gameId: string, enabled: boolean): string[] {
             const ref = doc(client.db, GAME_PRESENCE_COLLECTION, gameId);
 
             let latest: PresenceDoc | null = null;
-            const recompute = () => { if (!cancelled) setAway(awayCharacters(latest, client.uid, Date.now())); };
+            const recompute = () => {
+                if (cancelled) return;
+                setAway(awayCharacters(latest, client.uid, Date.now()));
+                setHostGone(!!hostCharacter && hostAwayLongEnough(latest, hostCharacter, Date.now()));
+            };
             const say = (state: PresenceEntry['state']) =>
                 updateDoc(ref, {[`s.${client.uid}`]: {at: serverTimestamp(), state}})
                     .catch(error => console.warn('Presence not written', error?.code ?? error));
@@ -104,8 +111,9 @@ export function usePresence(gameId: string, enabled: boolean): string[] {
             cancelled = true;
             stop?.();
             setAway([]);
+            setHostGone(false);
         };
-    }, [gameId, enabled]);
+    }, [gameId, enabled, hostCharacter]);
 
-    return away;
+    return {away, hostGone};
 }

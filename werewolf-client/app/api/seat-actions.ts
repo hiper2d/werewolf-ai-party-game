@@ -8,8 +8,11 @@ import {Game, GAME_STATES, GameSeat} from '@/app/api/game-models';
 import {getGame} from '@/app/api/game-actions';
 import {seatFor, seatsOfGame} from '@/app/api/game-seats';
 import {changedGameForSession, publishGame} from '@/app/api/game-session-view';
-import {deleteSeatView, writePresenceMembers} from '@/app/api/game-live';
-import {humanCastNames} from '@/app/utils/cast';
+import {deleteSeatView, GAME_PRESENCE_COLLECTION, writePresenceMembers} from '@/app/api/game-live';
+import {hostAwayLongEnough, PresenceDoc} from '@/app/games/[id]/presence';
+import {getUserTier} from '@/app/api/user-actions';
+import {canOpenGameOnTier} from '@/app/utils/tier-access';
+import {hostCharacterOf, humanCastNames} from '@/app/utils/cast';
 import {isGuestEmail} from '@/app/utils/guest';
 import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
 import {logger} from '@/app/utils/logger';
@@ -179,15 +182,20 @@ export async function removeGameSeat(gameId: string, character: string): Promise
             const caller = seatFor(game, email);
             const leaving = seatsOfGame(game).find(seat => seat.character === character);
             if (!caller || !leaving) return {error: 'No such player in this game.'};
-            if (leaving.host) return {error: 'The host cannot leave their own game.'};
+            // The owner's character is the game's first human: it has no model to go on as a bot.
+            if (leaving.email.trim().toLowerCase() === game.ownerEmail.trim().toLowerCase()) {
+                return {error: caller.uid === leaving.uid ? 'You created this game and cannot leave it.' : 'The player who created the game cannot be removed.'};
+            }
             if (!caller.host && caller.uid !== leaving.uid) return {error: 'Only the host can remove a player.'};
             const seats: Record<string, GameSeat> = {};
             for (const {uid, host, ...seat} of seatsOfGame(game)) { void host; if (uid !== leaving.uid) seats[uid] = seat; }
             // Alone again: the game is a solo game, stored as one.
             const solo = Object.keys(seats).length <= 1;
+            // A host who took the table over and now leaves gives it back to the owner.
+            const hostLeaves = leaving.host ? {hostEmail: firestore.FieldValue.delete()} : {};
             tx.update(gameRef, solo
-                ? {seats: firestore.FieldValue.delete(), seatEmails: firestore.FieldValue.delete()}
-                : {seats, seatEmails: Object.values(seats).map(seat => seat.email)});
+                ? {seats: firestore.FieldValue.delete(), seatEmails: firestore.FieldValue.delete(), hostEmail: firestore.FieldValue.delete()}
+                : {seats, seatEmails: Object.values(seats).map(seat => seat.email), ...hostLeaves});
             return {uid: leaving.uid, self: caller.uid === leaving.uid};
         });
         if ('error' in outcome) return {ok: false, error: outcome.error!};
@@ -204,5 +212,65 @@ export async function removeGameSeat(gameId: string, character: string): Promise
     } catch (error: any) {
         logger.error(`removeGameSeat failed: ${error?.message}`, {gameId, character});
         return {ok: false, error: 'Could not remove the player. Try again.'};
+    }
+}
+
+/** The presence document as the pure rules read it (app/games/[id]/presence.ts): times in ms. */
+async function readPresence(gameId: string): Promise<PresenceDoc | null> {
+    const snap = await db!.collection(GAME_PRESENCE_COLLECTION).doc(gameId).get();
+    const data = snap.data();
+    if (!data) return null;
+    const s: PresenceDoc['s'] = {};
+    for (const [uid, entry] of Object.entries((data.s ?? {}) as Record<string, any>)) {
+        const at = typeof entry?.at?.toMillis === 'function' ? entry.at.toMillis() : null;
+        s[uid] = {at, state: entry?.state === 'here' ? 'here' : 'away'};
+    }
+    return {members: data.members ?? {}, s};
+}
+
+/**
+ * HOST TAKEOVER (docs/plan-multiplayer.md, "E"): only the host's screen runs the table, so
+ * a host who walked away leaves everybody waiting. A player takes the table over once the
+ * host has been away for HOST_TAKEOVER_AFTER_MS (their presence entry says away, or has
+ * gone stale). The first to press wins (a transaction). From then on the new host's screen
+ * runs the game, and each AI call the table makes is paid by the new host's account, as it
+ * was by the old host's. The OWNER does not change: the game stays in the creator's list,
+ * only they can delete it, and they take the table back the same way if the new host leaves
+ * the screen. Not a guest, and only an account whose tier may run this game.
+ */
+export async function takeOverAsHost(gameId: string): Promise<{ ok: true; game: Game } | Refused> {
+    try {
+        const email = await signedInEmail();
+        if (!email || !db || typeof gameId !== 'string') return {ok: false, error: 'Not authenticated'};
+        if (isGuestEmail(email)) return {ok: false, error: 'Sign in to run a game.'};
+        const before = await getGame(gameId);
+        if (!before) return {ok: false, error: 'Game not found'};
+        if (!canOpenGameOnTier(before.createdWithTier, await getUserTier(email))) {
+            return {ok: false, error: 'This game runs on the Paid tier. Your account cannot run it.'};
+        }
+        const presence = await readPresence(gameId);
+        const gameRef = db.collection('games').doc(gameId);
+        const outcome = await db.runTransaction(async tx => {
+            const snap = await tx.get(gameRef);
+            const game = snap.exists ? await getGame(gameId) : null;
+            if (!game) return {error: 'Game not found'};
+            const caller = seatFor(game, email);
+            if (!caller || !game.seats) return {error: 'You are not a player of this game.'};
+            if (caller.host) return {error: 'You already run this game.'};
+            // Decided on the host as they are NOW: somebody else may have taken over since the read.
+            if (!hostAwayLongEnough(presence, hostCharacterOf(game), Date.now())) {
+                return {error: 'The host is at the table.'};
+            }
+            tx.update(gameRef, {hostEmail: email});
+            return {character: caller.character};
+        });
+        if ('error' in outcome) return {ok: false, error: outcome.error!};
+        logger.info(`Host takeover: ${outcome.character} now runs ${gameId}`, {gameId, character: outcome.character});
+        const game = await getGame(gameId) as Game;
+        // Every screen learns who runs the table: the old host's stops, the new one starts.
+        return {ok: true, game: await changedGameForSession(game)};
+    } catch (error: any) {
+        logger.error(`takeOverAsHost failed: ${error?.message}`, {gameId});
+        return {ok: false, error: 'Could not take the game over. Try again.'};
     }
 }

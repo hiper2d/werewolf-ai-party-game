@@ -227,11 +227,11 @@ export async function getLlmRetryNotice(gameId: string): Promise<LlmRetryNotice 
     }
     const snapshot = await db.collection('games')
         .where(firestore.FieldPath.documentId(), '==', gameId)
-        .select('llmRetry', 'ownerEmail', 'humanPlayerName', 'seats')
+        .select('llmRetry', 'ownerEmail', 'humanPlayerName', 'seats', 'hostEmail')
         .limit(1)
         .get();
     const data = snapshot.docs[0]?.data();
-    if (!data || !seatFor({ownerEmail: data.ownerEmail || '', humanPlayerName: data.humanPlayerName, seats: data.seats}, session.user.email)) {
+    if (!data || !seatFor({ownerEmail: data.ownerEmail || '', humanPlayerName: data.humanPlayerName, seats: data.seats, hostEmail: data.hostEmail}, session.user.email)) {
         return null;
     }
     const notice = data.llmRetry as LlmRetryNotice | undefined;
@@ -1173,7 +1173,7 @@ export async function updateCharacterVoice(gameId: string, name: string, patch: 
         const gameData = gameSnap.data();
         await ensureUserCanAccessGame(gameId, session.user.email, { gameTier: (gameData?.createdWithTier ?? 'free') });
         // The host directs every voice; any other player only their own character's.
-        const voiceSeat = seatFor({ ownerEmail: gameData?.ownerEmail || '', humanPlayerName: gameData?.humanPlayerName, seats: gameData?.seats }, session.user.email);
+        const voiceSeat = seatFor({ ownerEmail: gameData?.ownerEmail || '', humanPlayerName: gameData?.humanPlayerName, seats: gameData?.seats, hostEmail: gameData?.hostEmail }, session.user.email);
         if (!voiceSeat?.host && voiceSeat?.character !== name) {
             throw new Error('Only the host can change another character\'s voice.');
         }
@@ -1798,6 +1798,7 @@ function gameFromFirestore(id: string, data: any): Game {
         // Stray legacy values (e.g. the retired 'api' tier) read as free so the game stays openable.
         createdWithTier: data.createdWithTier === 'paid' ? 'paid' : 'free',
         ...(data.seats ? {seats: data.seats} : {}),
+        ...(data.hostEmail ? {hostEmail: data.hostEmail} : {}),
         ...(data.seatInvites ? {seatInvites: data.seatInvites} : {}),
         ...(data.starterTemplateId ? {starterTemplateId: data.starterTemplateId} : {}),
         ...(data.starterClips ? {starterClips: data.starterClips} : {}),

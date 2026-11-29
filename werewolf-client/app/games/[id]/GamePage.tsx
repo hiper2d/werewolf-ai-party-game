@@ -41,6 +41,7 @@ import Link from 'next/link';
 import { UIControlsProvider, useUIControls } from './context/UIControlsContext';
 import React from 'react';
 import { usePresence } from './use-presence';
+import { takeOverAsHost } from '@/app/api/seat-actions';
 import { useGamePulse, type GamePulse } from './use-game-pulse';
 
 // How long a screen that follows another one waits for the next change before it takes the
@@ -102,7 +103,11 @@ function GamePageContent({
     // against a second tab starting another paid draw.
     const [redrawing, setRedrawing] = useState(false);
     const [redrawError, setRedrawError] = useState<string | null>(null);
-    const isOwner = !!session?.user?.email && session.user.email === initialGame.ownerEmail;
+    // Who may use the host's controls. In a shared game that is whoever runs the table now
+    // (it can change hands: takeOverAsHost), in a solo game the owner.
+    const isOwner = game.table?.shared
+        ? !!game.table.host
+        : !!session?.user?.email && session.user.email === initialGame.ownerEmail;
     // Character card modal: participant name, or null when closed.
     const [characterCardFor, setCharacterCardFor] = useState<string | null>(null);
     // Role explainer card: a GAME_ROLES value (own = the human player's role,
@@ -274,7 +279,7 @@ function GamePageContent({
     const [seatGone, setSeatGone] = useState(false); // see useGamePulse below
     const peopleAtTable = game.bots.filter(bot => bot.human).length;
     // Who of them is away from their screen: marked in the players list for everybody.
-    const awayPlayers = usePresence(initialGame.id, !!game.table?.shared && !seatGone);
+    const {away: awayPlayers, hostGone} = usePresence(initialGame.id, !!game.table?.shared && !seatGone, game.table?.hostCharacter);
     // (the host's "Skip" for a person holding up the vote: see skipVoteButtonElement)
     const absentVoter = game.table?.shared && game.table.host && game.gameState === GAME_STATES.VOTE
         && game.bots.some(bot => bot.human && bot.name === game.gameStateProcessQueue[0])
@@ -523,6 +528,22 @@ function GamePageContent({
         if (typeof changed.pulse === 'number') ownPulseRef.current = Math.max(ownPulseRef.current, changed.pulse);
         setGame(changed);
     }, []);
+
+    // "Take over as host": this screen runs the table from the answer on.
+    const [takingOver, setTakingOver] = useState(false);
+    const [takeoverError, setTakeoverError] = useState<string | null>(null);
+    const handleTakeOver = async () => {
+        setTakingOver(true);
+        setTakeoverError(null);
+        try {
+            const result = await takeOverAsHost(initialGame.id);
+            if (result.ok) applySeatChange(result.game); else setTakeoverError(result.error);
+        } catch {
+            setTakeoverError('Could not take the game over. Try again.');
+        } finally {
+            setTakingOver(false);
+        }
+    };
 
     // Handle welcome state
     useEffect(() => {
@@ -1720,6 +1741,19 @@ function GamePageContent({
                     </div>
                     <div className="fog-horizon" />
                 </div>
+                {/* Only the host's screen runs the table: when the host has been away for a
+                    while, any other player can take it over (docs/plan-multiplayer.md, "E"). */}
+                {joinedPlayer && hostGone && !isGameOver && !isGuestPlayer && !seatGone && (
+                    <div role="status" className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 lg:px-7 py-2 border-b border-[var(--warn-line)] bg-[var(--warn-soft)] text-[13px] text-[var(--warn-fg)]">
+                        <span className="flex-1 min-w-[200px]">
+                            {game.table?.hostCharacter ?? 'The host'} runs this game and has been away for a while. The game waits until somebody runs it.
+                        </span>
+                        {takeoverError && <span className="text-[12px]">{takeoverError}</span>}
+                        <button type="button" onClick={handleTakeOver} disabled={takingOver} className={`${btnGhost} ${takingOver ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            {takingOver ? 'Taking over…' : 'Take over as host'}
+                        </button>
+                    </div>
+                )}
                 <GameChat
                     gameId={game.id}
                     game={game}

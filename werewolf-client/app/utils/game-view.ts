@@ -3,7 +3,7 @@ import {
     RECIPIENT_MANIAC, RECIPIENT_WEREWOLVES, ROLE_CONFIGS,
 } from '@/app/api/game-models';
 import {checkGameEndConditions} from '@/app/utils/game-utils';
-import {humanCastNames, isPlayerAlive, isSharedGame, playerRole} from '@/app/utils/cast';
+import {hostCharacterOf, humanCastNames, isPlayerAlive, isSharedGame, playerRole} from '@/app/utils/cast';
 
 /**
  * What one player's browser may know about a game (docs/plan-multiplayer.md, "strict per-seat
@@ -228,7 +228,8 @@ export function viewGameAs(game: Game, viewer: GameViewer | null, seal: NightSea
         isView: true,
         // Accounts' emails, keyed by a hash of them: no browser gets the list.
         seats: undefined,
-        table: {shared: isSharedGame(game), host: viewer?.host === true},
+        hostEmail: undefined,
+        table: {shared: isSharedGame(game), host: viewer?.host === true, ...(isSharedGame(game) ? {hostCharacter: hostCharacterOf(game)} : {})},
         bots: cast,
         humanPlayerRole: ownRole ?? (isOver(game) ? game.humanPlayerRole : HIDDEN_ROLE),
         ...(fromCastSeat ? viewFromCastSeat(game, viewer!, cast) : {}),

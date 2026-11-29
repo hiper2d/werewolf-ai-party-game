@@ -1,4 +1,5 @@
-import {createSeatInvite, joinGameSeat, readSeatInvite, removeGameSeat} from './seat-actions';
+import {createSeatInvite, joinGameSeat, readSeatInvite, removeGameSeat, takeOverAsHost} from './seat-actions';
+import {seatsOfGame} from '@/app/api/game-seats';
 import {db} from '@/firebase/server';
 import {auth} from '@/auth';
 import {getGame} from '@/app/api/game-actions';
@@ -15,7 +16,8 @@ jest.mock('@/app/api/game-session-view', () => ({
     publishGame: jest.fn(async () => 1),
     changedGameForSession: jest.fn(async (game: any) => game),
 }));
-jest.mock('@/app/api/game-live', () => ({deleteSeatView: jest.fn(), writePresenceMembers: jest.fn()}));
+jest.mock('@/app/api/game-live', () => ({deleteSeatView: jest.fn(), writePresenceMembers: jest.fn(), GAME_PRESENCE_COLLECTION: 'gamePresence'}));
+jest.mock('@/app/api/user-actions', () => ({getUserTier: jest.fn(async () => 'free')}));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
 
 const HOST = 'host@example.com';
@@ -23,6 +25,8 @@ const FRIEND = 'friend@example.com';
 const bot = (name: string, over: Partial<Bot> = {}) => ({name, role: GAME_ROLES.VILLAGER, isAlive: true, story: `${name}'s story`, ...over} as Bot);
 
 let stored: Game;
+/** The stored presence document: `s[uid] = {at: Timestamp-like, state}`. */
+let presence: any;
 let writes: any[];
 const signIn = (email: string | null) => (auth as jest.Mock).mockResolvedValue(email ? {user: {email}} : null);
 
@@ -35,7 +39,11 @@ beforeEach(() => {
         bots: [bot('Bo'), bot('Cy'), bot('Dee', {isAlive: false})],
     } as Game;
     (getGame as jest.Mock).mockImplementation(async () => stored);
-    (db!.collection as jest.Mock).mockReturnValue({doc: () => ({id: 'g1'})});
+    presence = null;
+    (db!.collection as jest.Mock).mockImplementation((name: string) => ({doc: () => ({
+        id: 'g1',
+        get: async () => ({data: () => (name === 'gamePresence' ? presence : stored)}),
+    })}));
     // The stored doc IS the game here; an update is applied, so a second call sees the first.
     (db!.runTransaction as jest.Mock).mockImplementation(async (run: any) => run({
         get: async () => ({exists: true, data: () => stored}),
@@ -179,5 +187,90 @@ describe('leaving and being removed', () => {
         signIn(HOST);
         expect((await removeGameSeat('g1', 'Ann')).ok).toBe(false);
         expect(Object.keys(stored.seats!)).toHaveLength(3);
+    });
+});
+
+describe('host takeover', () => {
+    const THIRD = 'third@example.com';
+    const at = (msAgo: number) => ({toMillis: () => Date.now() - msAgo});
+    /** Ann (the owner) hosts, the friend plays Bo, a third player Cy. */
+    async function table(hostEntry?: {msAgo: number; state: 'here' | 'away'}) {
+        const first = await invite();
+        signIn(FRIEND);
+        await joinGameSeat('g1', first);
+        const second = await invite('Cy');
+        signIn(THIRD);
+        await joinGameSeat('g1', second);
+        presence = {
+            members: {[firebaseUidForEmail(HOST)]: 'Ann', [firebaseUidForEmail(FRIEND)]: 'Bo', [firebaseUidForEmail(THIRD)]: 'Cy'},
+            s: hostEntry ? {[firebaseUidForEmail(HOST)]: {at: at(hostEntry.msAgo), state: hostEntry.state}} : {},
+        };
+    }
+
+    it('is refused while the host is at the table, or has only just left', async () => {
+        await table({msAgo: 10_000, state: 'here'});
+        signIn(FRIEND);
+        expect(await takeOverAsHost('g1')).toEqual({ok: false, error: 'The host is at the table.'});
+        presence.s[firebaseUidForEmail(HOST)] = {at: at(60_000), state: 'away'};
+        expect((await takeOverAsHost('g1')).ok).toBe(false);
+        expect(stored.hostEmail).toBeUndefined();
+    });
+
+    it('goes to the first player who asks once the host has been away two minutes', async () => {
+        await table({msAgo: 130_000, state: 'away'});
+        signIn(FRIEND);
+        expect((await takeOverAsHost('g1')).ok).toBe(true);
+        expect(stored.hostEmail).toBe(FRIEND);
+        expect(stored.ownerEmail).toBe(HOST);
+        expect(seatsOfGame(stored).filter(seat => seat.host).map(seat => seat.character)).toEqual(['Bo']);
+        // The second to press is too late: the new host is not away.
+        presence.s[firebaseUidForEmail(FRIEND)] = {at: at(1_000), state: 'here'};
+        signIn(THIRD);
+        expect((await takeOverAsHost('g1')).ok).toBe(false);
+        expect(stored.hostEmail).toBe(FRIEND);
+    });
+
+    it('counts a host whose page stopped reporting, and one who never opened the game', async () => {
+        await table({msAgo: 200_000, state: 'here'});
+        signIn(FRIEND);
+        expect((await takeOverAsHost('g1')).ok).toBe(true);
+        delete (stored as any).hostEmail;
+        presence.s = {};
+        expect((await takeOverAsHost('g1')).ok).toBe(true);
+    });
+
+    it('the owner takes the table back the same way, and gets it back when the new host leaves', async () => {
+        await table({msAgo: 130_000, state: 'away'});
+        signIn(FRIEND);
+        await takeOverAsHost('g1');
+        presence.s[firebaseUidForEmail(FRIEND)] = {at: at(1_000), state: 'here'};
+        signIn(HOST);
+        expect((await takeOverAsHost('g1')).ok).toBe(false);
+        // The new host leaves the game: the owner hosts again.
+        signIn(FRIEND);
+        expect((await removeGameSeat('g1', 'Bo')).ok).toBe(true);
+        expect(stored.hostEmail).toBeUndefined();
+        expect(seatsOfGame(stored).filter(seat => seat.host).map(seat => seat.character)).toEqual(['Ann']);
+    });
+
+    it('the new host can remove a player but never the owner; a guest or a stranger cannot take over', async () => {
+        await table({msAgo: 130_000, state: 'away'});
+        signIn(FRIEND);
+        await takeOverAsHost('g1');
+        expect((await removeGameSeat('g1', 'Ann')).ok).toBe(false);
+        expect((await removeGameSeat('g1', 'Cy')).ok).toBe(true);
+        signIn('stranger@example.com');
+        expect((await takeOverAsHost('g1')).ok).toBe(false);
+        signIn('guest-1@guest.aiwerewolf.net');
+        expect((await takeOverAsHost('g1')).ok).toBe(false);
+    });
+
+    it('is refused to an account whose tier cannot run the game', async () => {
+        await table({msAgo: 130_000, state: 'away'});
+        (stored as any).createdWithTier = 'paid';
+        signIn(FRIEND);
+        const result = await takeOverAsHost('g1');
+        expect(result.ok).toBe(false);
+        expect(stored.hostEmail).toBeUndefined();
     });
 });

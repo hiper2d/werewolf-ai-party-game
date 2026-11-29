@@ -40,3 +40,30 @@ export function awayCharacters(doc: PresenceDoc | null, ownUid: string, now: num
     }
     return away.sort();
 }
+
+/**
+ * HOST TAKEOVER (docs/plan-multiplayer.md, "E"): only the host's screen runs the table, so
+ * a host who walked away leaves the game standing. Once the host has been away this long,
+ * any other player may take the table over (`takeOverAsHost`, app/api/seat-actions.ts).
+ */
+export const HOST_TAKEOVER_AFTER_MS = 120_000;
+
+/**
+ * How long a character's player has been away, in ms; 0 when they are here. Somebody who
+ * never reported has been away since before anybody looked (Infinity).
+ */
+export function awayFor(doc: PresenceDoc | null, character: string, now: number): number {
+    if (!doc) return 0;
+    const uid = Object.keys(doc.members).find(key => doc.members[key] === character);
+    if (!uid) return 0;
+    const entry = doc.s[uid];
+    if (!entry) return Infinity;
+    if (entry.at === null) return 0;
+    const fresh = now - entry.at < PRESENCE_STALE_MS;
+    return entry.state === 'here' && fresh ? 0 : Math.max(0, now - entry.at);
+}
+
+/** May the table be taken over from this host now? */
+export function hostAwayLongEnough(doc: PresenceDoc | null, hostCharacter: string, now: number): boolean {
+    return awayFor(doc, hostCharacter, now) >= HOST_TAKEOVER_AFTER_MS;
+}
