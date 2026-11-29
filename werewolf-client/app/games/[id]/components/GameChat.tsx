@@ -1202,7 +1202,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         // to come read it. It goes BESIDE the action lock, because on the host's screen a
         // bot's turn is in flight almost all the time; the game state is not taken from
         // the answer (the turn in flight, or the live view, brings the newer one).
-        if (openChat && game.gameStateProcessQueue.length > 0) {
+        // One message at a time, and not before the cooldown is over: the draft stays.
+        if (openChat && (isSending || sendCooldownSeconds > 0)) {
+            return;
+        }
+        if (openChat && (game.gameStateProcessQueue.length > 0 || isProcessing || isExternalLoading)) {
             setIsSending(true);
             try {
                 const result = await talkToAll(gameId, trimmed);
@@ -1225,6 +1229,8 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         }
 
         setIsProcessing(true);
+        // The composer stays in a shared game's day: the Send button shows the wait.
+        if (openChat) setIsSending(true);
 
         try {
             if (game.gameState === GAME_STATES.NIGHT &&
@@ -1298,6 +1304,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             alert('Failed to send message. Please try again.');
         } finally {
             setIsProcessing(false);
+            setIsSending(false);
         }
     };
 
@@ -1811,15 +1818,18 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
 
     // The Send button's own wait: in the open chat a bot's turn in flight (isProcessing on
     // the host's screen) is not this message being sent.
-    const botsTalkingOpenly = openChat && game.gameStateProcessQueue.length > 0;
-    const sendBusy = botsTalkingOpenly ? isSending : isProcessing;
+    const sendBusy = openChat ? isSending : isProcessing;
+    // The send cooldown of a shared game holds the Send button, never the input.
+    const sendWaits = openChat && sendCooldownSeconds > 0;
 
     const isInputEnabled = () => {
-        if (watchingDead || sendCooldownSeconds > 0 || isSending) {
+        if (watchingDead) {
             return false;
         }
-        // Bots are talking in a shared game: the composer stays, the rail sits above it.
-        if (openChat && game.gameStateProcessQueue.length > 0) {
+        // A shared game's day: the composer is never taken away (Alex, 2026-11-29), not while
+        // the player's own message is on its way, not during the cooldown, not while bots
+        // talk. Only the Send button waits; the rail sits above the composer.
+        if (openChat) {
             return areControlsEnabled && isCurrentDaySelected && !isRecording && !isTranscribing && !isDeleting;
         }
         // Disable when any modal is open
@@ -1885,7 +1895,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         }
 
         // Disable during any active requests (voting, processing, deleting, etc.)
-        if ((isProcessing && !botsTalkingOpenly) || isSending || isDeleting || isVoting || isPerformingNightAction || isGettingSuggestion) {
+        if ((isProcessing && !openChat) || isSending || isDeleting || isVoting || isPerformingNightAction || isGettingSuggestion) {
             return false;
         }
 
@@ -2763,9 +2773,9 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                         {isInputEnabled() && (
                             <button
                                 type="submit"
-                                disabled={sendBusy || !newMessage.trim()}
-                                className={`h-[34px] px-3.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--on-accent)] text-[13px] font-medium flex items-center gap-2 transition-all duration-[120ms] hover:bg-[var(--accent-strong)] ${sendBusy || !newMessage.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                title={sendBusy ? "Waiting for response..." : "Send your message to all players"}
+                                disabled={sendBusy || sendWaits || !newMessage.trim()}
+                                className={`h-[34px] px-3.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--on-accent)] text-[13px] font-medium flex items-center gap-2 transition-all duration-[120ms] hover:bg-[var(--accent-strong)] ${sendBusy || sendWaits || (!openChat && !newMessage.trim()) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title={sendBusy ? "Waiting for response..." : sendWaits ? `You can send again in ${sendCooldownSeconds}s` : "Send your message to all players"}
                             >
                                 {sendBusy ? (
                                     <>
@@ -2777,7 +2787,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                 ) : (
                                     <>
                                         <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M1.5 1.5L12.5 7L1.5 12.5V8L8.5 7L1.5 6V1.5Z"/></svg>
-                                        <span>Send</span>
+                                        <span>{sendWaits ? `Send · ${sendCooldownSeconds}s` : 'Send'}</span>
                                     </>
                                 )}
                             </button>
