@@ -5,7 +5,6 @@ import {unwrapJsonReply} from "@/app/utils/text-format";
 import {clampUserText, INPUT_LIMITS} from "@/app/utils/input-limits";
 import {db} from "@/firebase/server";
 import {
-    AUTO_VOTE_COEFFICIENT,
     BOT_SELECTION_CONFIG,
     Bot,
     BotAnswer,
@@ -74,6 +73,8 @@ import { RoleProcessorFactory } from "./roles";
 import {logger} from "@/app/utils/logger";
 import {actingSeat} from "@/app/api/game-seats";
 import {aiBots, alivePlayerNames, humanNames, isHumanName, isPlayerAlive, isSharedGame, livingHumanNames, playerRole, sendCooldownLeft, sendCooldownMessage} from "@/app/utils/cast";
+import {autoVoteThreshold} from "@/app/utils/discussion-progress";
+import {acquireTurnLock, oneStepAtATime, releaseTurnLock} from "@/app/api/turn-lock";
 
 /**
  * Parse a vote-tally / individual-votes blob from gameStateParamQueue.
@@ -229,7 +230,7 @@ async function ensureDayActivityCounter(gameId: string): Promise<void> {
  */
 function calculateAutoVoteThreshold(game: Game): number {
     // Everybody alive, humans and bots (one human in a solo game).
-    return alivePlayerNames(game).length * AUTO_VOTE_COEFFICIENT;
+    return autoVoteThreshold(alivePlayerNames(game).length);
 }
 
 /**
@@ -259,7 +260,7 @@ function shouldTriggerAutoVote(game: Game): boolean {
         const threshold = calculateAutoVoteThreshold(game);
         const currentMessages = getTotalDayMessages(game);
     
-        logger.debug(`🗳️ AUTO-VOTE CHECK: ${currentMessages}/${threshold} messages (threshold = ${alivePlayerNames(game).length} players × ${AUTO_VOTE_COEFFICIENT})`, { gameId: game.id, currentMessages, threshold });
+        logger.debug(`🗳️ AUTO-VOTE CHECK: ${currentMessages}/${threshold} messages (${alivePlayerNames(game).length} players)`, { gameId: game.id, currentMessages, threshold });
     
         return currentMessages >= threshold;
     }
@@ -484,7 +485,23 @@ function shouldTriggerAutoVote(game: Game): boolean {
                 if (!seat.host) {
                     return staleActionNoOp('talkToAll', 'only the host runs the bots', game);
                 }
-                newMessages = await processNextBotInQueue(gameId, game, session.user.email);
+                // One request per bot's turn (app/api/turn-lock.ts): a second one, from a
+                // reloaded page or a second tab, waits and then finds the queue moved on.
+                const lock = await acquireTurnLock(gameId);
+                if (!lock) {
+                    return staleActionNoOp('talkToAll', 'another request is still running this turn', game);
+                }
+                try {
+                    const current = lock.waited ? await getGame(gameId) : game;
+                    const stillTalking = current
+                        && (current.gameState === GAME_STATES.DAY_DISCUSSION || current.gameState === GAME_STATES.AFTER_GAME_DISCUSSION)
+                        && current.gameStateProcessQueue.length > 0;
+                    if (stillTalking) {
+                        newMessages = await processNextBotInQueue(gameId, current, session.user.email);
+                    }
+                } finally {
+                    await releaseTurnLock(gameId, lock);
+                }
             }
 
             // Get updated game state
@@ -1858,10 +1875,10 @@ async function cancelBotResponsesImpl(gameId: string): Promise<GameActionRespons
 }
 
 // Wrapped exports with error handling
-export const welcome = withGameErrorHandling(welcomeImpl);
+export const welcome = withGameErrorHandling(oneStepAtATime('welcome', getGame, welcomeImpl));
 export const talkToAll = withGameErrorHandling(talkToAllImpl);
 export const keepBotsGoing = withGameErrorHandling(keepBotsGoingImpl);
-export const vote = withGameErrorHandling(voteImpl);
+export const vote = withGameErrorHandling(oneStepAtATime('vote', getGame, voteImpl));
 export const humanPlayerVote = withGameErrorHandling(humanPlayerVoteImpl);
 export const skipAbsentVote = withGameErrorHandling(skipAbsentVoteImpl);
 export const performHumanPlayerNightAction = withGameErrorHandling(performHumanPlayerNightActionImpl);

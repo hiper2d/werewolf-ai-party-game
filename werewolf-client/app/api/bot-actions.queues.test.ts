@@ -17,6 +17,7 @@
 
 import { welcome, talkToAll, keepBotsGoing, manualSelectBots, vote, humanPlayerVote, skipAbsentVote } from './bot-actions';
 import { db } from '@/firebase/server';
+import { acquireTurnLock, releaseTurnLock } from './turn-lock';
 import { auth } from '@/auth';
 import { AgentFactory } from '@/app/ai/agent-factory';
 import {
@@ -33,6 +34,13 @@ import {
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
+
+// One step of a game at a time (turn-lock.ts): free in these tests, covered by turn-lock.test.ts.
+jest.mock('@/app/api/turn-lock', () => ({
+    acquireTurnLock: jest.fn(async () => ({id: 'test-lock', waited: false})),
+    releaseTurnLock: jest.fn(async () => undefined),
+    oneStepAtATime: (_name: string, _getGame: unknown, impl: unknown) => impl,
+}));
 
 jest.mock('@/firebase/server', () => ({
     db: {
@@ -428,9 +436,64 @@ describe('talkToAll (DAY_DISCUSSION, processing the bot queue)', () => {
         expect(setGameErrorState).not.toHaveBeenCalled();
     });
 
+    test('a second request for the same turn waits, then finds the queue moved on: the next bot is asked, not the same one again', async () => {
+        const stale = makeGame({ gameStateProcessQueue: ['Alice', 'Bob'] });
+        const afterFirst = makeGame({ gameStateProcessQueue: ['Bob'] });
+        (getGame as jest.Mock)
+            .mockResolvedValueOnce(stale) // read before the wait: Alice still at the head
+            .mockResolvedValue(afterFirst); // after the other request finished
+        (acquireTurnLock as jest.Mock).mockResolvedValueOnce({id: 'second', waited: true});
+        dbDocGame = afterFirst;
+        agentRepliesWith('Bob reply');
+
+        await talkToAll(GAME_ID, '');
+
+        expect(AgentFactory.createAgent).toHaveBeenCalledTimes(1);
+        expect((AgentFactory.createAgent as jest.Mock).mock.calls[0][0]).toBe('Bob');
+        expect(releaseTurnLock).toHaveBeenCalledWith(GAME_ID, {id: 'second', waited: true});
+    });
+
+    test('a second request that waited and finds nothing left to say asks nobody', async () => {
+        const stale = makeGame({ gameStateProcessQueue: ['Alice'] });
+        const drained = makeGame({ gameStateProcessQueue: [] });
+        (getGame as jest.Mock).mockResolvedValueOnce(stale).mockResolvedValue(drained);
+        (acquireTurnLock as jest.Mock).mockResolvedValueOnce({id: 'second', waited: true});
+        dbDocGame = drained;
+
+        const result = await talkToAll(GAME_ID, '');
+
+        expect(AgentFactory.createAgent).not.toHaveBeenCalled();
+        expect(result.messages).toEqual([]);
+        expect(releaseTurnLock).toHaveBeenCalled();
+    });
+
+    test('a request that cannot get the turn in time changes nothing', async () => {
+        const game = makeGame({ gameStateProcessQueue: ['Alice', 'Bob'] });
+        (getGame as jest.Mock).mockResolvedValue(game);
+        (acquireTurnLock as jest.Mock).mockResolvedValueOnce(null);
+        dbDocGame = game;
+
+        const result = await talkToAll(GAME_ID, '');
+
+        expect(AgentFactory.createAgent).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(result.messages).toEqual([]);
+    });
+
+    test('the lock is given back when the bot fails', async () => {
+        const game = makeGame({ gameStateProcessQueue: ['Alice'] });
+        (getGame as jest.Mock).mockResolvedValue(game);
+        dbDocGame = game;
+        mockAskText.mockRejectedValue(new Error('provider down'));
+
+        await talkToAll(GAME_ID, '');
+
+        expect(releaseTurnLock).toHaveBeenCalledWith(GAME_ID, {id: 'test-lock', waited: false});
+    });
+
     test('DAY_DISCUSSION -> VOTE auto-transition when message threshold reached and queue drains', async () => {
-        // 2 alive bots + human => threshold = 3 * 3.5 = 10.5; counter sums to 11.
-        const highActivity = { Alice: 6, Bob: 5 };
+        // 2 alive bots + human => threshold 33 (autoVoteThreshold: 3 x 3.5 + 9 missing x 2.5); counter sums to 33.
+        const highActivity = { Alice: 17, Bob: 16 };
         const processing = makeGame({
             gameStateProcessQueue: ['Alice'],
             dayActivityCounter: highActivity,
@@ -683,8 +746,8 @@ describe('keepBotsGoing (DAY_DISCUSSION, empty queue)', () => {
     });
 
     test('transitions straight to VOTE (no GM call) when the message threshold is already reached', async () => {
-        // 2 alive bots + human => threshold 10.5; counter sums to 12.
-        const game = makeGame({ dayActivityCounter: { Alice: 6, Bob: 6 } });
+        // 2 alive bots + human => threshold 33; counter sums to 34.
+        const game = makeGame({ dayActivityCounter: { Alice: 17, Bob: 17 } });
         (getGame as jest.Mock).mockResolvedValue(game);
 
         await keepBotsGoing(GAME_ID);

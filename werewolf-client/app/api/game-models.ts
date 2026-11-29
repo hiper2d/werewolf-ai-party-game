@@ -480,10 +480,15 @@ export const GAME_ROLES = {
 export const RANDOM_ROLE = 'random';
 
 /**
- * Coefficient used to calculate the message threshold for automatic voting
- * The threshold is calculated as: alivePlayersCount * AUTO_VOTE_COEFFICIENT
+ * The day's discussion ends in an automatic vote once this many messages have been said:
+ * alive players x AUTO_VOTE_COEFFICIENT, plus AUTO_VOTE_SMALL_TABLE_EXTRA for every player
+ * the table is short of AUTO_VOTE_FULL_TABLE (since 2026-11-29: at 8 players two messages
+ * and their replies were three quarters of a day). 16 players: 56, 12: 42, 8: 38, 4: 34.
+ * Use `autoVoteThreshold` (app/utils/discussion-progress.ts), never the numbers.
  */
 export const AUTO_VOTE_COEFFICIENT = 3.5;
+export const AUTO_VOTE_FULL_TABLE = 12;
+export const AUTO_VOTE_SMALL_TABLE_EXTRA = 2.5;
 
 /**
  * The player can start the vote only once this share of the day's discussion (the

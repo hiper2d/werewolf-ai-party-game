@@ -32,6 +32,7 @@ import { getGame, addMessageToChatAndSaveToDb, consumeModelOverride } from "./ga
 import { RoleProcessorFactory } from "./roles";
 import { withGameErrorHandling } from "@/app/utils/server-action-wrapper";
 import { staleActionNoOp } from "@/app/api/action-guards";
+import { oneStepAtATime } from "@/app/api/turn-lock";
 import { AgentFactory } from "@/app/ai/agent-factory";
 import { getUserFromFirestore, getBotMessages, getGameMessages } from "@/app/api/game-actions";
 import { getApiKeysForUser } from "@/app/utils/tier-utils";
@@ -1612,10 +1613,10 @@ async function selectDayRespondersImpl(gameId: string): Promise<GameActionRespon
 }
 
 // Wrapped exports with error handling
-export const performNightAction = withGameErrorHandling(performNightActionImpl);
+export const performNightAction = withGameErrorHandling(oneStepAtATime('performNightAction', getGame, performNightActionImpl));
 export const selectDayResponders = withGameErrorHandling(selectDayRespondersImpl);
 export const beginNight = withGameErrorHandling(beginNightImpl);
 export const replayNight = withGameErrorHandling(replayNightImpl);
 export const humanPlayerTalkWerewolves = withGameErrorHandling(humanPlayerTalkWerewolvesImpl);
 export const startNewDay = withGameErrorHandling(startNewDayImpl);
-export const summarizePastDay = withGameErrorHandling(summarizePastDayImpl);
+export const summarizePastDay = withGameErrorHandling(oneStepAtATime('summarizePastDay', getGame, summarizePastDayImpl));

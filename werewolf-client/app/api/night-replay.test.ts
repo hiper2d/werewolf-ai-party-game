@@ -5,6 +5,13 @@ import { auth } from "@/auth";
 import { GAME_STATES, Game, MessageType } from "@/app/api/game-models";
 
 // Mock dependencies
+// One step of a game at a time (turn-lock.ts): free in these tests, covered by turn-lock.test.ts.
+jest.mock("@/app/api/turn-lock", () => ({
+    acquireTurnLock: jest.fn(async () => ({id: "test-lock", waited: false})),
+    releaseTurnLock: jest.fn(async () => undefined),
+    oneStepAtATime: (_name: string, _getGame: unknown, impl: unknown) => impl,
+}));
+
 jest.mock("@/firebase/server", () => ({
     db: {
         collection: jest.fn(),

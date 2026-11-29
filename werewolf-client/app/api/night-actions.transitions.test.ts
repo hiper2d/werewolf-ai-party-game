@@ -27,6 +27,13 @@ import {
 // Mocks (same harness as bot-actions.queues.test.ts)
 // ---------------------------------------------------------------------------
 
+// One step of a game at a time (turn-lock.ts): free in these tests, covered by turn-lock.test.ts.
+jest.mock('@/app/api/turn-lock', () => ({
+    acquireTurnLock: jest.fn(async () => ({id: 'test-lock', waited: false})),
+    releaseTurnLock: jest.fn(async () => undefined),
+    oneStepAtATime: (_name: string, _getGame: unknown, impl: unknown) => impl,
+}));
+
 jest.mock('@/firebase/server', () => ({
     db: {
         collection: jest.fn(),
