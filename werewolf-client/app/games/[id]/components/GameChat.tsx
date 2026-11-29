@@ -24,6 +24,7 @@ const CINEMATIC_ENABLED_KEY = 'autoPlay';
 const LEGACY_AUTO_VOICE_KEY = 'cinematicAutoVoice';
 const VOICE_MUTED_KEY = 'voiceMuted';
 import HelperHints from "./HelperHints";
+import {readHintsOff, writeHintsOff, writeHintsOffTold} from "@/app/games/[id]/helper-hint-storage";
 import { discussionProgress } from "@/app/utils/discussion-progress";
 import type { HelperHintState } from "@/app/games/[id]/helper-hints";
 import { LoadingRail, PhaseBar, StreamPill, stripChromeClass, stripChromeStyle, type LoadingRailProps, type PhaseTone, type RailActor } from "./PhaseStrip";
@@ -674,9 +675,35 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // Helper mode counts how often the player opens the input (helper-hints.ts explains its
     // icons on the third time). Kept per game in localStorage; best effort.
     const [composerOpens, setComposerOpens] = useState(0);
-    // The "?" button in the header replays every hint as a tour (HelperHints).
+    // The "?" button in the header (HelperHints). In a game with hints as you play it is
+    // their switch: on -> off, and off -> on with a replay of the hints reached so far. In
+    // any other game it plays the whole catalog as a tour.
     const [hintTourOpen, setHintTourOpen] = useState(false);
     const closeHintTour = useCallback(() => setHintTourOpen(false), []);
+    const [hintsOff, setHintsOff] = useState(false);
+    useEffect(() => { setHintsOff(readHintsOff().off); }, []);
+    const hideHints = useCallback(() => {
+        writeHintsOff(true);
+        setHintsOff(true);
+        setHintTourOpen(false);
+    }, []);
+    const pressHintButton = () => {
+        if (!game.helperMode) {
+            setHintTourOpen(open => !open);
+        } else if (hintsOff) {
+            writeHintsOff(false);
+            setHintsOff(false);
+            setHintTourOpen(true);
+        } else {
+            // Turned off from the button itself: no need to point at it afterwards.
+            writeHintsOffTold();
+            hideHints();
+        }
+    };
+    const hintButtonOn = game.helperMode ? !hintsOff : hintTourOpen;
+    const hintButtonTitle = !game.helperMode
+        ? 'Show the hints: what each part of this screen does'
+        : hintsOff ? 'Hints are off. Press to turn them on and replay the ones so far' : 'Hints are on. Press to turn them off';
     useEffect(() => {
         if (!game.helperMode || !composerExpanded) return;
         const key = `helperComposerOpens:${gameId}`;
@@ -1782,6 +1809,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // The day's chat of a shared game is not locked while bots talk (see sendMessage).
     const openChat = !!game.table?.shared && game.gameState === GAME_STATES.DAY_DISCUSSION && !game.errorState;
 
+    // The Send button's own wait: in the open chat a bot's turn in flight (isProcessing on
+    // the host's screen) is not this message being sent.
+    const botsTalkingOpenly = openChat && game.gameStateProcessQueue.length > 0;
+    const sendBusy = botsTalkingOpenly ? isSending : isProcessing;
+
     const isInputEnabled = () => {
         if (watchingDead || sendCooldownSeconds > 0 || isSending) {
             return false;
@@ -1853,7 +1885,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         }
 
         // Disable during any active requests (voting, processing, deleting, etc.)
-        if (isProcessing || isDeleting || isVoting || isPerformingNightAction || isGettingSuggestion) {
+        if ((isProcessing && !botsTalkingOpenly) || isSending || isDeleting || isVoting || isPerformingNightAction || isGettingSuggestion) {
             return false;
         }
 
@@ -2166,16 +2198,16 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5,6 9,2 9,2 15,6 15,11 19"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
                         )}
                     </button>
-                    {/* Replays the helper hints as a tour, in any game (helper-hints.ts). */}
+                    {/* The hints' switch in a game with hints as you play, the tour anywhere else (helper-hints.ts). */}
                     <button
                         type="button"
                         data-hint="help"
-                        onClick={() => setHintTourOpen(open => !open)}
-                        aria-pressed={hintTourOpen}
-                        aria-label="Show the hints"
-                        title="Show the hints: what each part of this screen does"
+                        onClick={pressHintButton}
+                        aria-pressed={hintButtonOn}
+                        aria-label={hintButtonTitle}
+                        title={hintButtonTitle}
                         className={`w-[32px] h-[32px] flex items-center justify-center rounded-full border transition-colors duration-[120ms] max-[720px]:w-[28px] max-[720px]:h-[28px] border-[var(--line-3)] ${
-                            hintTourOpen ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-3)] text-[var(--fg-1)] hover:text-[var(--fg-0)]'
+                            hintButtonOn ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-3)] text-[var(--fg-1)] hover:text-[var(--fg-0)]'
                         }`}
                     >
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5" /><path d="M12 18h.01" /></svg>
@@ -2655,7 +2687,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 gameId={gameId}
                 state={helperHintState}
                 auto={!!game.helperMode && isCurrentDaySelected && !cinematicOpen}
+                off={hintsOff}
+                onHide={hideHints}
                 tourOpen={hintTourOpen && !cinematicOpen}
+                tourReplay={!!game.helperMode}
                 onTourClose={closeHintTour}
             />
             {/* A waiting flow action while the composer is still open (after-game
@@ -2728,11 +2763,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                         {isInputEnabled() && (
                             <button
                                 type="submit"
-                                disabled={isProcessing || !newMessage.trim()}
-                                className={`h-[34px] px-3.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--on-accent)] text-[13px] font-medium flex items-center gap-2 transition-all duration-[120ms] hover:bg-[var(--accent-strong)] ${isProcessing || !newMessage.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                title={isProcessing ? "Waiting for response..." : "Send your message to all players"}
+                                disabled={sendBusy || !newMessage.trim()}
+                                className={`h-[34px] px-3.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--on-accent)] text-[13px] font-medium flex items-center gap-2 transition-all duration-[120ms] hover:bg-[var(--accent-strong)] ${sendBusy || !newMessage.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title={sendBusy ? "Waiting for response..." : "Send your message to all players"}
                             >
-                                {isProcessing ? (
+                                {sendBusy ? (
                                     <>
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="animate-spin">
                                             <path d="M21 12a9 9 0 11-6.219-8.56"/>

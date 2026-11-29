@@ -1,12 +1,15 @@
 /**
- * Helper hints: callouts on the screen that say what the player can do. Two ways to see them:
+ * Helper hints: callouts on the screen that say what the player can do.
  *
  *  - AS THEY PLAY, in games with `helperMode` (every ready-made story, see
  *    app/utils/starter-games.ts): each hint pops up at its own moment (`helperHintsFor`)
- *    until the player retires it.
- *  - THE TOUR, in every game: the "?" button in the chat header walks through the whole
- *    catalog (`HELPER_HINTS`), one hint at a time, whatever the game's stage. A hint whose
- *    element is not on screen shows as a card with its `when` line instead of an arrow.
+ *    until the player retires it. The "?" button in the chat header is the SWITCH (since
+ *    2026-11-29): with the hints on it turns them off, and nothing more shows; with the
+ *    hints off it turns them on and replays the hints the game has reached so far
+ *    (`replayHelperHints`), one at a time, after which the later ones pop up as before.
+ *  - THE TOUR, in a game without helper mode: the same button walks through the whole
+ *    catalog (`HELPER_HINTS`), whatever the game's stage. A hint whose element is not on
+ *    screen shows as a card with its `when` line instead of an arrow.
  *
  * UI chrome only: the Game Master's lines, the prompts and the caches are untouched, and
  * the text is English like the rest of the interface. Everything here is pure, so every
@@ -72,12 +75,12 @@ export const HELPER_HINTS: readonly HelperHint[] = [
 ];
 
 /**
- * Not in the tour: shown once, the first time a player turns the hints off, pointing at
- * the button that brings them back.
+ * Not in the tour: shown once, the first time a player presses "Hide hints" on a callout,
+ * pointing at the button that brings them back.
  */
 export const HINTS_OFF_HINT: HelperHint = {
     id: 'hints_off', target: 'help', when: 'Any time',
-    text: 'Hints are off. Press this to see them again any time.',
+    text: 'Hints are off. Press this to turn them back on.',
 };
 
 const byId = (id: string): HelperHint => HELPER_HINTS.find(hint => hint.id === id)!;
@@ -116,6 +119,11 @@ export function helperHintsFor(state: HelperHintState): HelperHint[] {
 /** The hints to show now: every one whose moment this is and that the player has not retired. */
 export function visibleHelperHints(state: HelperHintState, retired: ReadonlySet<string>): HelperHint[] {
     return helperHintsFor(state).filter(hint => !retired.has(hint.id));
+}
+
+/** What the "?" button replays when the hints are turned back on: the hints reached so far, in catalog order. */
+export function replayHelperHints(reached: readonly string[]): HelperHint[] {
+    return HELPER_HINTS.filter(hint => reached.includes(hint.id));
 }
 
 export {byId as helperHintById};

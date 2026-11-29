@@ -1,4 +1,4 @@
-import {HELPER_HINTS, HINTS_OFF_HINT, HelperHintState, visibleHelperHints} from "@/app/games/[id]/helper-hints";
+import {HELPER_HINTS, HINTS_OFF_HINT, HelperHintState, replayHelperHints, visibleHelperHints} from "@/app/games/[id]/helper-hints";
 
 const base: HelperHintState = {gameState: 'DAY_DISCUSSION', currentDay: 1, humanAlive: true, humanMessagesToday: 0, repliesStarted: false, busy: false,
     composerOpens: 0, composerOpen: false, voteOpen: false};
@@ -71,5 +71,10 @@ describe('the catalog', () => {
     it('keeps the hints-are-off note out of the tour', () => {
         expect(HELPER_HINTS.some(h => h.id === HINTS_OFF_HINT.id)).toBe(false);
         expect(HINTS_OFF_HINT.target).toBe('help');
+    });
+    it('replays only the hints the game has reached, in catalog order', () => {
+        expect(replayHelperHints(['player_card', 'voices']).map(h => h.id)).toEqual(['voices', 'player_card']);
+        expect(replayHelperHints([])).toEqual([]);
+        expect(replayHelperHints(['hints_off', 'unknown'])).toEqual([]);
     });
 });

@@ -37,17 +37,8 @@ export function onRetiredHintsChange(gameId: string, callback: () => void): () =
     return () => window.removeEventListener(CHANGED_EVENT, listener);
 }
 
-/** "Show hints as I play" at the end of the tour: every hint of this game is live again. */
-export function clearRetiredHints(gameId: string): void {
-    try {
-        localStorage.removeItem(dismissedKey(gameId));
-        localStorage.removeItem(`helperComposerOpens:${gameId}`);
-        window.dispatchEvent(new CustomEvent(CHANGED_EVENT, {detail: gameId}));
-    } catch { /* private mode */ }
-}
-
 // Per browser, not per game: the player turned the hints off, and has been shown where
-// the button that replays them is.
+// the button that turns them back on is.
 const OFF_KEY = 'helperHintsOff';
 const OFF_TOLD_KEY = 'helperHintsOffTold';
 
@@ -67,4 +58,36 @@ export function writeHintsOff(off: boolean): void {
 
 export function writeHintsOffTold(): void {
     try { localStorage.setItem(OFF_TOLD_KEY, '1'); } catch { /* private mode */ }
+}
+
+// The hints whose moment has come in this game, shown or not (the hints may have been off):
+// what the "?" button replays when the player turns the hints back on.
+const reachedKey = (gameId: string) => `helperHintsReached:${gameId}`;
+
+export function readReachedHints(gameId: string): string[] {
+    try {
+        const raw = JSON.parse(localStorage.getItem(reachedKey(gameId)) ?? '[]');
+        return Array.isArray(raw) ? raw.filter(item => typeof item === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+export function addReachedHints(gameId: string, hintIds: string[]): void {
+    try {
+        const reached = readReachedHints(gameId);
+        const fresh = hintIds.filter(id => !reached.includes(id));
+        if (fresh.length > 0) localStorage.setItem(reachedKey(gameId), JSON.stringify([...reached, ...fresh]));
+    } catch { /* private mode */ }
+}
+
+/** Several hints retired at once (the replay has just shown them). */
+export function retireHelperHints(gameId: string, hintIds: string[]): void {
+    try {
+        const retired = readRetiredHints(gameId);
+        const fresh = hintIds.filter(id => !retired.includes(id));
+        if (fresh.length === 0) return;
+        localStorage.setItem(dismissedKey(gameId), JSON.stringify([...retired, ...fresh]));
+        window.dispatchEvent(new CustomEvent(CHANGED_EVENT, {detail: gameId}));
+    } catch { /* private mode */ }
 }

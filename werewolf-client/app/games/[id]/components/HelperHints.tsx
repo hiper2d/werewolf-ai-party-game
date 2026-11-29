@@ -2,9 +2,9 @@
 
 import {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {HELPER_HINTS, HINTS_OFF_HINT, HelperHint, HelperHintState, visibleHelperHints} from '@/app/games/[id]/helper-hints';
+import {HELPER_HINTS, HINTS_OFF_HINT, HelperHint, HelperHintState, helperHintsFor, replayHelperHints, visibleHelperHints} from '@/app/games/[id]/helper-hints';
 import {
-    clearRetiredHints, onRetiredHintsChange, readHintsOff, readRetiredHints, retireHelperHint, writeHintsOff, writeHintsOffTold,
+    addReachedHints, onRetiredHintsChange, readHintsOff, readReachedHints, readRetiredHints, retireHelperHint, retireHelperHints, writeHintsOffTold,
 } from '@/app/games/[id]/helper-hint-storage';
 
 /**
@@ -13,10 +13,13 @@ import {
  *
  * Two modes:
  *  - as the player plays (`auto`, games in helper mode): each hint pops up at its moment.
- *    "Got it" retires it for this game; "Hide hints" turns them all off in this browser,
- *    and the first time that happens one last callout points at the "?" button.
- *  - the tour (`tourOpen`, any game): the whole catalog, one hint at a time. A hint whose
- *    element is not on screen is a card in the middle of the screen with its `when` line.
+ *    "Got it" retires it for this game; "Hide hints" (or the "?" button) turns them all off
+ *    in this browser (`off`, owned by the chat, which draws the button), and the first time
+ *    "Hide hints" is pressed one last callout points at the "?" button.
+ *  - the tour (`tourOpen`): one hint at a time. With `tourReplay` (the hints were just
+ *    turned back on) it is the hints this game has reached so far, which are then retired;
+ *    otherwise the whole catalog. A hint whose element is not on screen is a card in the
+ *    middle of the screen with its `when` line.
  *
  * Choices are remembered in localStorage; with storage unavailable the hints just show.
  */
@@ -105,44 +108,71 @@ interface HelperHintsProps {
     state: HelperHintState;
     /** Hints pop up as the player plays (a game in helper mode, on the current day, outside the scene view). */
     auto: boolean;
+    /** The player has turned the hints off (per browser; the chat owns the switch). */
+    off: boolean;
+    /** "Hide hints" on a callout. */
+    onHide: () => void;
     /** The "?" button's tour is running. */
     tourOpen: boolean;
+    /** The tour replays the hints reached so far (the hints were just turned back on), not the whole catalog. */
+    tourReplay: boolean;
     onTourClose: () => void;
 }
 
-export default function HelperHints({gameId, state, auto, tourOpen, onTourClose}: HelperHintsProps) {
+export default function HelperHints({gameId, state, auto, off, onHide, tourOpen, tourReplay, onTourClose}: HelperHintsProps) {
     const [retired, setRetired] = useState<string[]>([]);
-    const [off, setOff] = useState(false);
     const [offTold, setOffTold] = useState(true);
     // Storage is read after mount: the server render and the first paint show no hint.
     const [ready, setReady] = useState(false);
     useEffect(() => {
         setRetired(readRetiredHints(gameId));
-        const saved = readHintsOff();
-        setOff(saved.off);
-        setOffTold(saved.told);
+        setOffTold(readHintsOff().told);
         setReady(true);
         // A hint can be retired by the button it explains (helper-hint-storage.ts).
         return onRetiredHintsChange(gameId, () => setRetired(readRetiredHints(gameId)));
     }, [gameId]);
 
+    // Every hint whose moment has come is remembered, shown or not: the replay's list.
+    const dueKey = auto ? helperHintsFor(state).map(hint => hint.id).join(',') : '';
+    useEffect(() => {
+        if (ready && dueKey) addReachedHints(gameId, dueKey.split(','));
+    }, [ready, dueKey, gameId]);
+
+    // Turned off from the "?" button itself: the note that points at it is not needed.
+    useEffect(() => { if (off) setOffTold(readHintsOff().told); }, [off]);
+
     const [step, setStep] = useState(0);
-    useEffect(() => { if (tourOpen) setStep(0); }, [tourOpen]);
+    // The tour's list is fixed when it opens.
+    const [tourHints, setTourHints] = useState<readonly HelperHint[]>(HELPER_HINTS);
     useEffect(() => {
         if (!tourOpen) return;
-        const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onTourClose(); };
+        setStep(0);
+        const list = tourReplay ? replayHelperHints(readReachedHints(gameId)) : HELPER_HINTS;
+        setTourHints(list);
+        // Nothing reached yet: the hints are simply on again.
+        if (list.length === 0) onTourClose();
+    }, [tourOpen, tourReplay, gameId, onTourClose]);
+    // The replay has shown these: they do not pop up again.
+    const closeTour = () => {
+        if (tourReplay) retireHelperHints(gameId, tourHints.map(hint => hint.id));
+        onTourClose();
+    };
+    useEffect(() => {
+        if (!tourOpen) return;
+        const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeTour(); };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [tourOpen, onTourClose]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tourOpen, tourReplay, tourHints]);
 
     // What is on screen: the tour's one step, or the hints of the moment, or (hints just
     // turned off for the first time) the note that points at the "?" button.
     const shown: HelperHint[] = useMemo(() => {
-        if (tourOpen) return [HELPER_HINTS[Math.min(step, HELPER_HINTS.length - 1)]];
+        if (tourOpen) return tourHints.length > 0 ? [tourHints[Math.min(step, tourHints.length - 1)]] : [];
         if (!auto) return [];
         if (off) return offTold ? [] : [HINTS_OFF_HINT];
         return visibleHelperHints(state, new Set(retired));
-    }, [tourOpen, step, auto, off, offTold, state, retired]);
+    }, [tourOpen, tourHints, step, auto, off, offTold, state, retired]);
     const shownKey = shown.map(hint => hint.id).join(',');
 
     // The targets move (the input grows, the window resizes, a panel scrolls): measure now,
@@ -172,21 +202,15 @@ export default function HelperHints({gameId, state, auto, tourOpen, onTourClose}
 
     if (tourOpen) {
         const hint = shown[0];
-        const index = Math.min(step, HELPER_HINTS.length - 1);
-        const last = index === HELPER_HINTS.length - 1;
+        const index = Math.min(step, tourHints.length - 1);
+        const last = index === tourHints.length - 1;
         const placement = placements[hint.id] ?? null;
-        const showAsIPlay = () => {
-            clearRetiredHints(gameId);
-            writeHintsOff(false);
-            setOff(false);
-            onTourClose();
-        };
         return createPortal(
             <Bubble placement={placement} width={TOUR_WIDTH}>
                 <div data-helper-hint={hint.id} data-helper-tour="1">
                     <div className="flex items-center justify-between text-[11px] font-mono tracking-[0.1em] uppercase opacity-70">
-                        <span>Hint {index + 1} of {HELPER_HINTS.length}</span>
-                        <button type="button" onClick={onTourClose} aria-label="Close the hints" className="w-5 h-5 grid place-items-center rounded-full hover:bg-black/15">
+                        <span>Hint {index + 1} of {tourHints.length}</span>
+                        <button type="button" onClick={closeTour} aria-label="Close the hints" className="w-5 h-5 grid place-items-center rounded-full hover:bg-black/15">
                             <svg width="9" height="9" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M2 2l10 10M12 2L2 12" /></svg>
                         </button>
                     </div>
@@ -195,13 +219,8 @@ export default function HelperHints({gameId, state, auto, tourOpen, onTourClose}
                     {!placement && <p className="m-0 mt-1.5 text-[12px] leading-[1.4] opacity-75">{hint.when}.</p>}
                     <div className="mt-2.5 flex items-center justify-between text-[12px]">
                         <button type="button" onClick={() => setStep(index - 1)} disabled={index === 0} className={quietButton}>Back</button>
-                        <button type="button" onClick={() => (last ? onTourClose() : setStep(index + 1))} className={solidButton}>{last ? 'Done' : 'Next'}</button>
+                        <button type="button" onClick={() => (last ? closeTour() : setStep(index + 1))} className={solidButton}>{last ? 'Done' : 'Next'}</button>
                     </div>
-                    {last && (
-                        <button type="button" onClick={showAsIPlay} className="mt-2 w-full text-left text-[12px] underline underline-offset-2 opacity-80 hover:opacity-100">
-                            Show hints as I play
-                        </button>
-                    )}
                 </div>
             </Bubble>,
             document.body,
@@ -217,10 +236,6 @@ export default function HelperHints({gameId, state, auto, tourOpen, onTourClose}
         setRetired([...retired, id]);
         retireHelperHint(gameId, id);
     };
-    const hide = () => {
-        writeHintsOff(true);
-        setOff(true);
-    };
 
     const callouts = shown.filter(hint => placements[hint.id]);
     if (callouts.length === 0) return null;
@@ -230,7 +245,7 @@ export default function HelperHints({gameId, state, auto, tourOpen, onTourClose}
                 <div data-helper-hint={hint.id}>
                     <p className="m-0 text-[13px] leading-[1.45] font-medium">{hint.text}</p>
                     <div className="mt-2 flex items-center justify-between text-[12px]">
-                        {hint.id === HINTS_OFF_HINT.id ? <span /> : <button type="button" onClick={hide} className={quietButton}>Hide hints</button>}
+                        {hint.id === HINTS_OFF_HINT.id ? <span /> : <button type="button" onClick={onHide} className={quietButton}>Hide hints</button>}
                         <button type="button" onClick={() => retire(hint.id)} className={solidButton}>Got it</button>
                     </div>
                 </div>
