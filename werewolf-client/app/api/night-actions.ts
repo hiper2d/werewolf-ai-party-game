@@ -56,7 +56,7 @@ import { GameEndChecker } from "@/app/utils/game-end-checker";
 import { recordBotTokenUsage, recordGameMasterTokenUsage } from "@/app/api/cost-tracking";
 import { ensureUserCanAccessGame } from "@/app/api/tier-guards";
 import { actingSeat } from "@/app/api/game-seats";
-import { aiBots, alivePlayerNames, isHumanName, isSharedGame, playerRole, SHARED_GAME_REWIND_MESSAGE } from "@/app/utils/cast";
+import { aiBots, alivePlayerNames, asBotForOneTurn, isHumanName, isSharedGame, playerRole, SHARED_GAME_REWIND_MESSAGE } from "@/app/utils/cast";
 import { logger } from "@/app/utils/logger";
 import { clampUserText, INPUT_LIMITS } from "@/app/utils/input-limits";
 import { screenHumanInput } from "@/app/api/jev-screen";
@@ -718,10 +718,44 @@ async function advanceToNextNightRole(gameId: string, game: Game): Promise<GameA
 }
 
 /**
+ * The host passes on the night turn of a person who is not acting (a closed laptop must
+ * not stall the night): the character's own model plays this ONE turn, and the player
+ * keeps the seat. The button names nobody and the answer is cut to the host's view like
+ * any night step, so the host learns no role. The first human's character has no model:
+ * that slot is passed (see processNightQueue). Host only, shared games, never the host's
+ * own turn.
+ */
+async function skipAbsentNightImpl(gameId: string): Promise<GameActionResponse> {
+    const session = await auth();
+    if (!session?.user?.email) {
+        throw new Error('Not authenticated');
+    }
+    if (!db) {
+        throw new Error('Firestore is not initialized');
+    }
+    const game = await getGame(gameId);
+    if (!game) {
+        throw new Error('Game not found');
+    }
+    await ensureUserCanAccessGame(gameId, session.user.email, { gameTier: game.createdWithTier, hostOnly: true });
+
+    const seat = actingSeat(game, session.user.email);
+    const head = game.gameStateParamQueue[0];
+    if (game.gameState !== GAME_STATES.NIGHT || game.gameStateProcessQueue.length === 0 || !head) {
+        return staleActionNoOp('skipAbsentNight', `nobody is at a night turn (${game.gameState})`, game);
+    }
+    if (!isSharedGame(game) || !isHumanName(game, head) || head === seat.character) {
+        return staleActionNoOp('skipAbsentNight', 'the night is not waiting for another player', game);
+    }
+    logger.info('The host passed an absent player\'s night turn on', { gameId });
+    return await processNightQueue(gameId, game, head);
+}
+
+/**
  * Process the next item in the night action queue.
  * Processes exactly ONE step and returns. Human players are handled by frontend UI.
  */
-async function processNightQueue(gameId: string, game: Game): Promise<GameActionResponse> {
+async function processNightQueue(gameId: string, game: Game, standIn?: string): Promise<GameActionResponse> {
     // Firestore initialization check
     if (!db) {
         throw new Error('Firestore is not initialized');
@@ -763,9 +797,35 @@ async function processNightQueue(gameId: string, game: Game): Promise<GameAction
                 return { game: skippedGame, messages: [] };
             }
 
-            console.log(`🌙 SKIPPING NIGHT PROCESSING: Human player ${currentPlayer} needs to act via UI`);
-            return { game, messages: [] }; // Return current game state without changes
+            if (currentPlayer !== standIn) {
+                console.log(`🌙 SKIPPING NIGHT PROCESSING: Human player ${currentPlayer} needs to act via UI`);
+                return { game, messages: [] }; // Return current game state without changes
+            }
+
+            // The host passed this absent player's turn on (skipAbsentNight). The first
+            // human has no model behind the character, so that slot is simply passed: the
+            // role does nothing tonight, except that a pack's decision goes to another
+            // living wolf instead of being lost.
+            if (currentPlayer === game.humanPlayerName) {
+                let newParamQueue = game.gameStateParamQueue.slice(1);
+                if (newParamQueue.length === 0 && currentRole === GAME_ROLES.WEREWOLF) {
+                    const otherWolves = game.bots.filter(bot => bot.isAlive && bot.role === GAME_ROLES.WEREWOLF
+                        && !preState.deaths.some(d => d.player === bot.name) && preState.abductedPlayer !== bot.name);
+                    const decider = otherWolves.find(bot => !isHumanName(game, bot.name)) ?? otherWolves[0];
+                    if (decider) newParamQueue = [decider.name];
+                }
+                await db.collection('games').doc(gameId).update({ gameStateParamQueue: newParamQueue });
+                const passedGame = await getGame(gameId) as Game;
+                if (newParamQueue.length === 0) {
+                    return await advanceToNextNightRole(gameId, passedGame);
+                }
+                return { game: passedGame, messages: [] };
+            }
+            // Any other person is a cast entry with a model: it plays this one turn.
         }
+
+        // The game the processors read: with a stand-in, that character is a bot for this step.
+        const playGame = standIn ? asBotForOneTurn(game, standIn) : game;
 
         // Current player is a bot - process the action
         const currentBot = game.bots.find(bot => bot.name === currentPlayer && bot.isAlive);
@@ -779,7 +839,7 @@ async function processNightQueue(gameId: string, game: Game): Promise<GameAction
         }
 
         // Create role processor for the current role
-        const roleProcessor = RoleProcessorFactory.createProcessor(currentRole, gameId, game);
+        const roleProcessor = RoleProcessorFactory.createProcessor(currentRole, gameId, playGame);
 
         if (!roleProcessor) {
             throw new BotResponseError(
@@ -820,6 +880,10 @@ async function processNightQueue(gameId: string, game: Game): Promise<GameAction
         const postActionGame = await getGame(gameId) as Game;
         if (postActionGame.gameState !== GAME_STATES.NIGHT) {
             return staleActionNoOp('processNightQueue', `game advanced to ${postActionGame.gameState} during night action`, postActionGame);
+        }
+        // A stand-in's turn: the player may have acted themselves while the model answered.
+        if (standIn && postActionGame.gameStateParamQueue.join(',') !== game.gameStateParamQueue.join(',')) {
+            return staleActionNoOp('processNightQueue', 'the player took the turn while the stand-in was answering', postActionGame);
         }
 
         // Apply game updates from the role processor
@@ -1614,6 +1678,7 @@ async function selectDayRespondersImpl(gameId: string): Promise<GameActionRespon
 
 // Wrapped exports with error handling
 export const performNightAction = withGameErrorHandling(oneStepAtATime('performNightAction', getGame, performNightActionImpl));
+export const skipAbsentNight = withGameErrorHandling(oneStepAtATime('skipAbsentNight', getGame, skipAbsentNightImpl));
 export const selectDayResponders = withGameErrorHandling(selectDayRespondersImpl);
 export const beginNight = withGameErrorHandling(beginNightImpl);
 export const replayNight = withGameErrorHandling(replayNightImpl);

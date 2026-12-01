@@ -245,6 +245,11 @@ email only people who already have an account); players' addresses would go to a
 company (privacy text, Alex's call); reminders need consent, an unsubscribe link and a
 scheduler (Vercel's free plan runs scheduled jobs daily only; Marlow can trigger);
 GitHub sign-ins may have no reachable address.
+Added by Alex 2026-12-01, also later: SIGN-IN BY MAGIC LINK. The player types an email
+and we send a personal sign-in link (a third way in beside Google and GitHub). It needs
+the same sending service. To settle then: such an account has no provider behind it, so
+for duplicate detection it is as cheap to make as a mailbox (see
+`docs/plan-duplicate-detection.md`: plus-addresses and disposable domains).
 
 Done on 2026-11-27 (ahead of the shared preview, because a seat written by script was the
 cheapest way to test them): seats and the cast rules (step 1) and the server and page
@@ -255,10 +260,9 @@ buttons for a joined player, and the host's "Skip <name>" for a person holding u
 vote (they abstain). Replace-with-bot is the existing "remove player". Also built 2026-11-28:
 presence (who is away from their screen, written by each browser straight to Firestore,
 marked in the players list) and the turn alert (sound and tab title). Built 2026-11-29: the host takeover (E), one model step per game at a time
-(`turn-lock.ts`), a longer day at a small table. Left from step 3:
-a skip at night (today the host removes the absent player; an unnamed "skip pending
-player" needs the night code to pass a slot), and a day with a dead first human played
-through by two real accounts.
+(`turn-lock.ts`), a longer day at a small table. Built 2026-12-01: the skip at night ("Skip absent player" on the host's rail after 60 s,
+no name; the character's own model plays that one turn, the creator's slot is passed).
+Left from step 3: a day with a dead first human played through by two real accounts.
 
 1. Seats in the data model with one seat per game (no behaviour change): `seats`,
    `ensureSeat`, `viewerOf` / `seatsOf` by seat, human characters in the cast.

@@ -76,7 +76,7 @@ interface GameChatProps {
     chatControls?: React.ReactNode;
     onBeforeAction?: () => void;
     cancelButton?: React.ReactNode;
-    skipVoteButton?: React.ReactNode; // the host's "Skip <name>" while another person holds up the vote
+    skipVoteButton?: React.ReactNode; // the host's "Skip" while another person holds up the vote or the night
     // Opens the character card for a participant (avatar clicks in messages).
     onAvatarClick?: (name: string) => void;
     // Cinematic mode's voice line under the speaker's portrait (see CinematicMode):
@@ -2032,7 +2032,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                     const progress = { done: Math.max(0, nightRoleTotal - queue.length), total: nightRoleTotal, unit: 'roles' };
                     // Which role is acting is known only when it is the player's own.
                     if (!role) {
-                        return { actor: { kind: 'moon' }, subject: 'Night in progress', dots: true, progress };
+                        return { actor: { kind: 'moon' }, subject: 'Night in progress', dots: true, progress, trailing: skipVoteButton };
                     }
                     return {
                         actor: { kind: 'moon' },
@@ -2040,6 +2040,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                         verb: nightVerb(role, you),
                         dots: true,
                         progress,
+                        trailing: you ? undefined : skipVoteButton,
                     };
                 }
                 return { actor: { kind: 'moon' }, subject: 'Night in progress' };

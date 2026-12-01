@@ -24,7 +24,7 @@ import type { Session } from "next-auth";
 import { welcome, vote, keepBotsGoing, manualSelectBots, cancelBotResponses, skipAbsentVote } from '@/app/api/bot-actions';
 import BotSelectionDialog from '@/app/games/[id]/components/BotSelectionDialog';
 import ConfirmModal from '@/app/games/[id]/components/ConfirmModal';
-import { replayNight, performNightAction } from '@/app/api/night-actions';
+import { replayNight, performNightAction, skipAbsentNight } from '@/app/api/night-actions';
 import PlayerAvatar from "@/app/components/PlayerAvatar";
 import CharacterCard from "@/app/games/[id]/components/CharacterCard";
 import RoleCard from "@/app/games/[id]/components/RoleCard";
@@ -49,6 +49,8 @@ import { useGamePulse, type GamePulse } from './use-game-pulse';
 const FOLLOW_TIMEOUT_MS = 90_000;
 // How long another person may sit at the head of the vote before the host is offered "Skip".
 const SKIP_VOTE_AFTER_MS = 30_000;
+// At night a person may need longer, and the host cannot see who it is.
+const SKIP_NIGHT_AFTER_MS = 60_000;
 
 interface Participant {
     name: string;
@@ -291,6 +293,20 @@ function GamePageContent({
         const timer = setTimeout(() => setSkipOffered(true), SKIP_VOTE_AFTER_MS);
         return () => clearTimeout(timer);
     }, [absentVoter]);
+    // The same at night, without a name: the host does not know whose turn it is. The
+    // position changes with every step of the night (a sealed token in the host's view),
+    // so the wait restarts on each turn; pressed during a bot's turn it does nothing.
+    const nightTurn = game.table?.shared && game.table.host && game.gameState === GAME_STATES.NIGHT
+        && game.gameStateProcessQueue.length > 0 && game.gameStateParamQueue.length > 0
+        && !(game.gameStateProcessQueue[0] === game.humanPlayerRole && game.gameStateParamQueue[0] === game.humanPlayerName)
+        ? game.gameStateParamQueue.join(',') : null;
+    const [nightSkipOffered, setNightSkipOffered] = useState(false);
+    useEffect(() => {
+        setNightSkipOffered(false);
+        if (!nightTurn || peopleAtTable === 0) return;
+        const timer = setTimeout(() => setNightSkipOffered(true), SKIP_NIGHT_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [nightTurn, peopleAtTable]);
     const ownPulseRef = useRef(0);      // the newest pulse this page has already accounted for
     const missedPulseRef = useRef<GamePulse | null>(null); // a change that arrived while an action of ours was in flight
     const heldMessagesRef = useRef<GameMessage[]>([]);  // what the pulses that arrived meanwhile added to the chat
@@ -1096,6 +1112,21 @@ function GamePageContent({
         </button>
     ) : null;
 
+    // At night: the absent player's character plays this one turn itself (skipAbsentNight).
+    const skipNightButtonElement = nightTurn && nightSkipOffered ? (
+        <button
+            type="button"
+            onClick={async () => {
+                const result = await runGameAction(() => skipAbsentNight(game.id));
+                if (result) applyActionResult(result);
+            }}
+            className={btnRailCancel}
+            title="A player has not taken their night turn. Skipping plays this one turn for them."
+        >
+            Skip absent player
+        </button>
+    ) : null;
+
     // Shared by the composer toolbar (Vote / Go on) and the right-panel duplicates.
     // Both Vote buttons open a confirmation first: ending the discussion is
     // one click away from the composer and can't be undone.
@@ -1793,7 +1824,7 @@ function GamePageContent({
                     chatControls={chatControlsElement}
                     onBeforeAction={() => { preActionGameRef.current = game; }}
                     cancelButton={cancelButtonElement}
-                    skipVoteButton={skipVoteButtonElement}
+                    skipVoteButton={skipVoteButtonElement ?? skipNightButtonElement}
                 />
             </div>
 

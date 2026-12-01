@@ -11,7 +11,7 @@
  * Math.random and Date.now are pinned for determinism.
  */
 
-import { performNightAction, summarizePastDay, selectDayResponders, humanPlayerTalkWerewolves } from './night-actions';
+import { performNightAction, summarizePastDay, selectDayResponders, humanPlayerTalkWerewolves, skipAbsentNight } from './night-actions';
 import { db } from '@/firebase/server';
 import { auth } from '@/auth';
 import { AgentFactory } from '@/app/ai/agent-factory';
@@ -594,6 +594,66 @@ describe('the night with a second human at the table', () => {
 
         expect(mockUpdate).not.toHaveBeenCalled();
         expect(AgentFactory.createAgent).not.toHaveBeenCalled();
+    });
+
+    test('the host passes an absent friend\'s turn on: the character\'s model is asked', async () => {
+        (getGame as jest.Mock).mockResolvedValue(shared('Doc', {
+            gameStateProcessQueue: [GAME_ROLES.DOCTOR],
+            gameStateParamQueue: ['Doc'],
+        }));
+
+        await skipAbsentNight(GAME_ID);
+
+        expect(AgentFactory.createAgent).toHaveBeenCalled();
+    });
+
+    test('the skip changes nothing for a bot\'s turn, the host\'s own turn, or a solo game', async () => {
+        const queues = { gameStateProcessQueue: [GAME_ROLES.DOCTOR], gameStateParamQueue: ['Doc'] };
+        const games = [
+            shared('Vil', queues),                                                   // a bot is at the head
+            shared('Vil', { ...queues, humanPlayerRole: GAME_ROLES.DOCTOR, gameStateParamQueue: [HUMAN_NAME] }), // the host's own turn
+            makeGame({ ...queues, humanPlayerRole: GAME_ROLES.DOCTOR, gameStateParamQueue: [HUMAN_NAME] }),     // solo
+            shared('Doc', { ...queues, gameState: GAME_STATES.VOTE }),
+        ];
+        for (const game of games) {
+            (getGame as jest.Mock).mockResolvedValue(game);
+            await skipAbsentNight(GAME_ID);
+        }
+
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(AgentFactory.createAgent).not.toHaveBeenCalled();
+        expect(setGameErrorState).not.toHaveBeenCalled();
+    });
+
+    test('the creator\'s character has no model: the new host passes the slot, and a pack\'s decision goes to another wolf', async () => {
+        // The friend took the table over; the creator is away at their own night turn.
+        const doctor = shared('Vil', {
+            hostEmail: FRIEND_EMAIL,
+            humanPlayerRole: GAME_ROLES.DOCTOR,
+            bots: [makeBot('Wolf', { role: GAME_ROLES.WEREWOLF }), makeBot('Vil')],
+            gameStateProcessQueue: [GAME_ROLES.DOCTOR],
+            gameStateParamQueue: [HUMAN_NAME],
+        });
+        (getGame as jest.Mock).mockResolvedValue(doctor);
+        (auth as jest.Mock).mockResolvedValue({ user: { email: FRIEND_EMAIL } });
+
+        await skipAbsentNight(GAME_ID);
+
+        expect(mockUpdate).toHaveBeenCalledWith({ gameStateParamQueue: [] });
+        expect(AgentFactory.createAgent).not.toHaveBeenCalled();
+
+        mockUpdate.mockClear();
+        (getGame as jest.Mock).mockResolvedValue(shared('Vil', {
+            hostEmail: FRIEND_EMAIL,
+            humanPlayerRole: GAME_ROLES.WEREWOLF,
+            bots: [makeBot('Wolf', { role: GAME_ROLES.WEREWOLF }), makeBot('Vil')],
+            gameStateProcessQueue: [GAME_ROLES.WEREWOLF],
+            gameStateParamQueue: [HUMAN_NAME],
+        }));
+
+        await skipAbsentNight(GAME_ID);
+
+        expect(mockUpdate).toHaveBeenCalledWith({ gameStateParamQueue: ['Wolf'] });
     });
 
     test('a werewolf speaks in the pack chat as their own character, at their own turn', async () => {

@@ -1486,9 +1486,8 @@ async function humanPlayerVoteImpl(gameId: string, targetPlayer: string, reason:
 /**
  * The host passes over a person who is at the head of the vote and not voting (a closed
  * laptop must not stall the table): that player abstains, nothing is counted for them.
- * Host only, shared games only, and never the host's own vote. At night there is no such
- * button, because the host may not know whose turn it is: the host removes an absent
- * player instead (`removeGameSeat`), and the character goes on as a bot.
+ * Host only, shared games only, and never the host's own vote. The night has its own,
+ * unnamed skip (`skipAbsentNight` in night-actions.ts: the host may not know whose turn it is).
  */
 async function skipAbsentVoteImpl(gameId: string): Promise<GameActionResponse> {
     const session = await auth();

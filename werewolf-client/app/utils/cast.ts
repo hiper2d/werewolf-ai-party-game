@@ -29,6 +29,16 @@ export function humanNames(game: Pick<Game, 'seats' | 'humanPlayerName'>): strin
     return [game.humanPlayerName, ...humanCastNames(game)];
 }
 
+/**
+ * The game as if `character` were a bot for ONE step: the host passed an absent player's
+ * night turn to the character's own model (`skipAbsentNight`). Nothing is stored; the seat
+ * stays, and the player acts again on their next turn.
+ */
+export function asBotForOneTurn<G extends Pick<Game, 'seats'>>(game: G, character: string): G {
+    const seats = Object.fromEntries(Object.entries(game.seats || {}).filter(([, seat]) => seat?.character !== character));
+    return {...game, seats};
+}
+
 export function isHumanName(game: Pick<Game, 'seats' | 'humanPlayerName'>, name: string): boolean {
     return name === game.humanPlayerName || humanCastNames(game).has(name);
 }
