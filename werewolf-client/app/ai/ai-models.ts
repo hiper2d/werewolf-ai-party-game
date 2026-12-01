@@ -336,6 +336,12 @@ const DEPRECATED_MODEL_MAP: Record<string, string> = {
     // Large 4 (lib 0.31.0).
     'mistral-magistral': LLM_CONSTANTS.MISTRAL_SMALL,
     'mistral-medium': LLM_CONSTANTS.MISTRAL_SMALL,
+    // Gemini 4 Argon removed 2026-12-01 (lib 0.42.0): Google retires it on 2026-12-15 and
+    // redirects its requests to Gemini 4 Carbon, which is too slow for a turn (probed
+    // 2026-11-10). Neon is the successor Google names. Neon is paid-only, so the Argon seats
+    // of FREE games are rewritten to `gemini-flash` (Hydrogen) by
+    // scripts/migrate-gemini-argon.ts; this line covers paid games and anything written later.
+    'gemini-argon': LLM_CONSTANTS.GEMINI_NEON,
 };
 
 /** Maps a possibly-retired model ID to its current equivalent; unknown IDs pass through. */
@@ -393,7 +399,6 @@ for (const modelId of [
     LLM_CONSTANTS.QWEN_FLASH,
     LLM_CONSTANTS.MUSE_SPARK,
     LLM_CONSTANTS.DEEPSEEK_PRO,
-    LLM_CONSTANTS.GEMINI_ARGON,
     LLM_CONSTANTS.KIMI,
     LLM_CONSTANTS.MISTRAL_LARGE,
 ]) {

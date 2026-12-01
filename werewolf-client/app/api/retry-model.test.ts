@@ -7,7 +7,7 @@ const bot = (name: string, aiType: string, extra: Partial<Bot> = {}): Bot =>
 const gameIn = (gameState: string): Pick<Game, 'gameState' | 'bots' | 'gameMasterAiType'> => ({
     gameState,
     gameMasterAiType: 'mistral-small',
-    bots: [bot('Seraphine', 'qwen-max'), bot('Clotilde', 'gemini-argon', { enableThinking: true })],
+    bots: [bot('Seraphine', 'qwen-max'), bot('Clotilde', 'gemini-neon', { enableThinking: true })],
 });
 
 describe('isHiddenRoleRetry', () => {

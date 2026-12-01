@@ -12,9 +12,9 @@ describe('free tier model limits', () => {
     });
 
     it('prevents using single-use models more than once per game', () => {
-        // Gemini 4 Argon: measured in the 1-bot band.
+        // Gemini 4 Hydrogen: in the 1-bot band on its estimate.
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_ARGON, [LLM_CONSTANTS.GEMINI_ARGON])
+            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [LLM_CONSTANTS.GEMINI_FLASH])
         ).toThrow('can only be used once');
     });
 
@@ -35,14 +35,14 @@ describe('free tier model limits', () => {
         ).toThrow('can only be used 3 times');
     });
 
-    it('enforces the single-use limit for Gemini 4 Argon (measured in the 1-bot band)', () => {
+    it('enforces the single-use limit for Gemini 4 Hydrogen (the 1-bot band)', () => {
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_ARGON, [])
+            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [])
         ).not.toThrow();
 
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_ARGON, [
-                LLM_CONSTANTS.GEMINI_ARGON,
+            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [
+                LLM_CONSTANTS.GEMINI_FLASH,
             ])
         ).toThrow('can only be used once');
     });
@@ -62,11 +62,6 @@ describe('free tier model limits', () => {
         expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_SONNET, [])).toThrow();
         expect(getCandidateModelsForTier('free')).not.toContain(LLM_CONSTANTS.CLAUDE_SONNET);
         expect(() => validateModelUsageForTier('paid', LLM_CONSTANTS.CLAUDE_SONNET, [LLM_CONSTANTS.CLAUDE_SONNET])).not.toThrow();
-    });
-
-    it('seats Gemini 4 Argon once per free game on its measured band', () => {
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_ARGON, [])).not.toThrow();
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_ARGON, [LLM_CONSTANTS.GEMINI_ARGON])).toThrow();
     });
 
     it('allows paid tier users to reuse any models without per-game caps', () => {

@@ -122,14 +122,6 @@
       "outputTokens": 460,
       "reasoningTokens": 0
     },
-    "gemini-argon": {
-      "usdPerTurn": 0.016396,
-      "calls": 234,
-      "inputTokens": 7676,
-      "cachedInputTokens": 1822,
-      "outputTokens": 519,
-      "reasoningTokens": 318
-    },
     "kimi": {
       "usdPerTurn": 0.014671,
       "calls": 106,

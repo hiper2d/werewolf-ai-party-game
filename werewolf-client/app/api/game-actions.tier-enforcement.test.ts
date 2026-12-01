@@ -556,12 +556,12 @@ describe('createGame tier enforcement', () => {
         const { setGame } = setupDbForCreate();
 
         const preview = makeGeneratedPreview({
-            gameMasterAiType: LLM_CONSTANTS.GEMINI_ARGON,
+            gameMasterAiType: LLM_CONSTANTS.GEMINI_FLASH,
         });
-        preview.bots[0].playerAiType = LLM_CONSTANTS.GEMINI_ARGON;
+        preview.bots[0].playerAiType = LLM_CONSTANTS.GEMINI_FLASH;
 
         await expect(createGame(preview)).rejects.toThrow(
-            `Failed to create game: The AI model ${LLM_CONSTANTS.GEMINI_ARGON} can only be used once per game on the free tier.`
+            `Failed to create game: The AI model ${LLM_CONSTANTS.GEMINI_FLASH} can only be used once per game on the free tier.`
         );
         expect(setGame).not.toHaveBeenCalled();
     });

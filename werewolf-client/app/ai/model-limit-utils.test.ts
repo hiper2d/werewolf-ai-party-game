@@ -322,13 +322,20 @@ describe('Kimi K3.1 Pro free-tier policy', () => {
     });
 });
 
+describe('retired model ids', () => {
+    it('Gemini 4 Argon (removed 2026-12-01) resolves to Gemini 4 Neon', () => {
+        expect(resolveModelId('gemini-argon')).toBe(LLM_CONSTANTS.GEMINI_NEON);
+        expect(SupportedAiModels['gemini-argon']).toBeUndefined();
+    });
+});
+
 describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)', () => {
     const excludedFromGmAndRandom = () => Object.entries(SupportedAiModels).filter(([, c]) => c.excludedFromGmAndRandom).map(([id]) => id).sort();
 
-    it('pins the set: story pipeline over 150s (2026-10-07), Muse Spark night narration past 60s (2026-10-12), DeepSeek V4 Pro and Argon bot-turn timeouts (2026-10-21), Kimi K3.1 Pro summary/vote timeouts (2026-10-25); MiniMax out since the M3.1 Flash repoint (35s pipeline, 2026-10-27), Mistral Large 4 bot-turn timeouts (2026-11-03)', () => {
+    it('pins the set: story pipeline over 150s (2026-10-07), Muse Spark night narration past 60s (2026-10-12), DeepSeek V4 Pro and Argon bot-turn timeouts (2026-10-21), Kimi K3.1 Pro summary/vote timeouts (2026-10-25); MiniMax out since the M3.1 Flash repoint (35s pipeline, 2026-10-27), Mistral Large 4 bot-turn timeouts (2026-11-03); Argon left with its removal (2026-12-01)', () => {
         expect(excludedFromGmAndRandom()).toEqual([
             LLM_CONSTANTS.GROK, LLM_CONSTANTS.QWEN_FLASH, LLM_CONSTANTS.QWEN_MAX, LLM_CONSTANTS.MUSE_SPARK,
-            LLM_CONSTANTS.DEEPSEEK_PRO, LLM_CONSTANTS.GEMINI_ARGON, LLM_CONSTANTS.KIMI, LLM_CONSTANTS.MISTRAL_LARGE,
+            LLM_CONSTANTS.DEEPSEEK_PRO, LLM_CONSTANTS.KIMI, LLM_CONSTANTS.MISTRAL_LARGE,
         ].sort());
         expect(isExcludedFromGmAndRandom(LLM_CONSTANTS.DEEPSEEK_PRO)).toBe(true);
         expect(isExcludedFromGmAndRandom(LLM_CONSTANTS.DEEPSEEK_FLASH)).toBe(false);
