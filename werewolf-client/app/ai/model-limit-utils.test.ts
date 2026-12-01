@@ -80,10 +80,9 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
     it('bands on measured cost per turn, not the sticker output price', () => {
         // Grok 4.6 lists $6 output (the old "3 bots" band) but averages 2,200 output tokens a
         // turn, 94% hidden reasoning: 3.5¢ per turn, the most expensive model in the app.
-        // Gemini 3.1 Pro ($12 output, old "1 bot" band) is 2.8¢. Both are paid-only now.
+        // (Gemini 3.1 Pro, 2.8¢ and paid-only for the same reason, was removed 2026-12-01.)
         // (Grok fell under 100 turns in the 30-day window once paid-only; its estimate is paid too.)
         expect(SupportedAiModels[LLM_CONSTANTS.GROK].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
-        expect(SupportedAiModels[LLM_CONSTANTS.GEMINI_PRO].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
         // GLM-5.3 lists $4.40 output (old ×2.5 → "1 bot") but writes ~270 tokens a turn: 0.75¢, 3 bots.
         expect(SupportedAiModels[LLM_CONSTANTS.GLM].freeTier?.maxBotsPerGame).toBe(3);
         // Cheap models that write little are unlimited whatever their sticker says.
@@ -326,6 +325,11 @@ describe('retired model ids', () => {
     it('Gemini 4 Argon (removed 2026-12-01) resolves to Gemini 4 Neon', () => {
         expect(resolveModelId('gemini-argon')).toBe(LLM_CONSTANTS.GEMINI_NEON);
         expect(SupportedAiModels['gemini-argon']).toBeUndefined();
+    });
+
+    it('Gemini 3.1 Pro (removed 2026-12-01) resolves to Gemini 4 Neon', () => {
+        expect(resolveModelId('gemini-pro')).toBe(LLM_CONSTANTS.GEMINI_NEON);
+        expect(SupportedAiModels['gemini-pro']).toBeUndefined();
     });
 });
 

@@ -52,9 +52,9 @@ describe('free tier model limits', () => {
             validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_OPUS, [])
         ).toThrow('not available on the free tier');
 
-        // Gemini Pro is paid-only on 667 measured turns (2.8¢, past the 2¢ ceiling).
+        // Gemini 4 Neon is paid-only on its estimate.
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_PRO, [])
+            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_NEON, [])
         ).toThrow('not available on the free tier');
     });
 
@@ -74,7 +74,7 @@ describe('free tier model limits', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_PRO);
+        expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });
 });

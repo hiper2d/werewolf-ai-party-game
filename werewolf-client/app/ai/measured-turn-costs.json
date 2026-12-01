@@ -98,14 +98,6 @@
       "outputTokens": 477,
       "reasoningTokens": 0
     },
-    "gemini-pro": {
-      "usdPerTurn": 0.02907,
-      "calls": 77,
-      "inputTokens": 14268,
-      "cachedInputTokens": 7044,
-      "outputTokens": 1101,
-      "reasoningTokens": 989
-    },
     "grok": {
       "usdPerTurn": 0.051221,
       "calls": 27,

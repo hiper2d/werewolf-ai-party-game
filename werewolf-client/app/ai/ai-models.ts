@@ -342,6 +342,9 @@ const DEPRECATED_MODEL_MAP: Record<string, string> = {
     // of FREE games are rewritten to `gemini-flash` (Hydrogen) by
     // scripts/migrate-gemini-argon.ts; this line covers paid games and anything written later.
     'gemini-argon': LLM_CONSTANTS.GEMINI_NEON,
+    // Gemini 3.1 Pro Preview removed the same day (lib 0.43.0, Alex's decision: of the big
+    // Gemini models only Neon stays). It was paid-only; the same script rewrites its seats.
+    'gemini-pro': LLM_CONSTANTS.GEMINI_NEON,
 };
 
 /** Maps a possibly-retired model ID to its current equivalent; unknown IDs pass through. */

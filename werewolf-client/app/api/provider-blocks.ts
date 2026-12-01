@@ -1,4 +1,4 @@
-import { SupportedAiModels, SupportedAiKeyNames } from '@/app/ai/ai-models';
+import { SupportedAiModels, SupportedAiKeyNames, resolveModelId } from '@/app/ai/ai-models';
 import { GAME_MASTER, type Game, type ProviderBlock } from '@/app/api/game-models';
 
 /**
@@ -13,7 +13,8 @@ import { GAME_MASTER, type Game, type ProviderBlock } from '@/app/api/game-model
 
 /** Stable id for a model's provider — its api-key name (GOOGLE_API_KEY…); undefined for unknown models. */
 export function providerKeyOf(model: string | undefined | null): string | undefined {
-    return model ? SupportedAiModels[model]?.apiKeyName : undefined;
+    // A stored id may be a retired one (resolveModelId): its successor's provider is what would be called.
+    return model ? SupportedAiModels[resolveModelId(model)]?.apiKeyName : undefined;
 }
 
 export function providerDisplayName(providerKey: string): string {

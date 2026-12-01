@@ -1,7 +1,8 @@
 /**
  * Gemini 4 Argon was removed on 2026-12-01 (lib 0.42.0): Google retires it on 2026-12-15 and
- * redirects its requests to Gemini 4 Carbon, which is too slow for a turn. This rewrites the
- * `gemini-argon` seats of stored games: a game created on the PAID tier gets Gemini 4 Neon
+ * redirects its requests to Gemini 4 Carbon, which is too slow for a turn. Gemini 3.1 Pro
+ * was removed the same day (lib 0.43.0, by decision). This rewrites the `gemini-argon` and
+ * `gemini-pro` seats of stored games: a game created on the PAID tier gets Gemini 4 Neon
  * (`gemini-neon`, the successor Google names), a FREE game gets Gemini 4 Hydrogen
  * (`gemini-flash`), because Neon is paid-only. Covers gameMasterAiType, bots[].aiType and a
  * pending retry override. Both target ids exist in every deployed version, so it is safe to
@@ -13,7 +14,7 @@
 import { db } from '../firebase/server';
 
 const WRITE = process.argv.includes('--write');
-const OLD = 'gemini-argon';
+const OLD = new Set(['gemini-argon', 'gemini-pro']);
 
 (async () => {
     if (!db) throw new Error('Firestore is not initialized');
@@ -26,11 +27,11 @@ const OLD = 'gemini-argon';
         const target = data.createdWithTier === 'paid' ? 'gemini-neon' : 'gemini-flash';
         const update: Record<string, unknown> = {};
         let changed = 0;
-        if (data.gameMasterAiType === OLD) { update.gameMasterAiType = target; changed++; }
-        if (Array.isArray(data.bots) && data.bots.some((bot: any) => bot?.aiType === OLD)) {
-            update.bots = data.bots.map((bot: any) => bot?.aiType === OLD ? (changed++, { ...bot, aiType: target }) : bot);
+        if (OLD.has(data.gameMasterAiType)) { update.gameMasterAiType = target; changed++; }
+        if (Array.isArray(data.bots) && data.bots.some((bot: any) => OLD.has(bot?.aiType))) {
+            update.bots = data.bots.map((bot: any) => OLD.has(bot?.aiType) ? (changed++, { ...bot, aiType: target }) : bot);
         }
-        if (data.modelOverride?.model === OLD) { update['modelOverride.model'] = target; changed++; }
+        if (OLD.has(data.modelOverride?.model)) { update['modelOverride.model'] = target; changed++; }
         if (changed === 0) continue;
         games++; seats += changed;
         byTier[data.createdWithTier ?? 'unknown'] = (byTier[data.createdWithTier ?? 'unknown'] ?? 0) + 1;
