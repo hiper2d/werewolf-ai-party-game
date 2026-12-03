@@ -13,12 +13,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
-        id: "glm-5-4", date: "Dec 2026", tags: ["Models"],
-        title: "GLM-5.4 replaces GLM-5.3",
-        body: (<>Z.AI&apos;s <strong>GLM-5.4</strong> takes over the GLM slot in the model picker, at the
-            <strong> same price</strong> as the 5.3 it replaces. Your existing games pick up the new version
-            automatically. On the free tier it starts at one bot per game until we have measured what a
-            turn of the new model costs. GLM-5.3 Flash stays as it is.</>),
+        id: "minimax-m4-glm-5-4", date: "Dec 2026", tags: ["Models"],
+        title: "MiniMax M4 joins the picker, GLM-5.4 replaces GLM-5.3",
+        body: (<>Two model updates this week. <strong>MiniMax M4</strong>, MiniMax&apos;s new flagship, is
+            in the model picker next to M3.1 Flash, for bots and the Game Master. In our runs it answers a
+            turn in two to three seconds. It costs $0.80 per million input tokens and $3.10 per million
+            output, and on the free tier you can seat up to <strong>three</strong> M4 bots in a game.
+            Z.AI&apos;s <strong>GLM-5.4</strong> takes over the GLM slot at the <strong>same price</strong> as
+            the 5.3 it replaces, and your existing games pick up the new version automatically. On the free
+            tier GLM-5.4 starts at one bot per game until we have measured what a turn of the new model
+            costs. M3.1 Flash and GLM-5.3 Flash stay as they are.</>),
         media: null,
         links: [{label: "Create a game", href: "/games"}],
     },

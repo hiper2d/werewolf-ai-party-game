@@ -289,6 +289,9 @@ SupportedAiModels[LLM_CONSTANTS.GPT].freeTier = { available: true, maxBotsPerGam
 // (1.56¢) holds it to 1 bot until it has 100 measured turns; with 5.3's token profile it would
 // be back in the 3-bot band. Until 2027-01-01 a 30-day run still averages in 5.3 turns under
 // this id — do not write a `glm` row from a window that starts before 2026-12-02.
+// MiniMax M4 (2026-12-03, lib 0.45.0): a NEW slot, `minimax-flagship`, next to M3.1 Flash, which
+// keeps the bare `minimax` id, its measured turns and its unlimited band. M4 ($0.80/$3.10, hits
+// $0.05) has no measured turns yet: the sticker estimate (0.95¢) puts it in the 3-bot band.
 // Qwen4 Max (2026-11-16, lib 0.39.0): the `qwen-max` slot moved from Qwen3.8 Max ($2/$6, hits
 // $0.25) to Qwen4 Max ($1.50/$4.50, hits $0.075), so the 866 turns measured on 3.8 Max (1.08¢,
 // the 1-bot band) were dropped from measured-turn-costs.json, as with Hydrogen. The sticker
@@ -398,6 +401,10 @@ export function resolveModelId(modelId: string): string {
  * them one after another, like Qwen), the day-2 vote 6.8s, and a day-3 prompt took 9-13s per
  * table/vote/night turn and 36s for the end-of-day notes. Watch its p90 in requestStats over the
  * first week; Argon is excluded for exactly that reason.
+ * MiniMax M4 (lib 0.45.0, effort medium) is NOT on the list either, on the 2026-12-03 run of the
+ * same suite: story pipeline 92.5s (casting 8.4s, then the four batches finish 21s, 53s, 68s and
+ * 84s in: MiniMax ran them one after another), day-2 vote 2.0s; a 4k-token game prompt took
+ * 1.3-3.2s per turn at low, medium and high. Watch its p90 in requestStats over the first week.
  *
  * Checked on every NEW Game Master choice (create, preview, model change, retry override,
  * provider reassignment), not inside validateModelUsageForTier: that one also re-validates the

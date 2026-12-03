@@ -90,6 +90,9 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         expect(SupportedAiModels[LLM_CONSTANTS.GLM].freeTier?.maxBotsPerGame).toBe(1);
         // Cheap models that write little are unlimited whatever their sticker says.
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX].freeTier?.maxBotsPerGame).toBe(-1);
+        // MiniMax M4 (added 2026-12-03, its own slot) has no measured turns: 0.95¢ on the estimate, 3 bots.
+        expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].freeTier?.maxBotsPerGame).toBe(3);
+        expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].excludedFromGmAndRandom).toBeFalsy();
     });
 
     it('keeps the explicit overrides above the banding loop', () => {
