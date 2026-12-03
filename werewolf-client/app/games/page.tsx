@@ -42,7 +42,7 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
         redirect('/?login=true&callbackUrl=%2Fgames');
     }
 
-    // A guest (app/utils/guest.ts) has one game and no lobby: the landing page holds its card.
+    // A guest (app/utils/guest.ts) has no lobby: the landing page holds the story cards.
     if (isGuestEmail(userEmail)) {
         redirect('/');
     }

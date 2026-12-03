@@ -5,9 +5,10 @@
  * That is the whole point of the shape: every ownership check, spend ledger, cap and report
  * that keys on the user's email works on a guest without a second code path.
  *
- * What a guest gets: ONE starter game, played through day 1 and night 1. The morning of
- * day 2 asks for a sign-in (`GUEST_WALL_MESSAGE`), and signing in moves the game to the
- * account (`claimGuest` in app/api/guest-accounts.ts).
+ * What a guest gets: each ready-made story ONCE (since 2026-12-03; before that one game in
+ * all, and a visitor who pressed the first card to see what happens was held to it), played
+ * through day 1 and night 1. The morning of day 2 asks for a sign-in (`GUEST_WALL_MESSAGE`),
+ * and signing in moves the games to the account (`claimGuest` in app/api/guest-accounts.ts).
  *
  * Pure helpers only: imported by client components as well as the server.
  */
@@ -36,8 +37,7 @@ export const GUEST_LAST_DAY = 1;
 /** Shown where a guest's game stops. The UI recognizes the refusal by `isGuestWallError`. */
 export const GUEST_WALL_MESSAGE = 'Sign in to play day 2. Your game is saved and continues from here.';
 export const GUEST_ONLY_STARTER_MESSAGE = 'Sign in to create your own games.';
-export const GUEST_ONE_GAME_MESSAGE = 'Sign in to play another story. Your first game stays yours.';
-export const GUEST_DEVICE_LIMIT_MESSAGE = 'This device already has an account or has used its free game. Sign in to keep playing: it is free.';
+export const GUEST_DEVICE_LIMIT_MESSAGE = 'This device already has an account or has used its free games. Sign in to keep playing: it is free.';
 export const GUEST_BUDGET_MESSAGE = 'Your free trial of AI is used up. Sign in to keep playing: your game is saved.';
 export const GUEST_PAUSED_MESSAGE = 'Free trial play is paused for today. Sign in to keep playing (your game is saved), or come back tomorrow.';
 /**
@@ -51,7 +51,7 @@ export const GUEST_FULL_TODAY_MESSAGE = 'Today\u2019s free guest games are all t
  * message as written; in the logs it is a warning, not an error (an error pages Alex).
  */
 const GUEST_REFUSALS = () => [
-    GUEST_WALL_MESSAGE, GUEST_ONLY_STARTER_MESSAGE, GUEST_ONE_GAME_MESSAGE, GUEST_DEVICE_LIMIT_MESSAGE,
+    GUEST_WALL_MESSAGE, GUEST_ONLY_STARTER_MESSAGE, GUEST_DEVICE_LIMIT_MESSAGE,
     GUEST_BUDGET_MESSAGE, GUEST_PAUSED_MESSAGE, GUEST_FULL_TODAY_MESSAGE,
 ];
 export function isGuestRefusal(text: string | undefined | null): boolean {
@@ -85,7 +85,7 @@ export function deviceMayMintGuest(device: { lastGuestAt?: number | null; users?
     return !device.lastGuestAt && !(Array.isArray(device.users) && device.users.length > 0);
 }
 
-/** All free spend a guest has ever made: a guest has one game, so no window applies. */
+/** All free spend a guest has ever made: a guest's trial is one amount for all its games, so no window applies. */
 export function guestTotalSpend(spendings: unknown): number {
     if (!Array.isArray(spendings)) return 0;
     return spendings.reduce((sum: number, record: any) => sum + (Number(record?.freeAmountUSD ?? record?.amountUSD) || 0), 0);

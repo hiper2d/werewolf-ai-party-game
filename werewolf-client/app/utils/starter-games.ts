@@ -222,10 +222,6 @@ export interface StarterCard {
     draft?: boolean;
     /** The viewer's own unfinished game from this template, newest first: Play continues it. */
     resumeGameId?: string;
-    /** A guest's one game is from another story: this one needs a sign-in. */
-    locked?: boolean;
-    /** A guest who has not said a word in their game yet: Play here replaces that game. */
-    replaces?: boolean;
     /** The guest's game has reached day 2: continuing it needs a sign-in. */
     walled?: boolean;
     title: string;
@@ -449,26 +445,17 @@ export function resumableStarterGames(games: {id: string; starterTemplateId?: st
 }
 
 /**
- * A guest's ONE game: the newest they own, whatever its story or state (a finished or walled
- * game still uses up the trial). Undefined when they have not started one.
+ * A guest's games, one per story: the newest they own from each template, whatever its state
+ * (a finished or walled game still uses up that story: a guest has no second deal of it).
  */
-export function guestStarterGame<T extends {id: string; starterTemplateId?: string; createdAt?: number}>(games: T[]): T | undefined {
-    return games
-        .filter(game => !!game.starterTemplateId)
-        .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
-}
-
-/**
- * True while a guest's game is exactly as it was dealt: day 1's discussion, and nothing in
- * the chat but the opening story and the introductions (a command and an answer per bot).
- * Until the guest says a word no model has been called for it, so they may still change
- * their mind and pick another story (the game is replaced, not added to). A visitor who
- * pressed the first card to see what happens was otherwise held to that story for good.
- */
-export function guestGameUntouched(game: {messageCounter?: number; currentDay?: number; gameState?: string}, botCount: number): boolean {
-    return (game.currentDay ?? 1) === 1
-        && game.gameState === 'DAY_DISCUSSION'
-        && game.messageCounter === 1 + botCount * 2;
+export function guestStarterGames<T extends {id: string; starterTemplateId?: string; createdAt?: number}>(games: T[]): Record<string, T> {
+    const newest: Record<string, T> = {};
+    for (const game of games) {
+        if (!game.starterTemplateId) continue;
+        const current = newest[game.starterTemplateId];
+        if (!current || (game.createdAt ?? 0) > (current.createdAt ?? 0)) newest[game.starterTemplateId] = game;
+    }
+    return newest;
 }
 
 /** sessionStorage key: this game's role card was read on the start screen, open the story. */

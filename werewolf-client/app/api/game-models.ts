@@ -551,7 +551,7 @@ export const FREE_TIER_LIMITS = {
     // Shared by every account signed in from that browser, so a farm of accounts on one
     // machine draws down one budget instead of one each. Set to 0 to disable entirely.
     DEVICE_DAILY_SPEND_USD: 5,
-    // Guest play (app/utils/guest.ts): what ONE guest may spend on their one game, what all
+    // Guest play (app/utils/guest.ts): what ONE guest may spend on their games (one per story), what all
     // guests together may spend in a UTC day, and whether a device that is already known
     // (a guest or an account was on it) is asked to sign in instead. Each is off at 0. A free game's median cost is $0.39 and a guest plays a
     // third of one, so the per-guest cap is room, not a target.

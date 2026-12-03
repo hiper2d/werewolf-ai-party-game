@@ -367,21 +367,23 @@ describe('starterTableLine', () => {
     });
 });
 
-describe('guestGameUntouched', () => {
-    const {guestGameUntouched} = require('./starter-games');
-    const dealt = {currentDay: 1, gameState: 'DAY_DISCUSSION', messageCounter: 17};
+describe('guestStarterGames', () => {
+    const {guestStarterGames} = require('./starter-games');
 
-    it('is true for a game exactly as dealt: the story plus a command and an answer per bot', () => {
-        expect(guestGameUntouched(dealt, 8)).toBe(true);
+    it('gives the newest game of each story, finished or not, and skips form games', () => {
+        const games = [
+            {id: 'a1', starterTemplateId: 'tavern', createdAt: 1, gameState: 'GAME_OVER'},
+            {id: 'a2', starterTemplateId: 'tavern', createdAt: 5},
+            {id: 'b1', starterTemplateId: 'space', createdAt: 3, gameState: 'GAME_OVER'},
+            {id: 'c1', createdAt: 9},
+        ];
+        const byStory = guestStarterGames(games);
+        expect(Object.keys(byStory).sort()).toEqual(['space', 'tavern']);
+        expect(byStory.tavern.id).toBe('a2');
+        expect(byStory.space.id).toBe('b1');
     });
 
-    it('is false once anything was added to the chat', () => {
-        expect(guestGameUntouched({...dealt, messageCounter: 18}, 8)).toBe(false);
-    });
-
-    it('is false past day 1 discussion, and for a game with no counter', () => {
-        expect(guestGameUntouched({...dealt, gameState: 'VOTE'}, 8)).toBe(false);
-        expect(guestGameUntouched({...dealt, currentDay: 2}, 8)).toBe(false);
-        expect(guestGameUntouched({currentDay: 1, gameState: 'DAY_DISCUSSION'}, 8)).toBe(false);
+    it('is empty for a guest who has not started', () => {
+        expect(guestStarterGames([])).toEqual({});
     });
 });

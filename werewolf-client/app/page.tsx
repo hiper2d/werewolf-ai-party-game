@@ -12,6 +12,7 @@ import type { FreeTierLimits } from "@/app/api/game-models";
 import type { Metadata } from "next";
 import { listStarterGames } from "@/app/api/starter-game-actions";
 import StarterGames from "@/app/games/components/StarterGames";
+import IntroVideo from "@/app/components/IntroVideo";
 import { isGuestEmail, GUEST_DEFAULT_PLAYER_NAME } from "@/app/utils/guest";
 
 // Title/description come from the root layout; only the canonical is per-route.
@@ -190,9 +191,10 @@ export default async function Home() {
           <div className="flex flex-col gap-2 mb-6">
             <h2 className="m-0 text-[clamp(26px,3.4vw,34px)] font-bold tracking-[-0.025em] text-[var(--fg-0)]">Play right now</h2>
             <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] max-w-[62ch]">
-              Pick a story and you&apos;re at the table in seconds. No account needed for your first game: the cast is waiting, voiced and illustrated.
+              Pick a story and you&apos;re at the table in seconds. No account needed to try them: the cast is waiting, voiced and illustrated.
             </p>
           </div>
+          <IntroVideo className="mb-6" />
           <StarterGames cards={starterCards} defaultName={GUEST_DEFAULT_PLAYER_NAME} guest />
         </section>
       )}

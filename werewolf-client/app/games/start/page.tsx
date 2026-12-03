@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {auth} from '@/auth';
 import {listStarterGames} from '@/app/api/starter-game-actions';
+import IntroVideo from '@/app/components/IntroVideo';
 import StarterGames from '@/app/games/components/StarterGames';
 import {starterDefaultName} from '@/app/utils/starter-games';
 import {isGuestEmail} from '@/app/utils/guest';
@@ -44,6 +45,7 @@ export default async function StartPage({searchParams}: {searchParams?: Promise<
                     </Link>
                 </div>
             </div>
+            <IntroVideo className="mb-6 self-start" />
             <StarterGames cards={cards} defaultName={starterDefaultName(session.user.name)} />
         </div>
     );

@@ -56,7 +56,7 @@ export function freeSpendVerdicts(
 
 /**
  * A guest's own ceiling: everything they have ever spent against `guestSpendUSD` (a guest
- * has one game, so no window applies; the verdict's window is nominal). Off at 0.
+ * has one trial amount for all its games, so no window applies; the verdict's window is nominal). Off at 0.
  */
 export function guestSpendVerdict(totalSpentUSD: number, limits: FreeTierLimits, timestamp: number = Date.now()): BudgetVerdict | undefined {
     if (!(limits.guestSpendUSD > 0)) {
