@@ -67,6 +67,13 @@ import {logger} from "@/app/utils/logger";
 /** `existing`: the player's unfinished game from this story was opened, nothing was created. */
 export type StarterGameResult = { ok: true; gameId: string; existing?: true } | { ok: false; error: string };
 
+/**
+ * What the Play button sends for a visitor with no session: the device id in localStorage
+ * and the browser's signals, read at the click. Used only when a guest is made (the device
+ * check); ignored for a signed-in player, whose device DeviceProvider registers.
+ */
+type StarterBrowser = { deviceId?: string; signals?: unknown };
+
 const GAME_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
@@ -147,9 +154,9 @@ export async function listStarterGames(): Promise<StarterCard[]> {
  * Returns a result union instead of throwing: production masks the message of an error
  * thrown from a server action (see previewGameAction).
  */
-export async function createStarterGame(templateId: string, playerName: string, options: { forceNew?: boolean; language?: string } = {}): Promise<StarterGameResult> {
+export async function createStarterGame(templateId: string, playerName: string, options: { forceNew?: boolean; language?: string; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
     try {
-        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.forceNew === true, options.language)) };
+        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.forceNew === true, options.language, options.browser)) };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message) || isGuestRefusal(message);
@@ -180,7 +187,7 @@ async function assertGuestGamesOpenToday(): Promise<void> {
     }
 }
 
-async function resolveStarterOwner(): Promise<string> {
+async function resolveStarterOwner(browser?: StarterBrowser): Promise<string> {
     const email = (await auth())?.user?.email;
     if (email) {
         return email;
@@ -188,12 +195,12 @@ async function resolveStarterOwner(): Promise<string> {
     // Before a guest is minted: on a day the shared guest budget is spent, a visitor is
     // told to come back, and no account is made for a game that cannot start.
     await assertGuestGamesOpenToday();
-    const guest = await resolveGuestForRequest();
+    const guest = await resolveGuestForRequest(browser);
     await signIn(GUEST_PROVIDER_ID, { guestId: guest.id, redirect: false });
     return guest.email;
 }
 
-async function createStarterGameImpl(templateId: string, playerName: string, forceNew: boolean, requestedLanguage?: string): Promise<{gameId: string; existing?: true}> {
+async function createStarterGameImpl(templateId: string, playerName: string, forceNew: boolean, requestedLanguage?: string, browser?: StarterBrowser): Promise<{gameId: string; existing?: true}> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -210,7 +217,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     }
 
     // Resolved only once the template is known to exist, so a bad request mints no guest.
-    const ownerEmail = await resolveStarterOwner();
+    const ownerEmail = await resolveStarterOwner(browser);
     const isGuest = isGuestEmail(ownerEmail);
 
     // A guest has ONE game. Pressing its card again (or a card restored by the Back button)

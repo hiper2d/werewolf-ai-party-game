@@ -4,7 +4,7 @@ import {createHash, randomUUID} from "crypto";
 import {cookies, headers} from "next/headers";
 import {FieldValue} from "firebase-admin/firestore";
 import {db} from "@/firebase/server";
-import {appendCapped, appendSighting, canonicalDeviceId, pickLinkedDevice} from "@/app/utils/device-utils";
+import {appendCapped, appendSighting, canonicalDeviceId, deviceRecordExpiry, pickLinkedDevice} from "@/app/utils/device-utils";
 import {logger} from "@/app/utils/logger";
 import {fullSignalKey, isWeakSignalVector, machineSignalKey, mergeFingerprint, sanitizeBrowserSignals, StoredFingerprint} from "@/app/utils/browser-signals";
 
@@ -166,7 +166,10 @@ export async function getRequestDeviceId(): Promise<string | undefined> {
 }
 
 /**
- * Called once per page load from the client with whatever id localStorage holds.
+ * Called with whatever id localStorage holds, and ONLY when the person has asked for free
+ * play (since 2026-12-03): by DeviceProvider for a signed-in account or guest, at most once
+ * a day per browser, and by `resolveGuestForRequest` when a visitor presses Play. A visitor
+ * who only reads public pages gets no cookie, no id and no record.
  * Returns the canonical id for this browser, which the client then mirrors back into
  * localStorage. The three cases:
  *
@@ -251,9 +254,12 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
     const snap = await ref.get();
     const existing = snap.data() || {};
 
+    // Kept 180 days after the last sighting (DEVICE_RECORD_TTL_MS), on all three records.
+    const expireAt = deviceRecordExpiry(now);
     const update: Record<string, any> = {
         deviceId,
         lastSeenAt: FieldValue.serverTimestamp(),
+        expireAt,
     };
     // createdAt must not be overwritten on later visits; set it only when the doc is new.
     if (!snap.exists) {
@@ -302,6 +308,7 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
             signals,
             ...(fpSnap.exists ? {} : { createdAt: FieldValue.serverTimestamp() }),
             lastSeenAt: FieldValue.serverTimestamp(),
+            expireAt,
             devices: appendSighting(fpSnap.data()?.devices, { deviceId, at: now, ...(geo.city ? { city: geo.city } : {}) }, FINGERPRINT_DEVICE_CAP),
         }, {merge: true});
     }
@@ -313,6 +320,7 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
         await ipRef.set({
             ip,
             lastSeenAt: FieldValue.serverTimestamp(),
+            expireAt,
             devices: appendSighting(ipSnap.data()?.devices, { deviceId, at: now, ...(geo.city ? { city: geo.city } : {}) }, IP_DEVICE_CAP),
         }, {merge: true});
     }

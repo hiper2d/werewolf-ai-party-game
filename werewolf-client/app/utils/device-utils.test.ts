@@ -78,3 +78,12 @@ describe('canonicalDeviceId', () => {
         expect(canonicalDeviceId(uuid('a'), { aliasOf: uuid('a') }, isValid)).toBe(uuid('a'));
     });
 });
+
+describe('deviceRecordExpiry', () => {
+    it('is 180 days after the sighting', () => {
+        const { deviceRecordExpiry, DEVICE_RECORD_TTL_MS } = require('./device-utils');
+        const seen = Date.UTC(2026, 11, 3);
+        expect(DEVICE_RECORD_TTL_MS).toBe(180 * 24 * 60 * 60 * 1000);
+        expect(deviceRecordExpiry(seen).toISOString()).toBe('2027-06-01T00:00:00.000Z');
+    });
+});

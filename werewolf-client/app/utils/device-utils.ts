@@ -73,3 +73,15 @@ export function appendSighting(list: unknown, sighting: IpDeviceSighting, cap: n
     const without = current.filter(s => s.deviceId !== sighting.deviceId);
     return [...without, sighting].slice(-Math.max(1, cap));
 }
+
+/**
+ * How long a device, IP or machine record is kept after it was last seen (since 2026-12-03,
+ * the number the privacy page states). Every write to `devices`, `ips` and `fingerprints`
+ * moves `expireAt` forward; Firestore's TTL policy on that field deletes the rest. A device
+ * forgotten this way is a new device: it may start one more guest game.
+ */
+export const DEVICE_RECORD_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+
+export function deviceRecordExpiry(nowMs: number): Date {
+    return new Date(nowMs + DEVICE_RECORD_TTL_MS);
+}

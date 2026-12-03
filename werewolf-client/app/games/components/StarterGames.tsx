@@ -6,6 +6,9 @@ import {useSession} from 'next-auth/react';
 import {useLoginDialog} from '@/app/providers/LoginDialogProvider';
 import {GUEST_DEVICE_LIMIT_MESSAGE} from '@/app/utils/guest';
 import {createStarterGame} from '@/app/api/starter-game-actions';
+import {collectBrowserSignals} from '@/app/utils/collect-browser-signals';
+import {readLocalDeviceId} from '@/app/utils/device-local';
+import DeviceCheckNote from '@/app/components/DeviceCheckNote';
 import {starterIntroKey, starterTableLine, type StarterCard} from '@/app/utils/starter-games';
 import RoleCard from '@/app/games/[id]/components/RoleCard';
 import {GAME_ROLES} from '@/app/api/game-models';
@@ -89,7 +92,13 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
         setStartingId(templateId);
         if (!resuming) setIntro({templateId});
         try {
-            const result = await createStarterGame(templateId, name, {forceNew, language});
+            // A visitor asking for a free game: the device check runs now, with this click
+            // (not on page load), and the server registers the device before it makes the
+            // guest. Nothing is read when an existing game is only being opened.
+            const browser = guest && !resuming
+                ? {deviceId: readLocalDeviceId(), signals: (await collectBrowserSignals().catch(() => null)) ?? undefined}
+                : undefined;
+            const result = await createStarterGame(templateId, name, {forceNew, language, browser});
             if (result.ok) {
                 // A visitor became a guest inside that call: tell the session hooks (navbar,
                 // device record) before the game page opens. Best effort.
@@ -157,6 +166,7 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
                 </select>
             </label>}
             </div>}
+            {guest && cards.some(card => !card.resumeGameId && !card.locked) && <DeviceCheckNote className="mb-4" />}
 
             {error && (
                 <div role="alert" className="mb-4 px-4 py-3 text-[13px] text-[var(--fg-0)] border border-[oklch(62%_0.19_25_/_0.45)] bg-[oklch(62%_0.19_25_/_0.08)] rounded-[var(--radius-lg)]">

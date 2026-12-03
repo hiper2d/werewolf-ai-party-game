@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { signIn } from 'next-auth/react';
 import { useLoginDialog } from '@/app/providers/LoginDialogProvider';
+import DeviceCheckNote from '@/app/components/DeviceCheckNote';
 
 export default function LoginDialog() {
   const { isOpen, callbackUrl, closeLoginDialog } = useLoginDialog();
@@ -75,6 +76,8 @@ export default function LoginDialog() {
             Continue with Google
           </button>
         </div>
+
+        <DeviceCheckNote className="mt-5 text-center" onNavigate={closeLoginDialog} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import {randomUUID} from "crypto";
 import {cookies} from "next/headers";
 import {FieldValue} from "firebase-admin/firestore";
 import {db} from "@/firebase/server";
-import {getRequestDeviceId} from "@/app/api/device-actions";
+import {getRequestDeviceId, registerDevice} from "@/app/api/device-actions";
 import {getFreeTierLimits} from "@/app/api/limits-actions";
 import {USER_TIERS} from "@/app/api/game-models";
 import {deviceMayMintGuest, GUEST_DEVICE_LIMIT_MESSAGE, GUEST_DISPLAY_NAME, guestEmailFor, isGuestEmail} from "@/app/utils/guest";
@@ -70,8 +70,13 @@ export async function clearGuestCookie(): Promise<void> {
  * A new guest is a `users` doc like any other (free tier, empty ledgers) plus `guest: true`,
  * the device it was made on, and the environment that made it: local development writes to
  * the production database, and reports must be able to leave those rows out.
+ *
+ * The device check runs HERE for a visitor (since 2026-12-03), not on page load: `browser`
+ * is what the Play button sent (the id in localStorage, the browser's signals). So the
+ * device is registered before the rule reads it, and a browser with no cookie is checked
+ * now (it may inherit a device by the IP rule), never waved through.
  */
-export async function resolveGuestForRequest(): Promise<GuestIdentity> {
+export async function resolveGuestForRequest(browser: { deviceId?: string; signals?: unknown } = {}): Promise<GuestIdentity> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -82,7 +87,7 @@ export async function resolveGuestForRequest(): Promise<GuestIdentity> {
     }
 
     const now = Date.now();
-    const deviceId = await getRequestDeviceId();
+    const deviceId = await registerDevice(browser.deviceId, undefined, browser.signals) ?? await getRequestDeviceId();
     const deviceRef = deviceId ? db.collection('devices').doc(deviceId) : null;
     // GUEST_DEVICE_RULE=off in .env lets a developer start guest after guest on one machine.
     if (deviceRef && process.env.GUEST_DEVICE_RULE !== 'off') {
