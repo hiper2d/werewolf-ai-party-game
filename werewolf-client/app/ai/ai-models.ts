@@ -282,6 +282,13 @@ SupportedAiModels[LLM_CONSTANTS.GPT].freeTier = { available: true, maxBotsPerGam
 // expect it to stay there. NOTE: until 2026-12-12 a 30-day run of scripts/measure-turn-costs.ts
 // still averages in 3.8 Flash turns under the same picker id — do not write a `gemini-flash`
 // row from a window that starts before 2026-11-12.
+// GLM-5.4 (2026-12-02, lib 0.44.0): the `glm` slot moved from GLM-5.3 to GLM-5.4 at the same
+// price ($1.40/$4.40, hits $0.26), and the 1,336 turns measured on 5.3 (0.94¢, the 3-bot band)
+// were dropped from measured-turn-costs.json, as with Hydrogen and Qwen4 Max: a turn's cost is
+// mostly how much the model writes, and that is the new model's own. The sticker estimate
+// (1.56¢) holds it to 1 bot until it has 100 measured turns; with 5.3's token profile it would
+// be back in the 3-bot band. Until 2027-01-01 a 30-day run still averages in 5.3 turns under
+// this id — do not write a `glm` row from a window that starts before 2026-12-02.
 // Qwen4 Max (2026-11-16, lib 0.39.0): the `qwen-max` slot moved from Qwen3.8 Max ($2/$6, hits
 // $0.25) to Qwen4 Max ($1.50/$4.50, hits $0.075), so the 866 turns measured on 3.8 Max (1.08¢,
 // the 1-bot band) were dropped from measured-turn-costs.json, as with Hydrogen. The sticker

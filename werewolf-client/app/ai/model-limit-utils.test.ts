@@ -83,8 +83,11 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         // (Gemini 3.1 Pro, 2.8¢ and paid-only for the same reason, was removed 2026-12-01.)
         // (Grok fell under 100 turns in the 30-day window once paid-only; its estimate is paid too.)
         expect(SupportedAiModels[LLM_CONSTANTS.GROK].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
-        // GLM-5.3 lists $4.40 output (old ×2.5 → "1 bot") but writes ~270 tokens a turn: 0.75¢, 3 bots.
-        expect(SupportedAiModels[LLM_CONSTANTS.GLM].freeTier?.maxBotsPerGame).toBe(3);
+        // GLM-5.3 Flash writes ~290 tokens a turn: 0.12¢, unlimited. (GLM-5.3, 0.94¢ and 3 bots on
+        // 1,336 measured turns, was replaced by GLM-5.4 on 2026-12-02: its turns were dropped and
+        // 5.4 is banded on the estimate, 1.56¢ = 1 bot, until it has 100 measured turns.)
+        expect(SupportedAiModels[LLM_CONSTANTS.GLM_FLASH].freeTier?.maxBotsPerGame).toBe(-1);
+        expect(SupportedAiModels[LLM_CONSTANTS.GLM].freeTier?.maxBotsPerGame).toBe(1);
         // Cheap models that write little are unlimited whatever their sticker says.
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX].freeTier?.maxBotsPerGame).toBe(-1);
     });

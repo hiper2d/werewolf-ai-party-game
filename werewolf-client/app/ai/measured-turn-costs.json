@@ -10,14 +10,6 @@
       "outputTokens": 614,
       "reasoningTokens": 0
     },
-    "glm": {
-      "usdPerTurn": 0.009368,
-      "calls": 1336,
-      "inputTokens": 7806,
-      "cachedInputTokens": 2531,
-      "outputTokens": 301,
-      "reasoningTokens": 0
-    },
     "glm-flash": {
       "usdPerTurn": 0.001245,
       "calls": 1290,

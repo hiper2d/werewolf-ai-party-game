@@ -13,6 +13,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "glm-5-4", date: "Dec 2026", tags: ["Models"],
+        title: "GLM-5.4 replaces GLM-5.3",
+        body: (<>Z.AI&apos;s <strong>GLM-5.4</strong> takes over the GLM slot in the model picker, at the
+            <strong> same price</strong> as the 5.3 it replaces. Your existing games pick up the new version
+            automatically. On the free tier it starts at one bot per game until we have measured what a
+            turn of the new model costs. GLM-5.3 Flash stays as it is.</>),
+        media: null,
+        links: [{label: "Create a game", href: "/games"}],
+    },
+    {
         id: "gemini-4-neon", date: "Nov 2026", tags: ["Models"],
         title: "Gemini 4 Neon joins the picker",
         body: (<>Google&apos;s <strong>Gemini 4 Neon</strong> is now in the model picker, next to Gemini 4 Argon,
