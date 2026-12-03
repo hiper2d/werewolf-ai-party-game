@@ -10,9 +10,9 @@
  * Adds one field and changes nothing else. Nothing is deleted until the TTL policies exist
  * (run once per collection, AFTER this script):
  *
- *   gcloud firestore fields ttls update expireAt --collection-group=devices --enable-ttl
- *   gcloud firestore fields ttls update expireAt --collection-group=ips --enable-ttl
- *   gcloud firestore fields ttls update expireAt --collection-group=fingerprints --enable-ttl
+ *   gcloud firestore fields ttls update expireAt --collection-group=devices --enable-ttl --project=werewolf-ai-party-game
+ *   gcloud firestore fields ttls update expireAt --collection-group=ips --enable-ttl --project=werewolf-ai-party-game
+ *   gcloud firestore fields ttls update expireAt --collection-group=fingerprints --enable-ttl --project=werewolf-ai-party-game
  */
 import {db} from '../firebase/server';
 import {deviceRecordExpiry} from '../app/utils/device-utils';
