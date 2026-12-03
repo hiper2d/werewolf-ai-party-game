@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import Link from 'next/link';
 
 /**
  * The video a newcomer is offered next to the story cards (the landing page and the start
@@ -14,12 +15,31 @@ export const INTRO_VIDEO = {
 };
 
 /**
- * A compact row that opens the player in place. Nothing is requested from YouTube until
+ * Two cards side by side under the story cards: the video (opens the player in place) and
+ * a link to the rules page. With the player open, the rules link sits under it. Nothing is requested from YouTube until
  * the visitor presses it (the poster is our own picture): a visitor who only reads the
  * page stays unseen by third parties, as /privacy says.
  */
 export default function IntroVideo({className = ''}: {className?: string}) {
     const [open, setOpen] = useState(false);
+
+    const rulesLink = (
+        <Link
+            href="/rules"
+            className="group flex items-center gap-4 p-2 pr-5 h-full text-left bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] hover:border-[var(--line-3)] transition-all duration-[120ms]"
+        >
+            <span className="w-[128px] aspect-video flex-shrink-0 grid place-items-center rounded-[var(--radius-md)] bg-[var(--bg-2)] text-[var(--fg-1)] group-hover:text-[var(--fg-0)] transition-colors duration-[120ms]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-7 h-7" aria-hidden="true">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
+                </svg>
+            </span>
+            <span className="flex flex-col gap-0.5">
+                <span className="text-[14px] font-semibold text-[var(--fg-0)]">Read the rules</span>
+                <span className="text-[12.5px] text-[var(--fg-2)]">Roles, days and nights, how a game is won</span>
+            </span>
+        </Link>
+    );
 
     if (open) {
         return (
@@ -40,15 +60,17 @@ export default function IntroVideo({className = ''}: {className?: string}) {
                 >
                     Close video
                 </button>
+                <div className="mt-3">{rulesLink}</div>
             </div>
         );
     }
 
     return (
+        <div className={`grid gap-4 grid-cols-1 sm:grid-cols-2 w-full ${className}`}>
         <button
             type="button"
             onClick={() => setOpen(true)}
-            className={`group flex items-center gap-4 p-2 pr-5 text-left bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] hover:border-[var(--line-3)] transition-all duration-[120ms] ${className}`}
+            className="group flex items-center gap-4 p-2 pr-5 text-left bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] hover:border-[var(--line-3)] transition-all duration-[120ms]"
         >
             <span className="relative w-[128px] aspect-video flex-shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-[var(--bg-2)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -66,5 +88,7 @@ export default function IntroVideo({className = ''}: {className?: string}) {
                 <span className="text-[12.5px] text-[var(--fg-2)]">{INTRO_VIDEO.detail}</span>
             </span>
         </button>
+        {rulesLink}
+        </div>
     );
 }

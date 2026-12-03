@@ -194,8 +194,8 @@ export default async function Home() {
               Pick a story and you&apos;re at the table in seconds. No account needed to try them: the cast is waiting, voiced and illustrated.
             </p>
           </div>
-          <IntroVideo className="mb-6" />
           <StarterGames cards={starterCards} defaultName={GUEST_DEFAULT_PLAYER_NAME} guest />
+          <IntroVideo className="mt-6" />
         </section>
       )}
 

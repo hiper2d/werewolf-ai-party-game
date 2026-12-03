@@ -45,8 +45,8 @@ export default async function StartPage({searchParams}: {searchParams?: Promise<
                     </Link>
                 </div>
             </div>
-            <IntroVideo className="mb-6 self-start" />
             <StarterGames cards={cards} defaultName={starterDefaultName(session.user.name)} />
+            <IntroVideo className="mt-6" />
         </div>
     );
 }
