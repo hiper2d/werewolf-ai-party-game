@@ -33,6 +33,7 @@ import {
     pickStarterGameMaster,
     pickStarterPortraitRound,
     renameHumanAvatarKey,
+    guestGameUntouched,
     guestStarterGame,
     resumableStarterGames,
     withStarterPlayerName,
@@ -62,6 +63,7 @@ import {commitChunked, PendingWrite} from "@/app/utils/avatar-generation";
 import {recordFeatureEvent} from "@/app/api/feature-events";
 import {isGameLanguage, normalizeGameLanguage} from "@/app/ai/game-language";
 import {DEFAULT_GAME_MODE} from "@/app/api/game-models";
+import {deleteGameData} from "@/app/api/game-deletion";
 import {logger} from "@/app/utils/logger";
 
 /** `existing`: the player's unfinished game from this story was opened, nothing was created. */
@@ -102,19 +104,20 @@ async function viewerEmail(): Promise<string | undefined> {
  * The cards on the start screen: the live templates, in order, with what this viewer can do
  * on each. An account continues its unfinished game from a story or starts a new one. A
  * guest has one game: its card continues it (or asks for a sign-in once it reached day 2),
- * the other stories are locked behind a sign-in.
+ * the other stories are locked behind a sign-in, except while the guest has not said a word
+ * in it (`guestGameUntouched`): then another story's Play replaces it.
  */
 export async function listStarterGames(): Promise<StarterCard[]> {
     const templates = await loadVisibleTemplates();
     // Best effort: a failed read just offers a new game.
     let resumable: Record<string, string> = {};
-    let guestGame: {id: string; starterTemplateId?: string; currentDay?: number} | undefined;
+    let guestGame: {id: string; starterTemplateId?: string; currentDay?: number; gameState?: string; messageCounter?: number} | undefined;
     let isGuest = false;
     try {
         const email = await viewerEmail();
         if (email && db && templates.length > 0) {
-            const games = (await db.collection('games').where('ownerEmail', '==', email).select('starterTemplateId', 'gameState', 'createdAt', 'currentDay').get())
-                .docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number; currentDay?: number})}));
+            const games = (await db.collection('games').where('ownerEmail', '==', email).select('starterTemplateId', 'gameState', 'createdAt', 'currentDay', 'messageCounter').get())
+                .docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number; currentDay?: number; messageCounter?: number})}));
             isGuest = isGuestEmail(email);
             if (isGuest) {
                 guestGame = guestStarterGame(games);
@@ -123,13 +126,15 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             }
         }
     } catch { /* offer a new game */ }
+    const guestTemplate = guestGame && templates.find(t => t.id === guestGame!.starterTemplateId);
+    const mayReplace = !!guestGame && !!guestTemplate && guestGameUntouched(guestGame, guestTemplate.bots.length);
     return templates.map(t => {
         const isGuestCard = guestGame?.starterTemplateId === t.id;
         return {
             id: t.id,
             ...(resumable[t.id] ? {resumeGameId: resumable[t.id]} : {}),
             ...(isGuestCard ? {resumeGameId: guestGame!.id, ...(guestWallReached(guestGame!) ? {walled: true} : {})} : {}),
-            ...(guestGame && !isGuestCard ? {locked: true} : {}),
+            ...(guestGame && !isGuestCard ? (mayReplace ? {replaces: true} : {locked: true}) : {}),
             ...(t.status === 'live' ? {} : {draft: true}),
             title: t.title,
             hook: t.hook,
@@ -221,17 +226,23 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     const isGuest = isGuestEmail(ownerEmail);
 
     // A guest has ONE game. Pressing its card again (or a card restored by the Back button)
-    // opens it; another story needs a sign-in. There is no second deal for a guest.
+    // opens it; another story needs a sign-in. There is no second deal for a guest, with
+    // one exception: a game the guest has not said a word in is REPLACED by the story they
+    // pick now (deleted below, once the new game exists).
+    let replacedGameId: string | undefined;
     if (isGuest) {
-        const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'createdAt').get();
-        const existing = guestStarterGame(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number})})));
+        const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'createdAt', 'currentDay', 'gameState', 'messageCounter', 'bots').get();
+        const existing = guestStarterGame(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number; currentDay?: number; gameState?: string; messageCounter?: number; bots?: unknown[]})})));
         if (existing) {
-            if (existing.starterTemplateId !== templateId) {
+            if (existing.starterTemplateId === templateId) {
+                return {gameId: existing.id, existing: true};
+            }
+            if (!guestGameUntouched(existing, existing.bots?.length ?? 0)) {
                 throw new Error(GUEST_ONE_GAME_MESSAGE);
             }
-            return {gameId: existing.id, existing: true};
+            replacedGameId = existing.id;
         }
-        // A returning guest with no game yet (refused on an earlier, full day).
+        // A returning guest with no game yet (refused on an earlier, full day), or a swap.
         await assertGuestGamesOpenToday();
     }
 
@@ -498,6 +509,18 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     await gameRef.set(game);
 
     logger.info(`Starter game created: ${gameId}`, { templateId, owner: ownerEmail, language: game.language });
+
+    // The untouched game this one replaces. After the new one exists, so a failure above
+    // leaves the guest the game they had; a failure here leaves an extra game, and the
+    // newest is the guest's game (guestStarterGame).
+    if (replacedGameId) {
+        try {
+            await deleteGameData(replacedGameId);
+            logger.info(`Guest swapped story: ${replacedGameId} replaced by ${gameId}`, { owner: ownerEmail, replacedGameId, gameId });
+        } catch (error: any) {
+            logger.warn(`Guest story swap: could not delete ${replacedGameId}`, { owner: ownerEmail, replacedGameId, error: error?.message });
+        }
+    }
     await recordFeatureEvent({
         userId: ownerEmail,
         feature: 'starter_game_created',
@@ -505,6 +528,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
         detail: {
             templateId,
             ...(styleSet ? {style: styleSet.label} : {}),
+            ...(replacedGameId ? {replaced: replacedGameId} : {}),
             tier,
             players: bots.length + 1,
             language: game.language ?? 'en',

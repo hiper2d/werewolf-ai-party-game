@@ -24,7 +24,8 @@ const LANGUAGE_STORAGE_KEY = 'starterLanguage';
  *
  * `guest` is the landing page's mode, for a visitor with no account (app/utils/guest.ts):
  * the same one click also makes them a guest, they get ONE game (no "Start over"), the
- * other stories ask for a sign-in, and so does their own game once it reaches day 2.
+ * other stories ask for a sign-in, and so does their own game once it reaches day 2. Until
+ * the guest has said a word in that game another story's Play replaces it (`replaces`).
  */
 export default function StarterGames({cards, defaultName, guest = false}: {cards: StarterCard[]; defaultName: string; guest?: boolean}) {
     const router = useRouter();
@@ -95,7 +96,8 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
             // A visitor asking for a free game: the device check runs now, with this click
             // (not on page load), and the server registers the device before it makes the
             // guest. Nothing is read when an existing game is only being opened.
-            const browser = guest && !resuming
+            const swapping = cards.some(card => card.id === templateId && card.replaces);
+            const browser = guest && !resuming && !swapping
                 ? {deviceId: readLocalDeviceId(), signals: (await collectBrowserSignals().catch(() => null)) ?? undefined}
                 : undefined;
             const result = await createStarterGame(templateId, name, {forceNew, language, browser});
@@ -141,7 +143,7 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
 
     return (
         <div className="w-full">
-            {!(guest && cards.some(card => card.resumeGameId)) && <div className="flex flex-col items-start gap-3 mb-5 md:flex-row md:items-center md:justify-between md:gap-6">
+            {!(guest && cards.some(card => card.resumeGameId) && !cards.some(card => card.replaces)) && <div className="flex flex-col items-start gap-3 mb-5 md:flex-row md:items-center md:justify-between md:gap-6">
             <label className="flex items-center gap-3 flex-wrap">
                 <span className="text-[13px] font-medium text-[var(--fg-1)]">Your name</span>
                 <input
@@ -166,7 +168,10 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
                 </select>
             </label>}
             </div>}
-            {guest && cards.some(card => !card.resumeGameId && !card.locked) && <DeviceCheckNote className="mb-4" />}
+            {guest && cards.some(card => !card.resumeGameId && !card.locked && !card.replaces) && <DeviceCheckNote className="mb-4" />}
+            {guest && cards.some(card => card.replaces) && (
+                <p className="m-0 mb-4 text-[13px] text-[var(--fg-2)]">Not the story you wanted? You can still pick another one: it replaces the game you started. Once you speak in a game, it is yours.</p>
+            )}
 
             {error && (
                 <div role="alert" className="mb-4 px-4 py-3 text-[13px] text-[var(--fg-0)] border border-[oklch(62%_0.19_25_/_0.45)] bg-[oklch(62%_0.19_25_/_0.08)] rounded-[var(--radius-lg)]">
@@ -209,7 +214,7 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
                                 </h3>
                                 <p className="m-0 text-[13px] leading-[1.55] text-[var(--fg-2)] flex-grow">{card.hook}</p>
                                 <div className="flex items-center justify-between gap-3 pt-2">
-                                    <span className="text-[11.5px] text-[var(--fg-2)]">{card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'Your game is in progress' : card.locked ? 'Free with an account' : <>{card.playerCount} players · you&apos;re a villager</>}</span>
+                                    <span className="text-[11.5px] text-[var(--fg-2)]">{card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'Your game is in progress' : card.locked ? 'Free with an account' : card.replaces ? 'Replaces the game you started' : <>{card.playerCount} players · you&apos;re a villager</>}</span>
                                     <div className="flex items-center gap-3">
                                         {card.resumeGameId && !guest && (
                                             <button

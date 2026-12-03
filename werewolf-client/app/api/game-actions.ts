@@ -31,7 +31,6 @@ import {
     SystemErrorMessage,
     User,
     USER_TIERS,
-    AVATAR_VARIANTS_COLLECTION,
     DEFAULT_GAME_MODE,
     GAME_MODES,
     ProviderBlock,
@@ -70,7 +69,7 @@ import {
 import {AbstractAgent} from '@hiper2d/ai-agents';
 import {ensureUserCanAccessGame} from "@/app/api/tier-guards";
 import {changedGameForSession, gameForSession, publishGame, responseForSession} from "@/app/api/game-session-view";
-import {deleteSeatViews} from "@/app/api/game-live";
+import {deleteGameData} from "@/app/api/game-deletion";
 import type {LlmRetryNotice} from "@/app/api/game-models";
 import { assertProviderNotBlocked, providerDisplayName, providerKeyOf } from '@/app/api/provider-blocks';
 import { retryModelPatch } from '@/app/api/retry-model';
@@ -148,24 +147,7 @@ export async function removeGameById(id: string, ownerEmail: string) {
         throw new Error('You do not own this game');
     }
 
-    // Delete all messages for this game
-    const messagesSnapshot = await db.collection('games').doc(id).collection('messages')
-        .get();
-
-    // Delete messages individually
-    const messageDeletePromises = messagesSnapshot.docs.map((doc: any) => doc.ref.delete());
-    await Promise.all(messageDeletePromises);
-
-    // Delete generated avatars/scenes and the portrait candidates behind them
-    // (subcollections aren't removed with the parent doc)
-    for (const collection of ['avatars', AVATAR_VARIANTS_COLLECTION, 'audio']) {
-        const snapshot = await db.collection('games').doc(id).collection(collection).get();
-        await Promise.all(snapshot.docs.map((doc: any) => doc.ref.delete()));
-    }
-
-    // Delete the game
-    await gameRef.delete();
-    await deleteSeatViews(id);
+    await deleteGameData(id);
 
     return "ok";
 }

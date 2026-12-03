@@ -366,3 +366,22 @@ describe('starterTableLine', () => {
         expect(starterTableLine(6, 1, [])).toBe('6 at the table. Among them: a werewolf.');
     });
 });
+
+describe('guestGameUntouched', () => {
+    const {guestGameUntouched} = require('./starter-games');
+    const dealt = {currentDay: 1, gameState: 'DAY_DISCUSSION', messageCounter: 17};
+
+    it('is true for a game exactly as dealt: the story plus a command and an answer per bot', () => {
+        expect(guestGameUntouched(dealt, 8)).toBe(true);
+    });
+
+    it('is false once anything was added to the chat', () => {
+        expect(guestGameUntouched({...dealt, messageCounter: 18}, 8)).toBe(false);
+    });
+
+    it('is false past day 1 discussion, and for a game with no counter', () => {
+        expect(guestGameUntouched({...dealt, gameState: 'VOTE'}, 8)).toBe(false);
+        expect(guestGameUntouched({...dealt, currentDay: 2}, 8)).toBe(false);
+        expect(guestGameUntouched({currentDay: 1, gameState: 'DAY_DISCUSSION'}, 8)).toBe(false);
+    });
+});
