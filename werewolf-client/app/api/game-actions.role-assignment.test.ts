@@ -23,6 +23,9 @@ import {
 } from '@/app/api/user-actions';
 import { getVoiceConfig } from '@/app/ai/voice-config';
 import { LLM_CONSTANTS } from '@/app/ai/ai-models';
+import { claimsForCreate, closeSharedPreview } from '@/app/api/preview-share';
+import { writePresenceMembers } from '@/app/api/game-live';
+import { firebaseUidForEmail } from '@/app/utils/firebase-uid';
 import {
     GAME_ROLES,
     GamePreviewWithGeneratedBots,
@@ -77,6 +80,13 @@ jest.mock('@/app/api/feature-events', () => ({
 jest.mock('@/app/api/tier-guards', () => ({
     ensureUserCanAccessGame: jest.fn(),
 }));
+
+jest.mock('@/app/api/preview-share', () => ({
+    claimsForCreate: jest.fn(async () => ({})),
+    closeSharedPreview: jest.fn(),
+}));
+
+jest.mock('@/app/api/game-live', () => ({ writePresenceMembers: jest.fn() }));
 
 jest.mock('@/app/utils/logger', () => ({
     logger: {
@@ -380,5 +390,45 @@ describe('createGame human role assignment', () => {
             [GAME_ROLES.WEREWOLF]: 2,
             [GAME_ROLES.VILLAGER]: 4,
         });
+    });
+});
+
+describe('createGame from a shared preview', () => {
+    const FRIEND = 'friend@example.com';
+    const DRAFT = 'draft0000000001';
+
+    it('writes the friend\'s character, gives every person a seat and keeps the friend out of the introductions', async () => {
+        const { setGame } = setupDbForCreate();
+        (claimsForCreate as jest.Mock).mockResolvedValueOnce({
+            [firebaseUidForEmail(FRIEND)]: { email: FRIEND, slot: 1, joinedAt: 1, name: 'Zed', story: 'Zed forges.', voice: 'f-voice' },
+        });
+        const preview = makeGeneratedPreview({ playerCount: 6, werewolfCount: 2 });
+        preview.bots[0].story = 'Bot1 distrusts Bot2.';
+
+        const gameId = await createGame(preview, DRAFT);
+
+        expect(claimsForCreate).toHaveBeenCalledWith(DRAFT, USER_EMAIL);
+        const game = setGame.mock.calls[0][0];
+        expect(game.bots[1]).toMatchObject({ name: 'Zed', story: 'Zed forges.', aiType: LLM_CONSTANTS.DEEPSEEK_FLASH });
+        expect(game.bots[0].story).toBe('Bot1 distrusts Zed.');
+        expect(game.seats).toEqual({
+            [firebaseUidForEmail(USER_EMAIL)]: { email: USER_EMAIL, character: 'Human', payer: true, joinedAt: expect.any(Number) },
+            [firebaseUidForEmail(FRIEND)]: { email: FRIEND, character: 'Zed', payer: true, joinedAt: expect.any(Number) },
+        });
+        expect(game.seatEmails).toEqual([USER_EMAIL, FRIEND]);
+        expect(game.gameStateParamQueue).toEqual(['Bot1', 'Bot3', 'Bot4', 'Bot5']);
+        expect(writePresenceMembers).toHaveBeenCalledWith(gameId, {
+            [firebaseUidForEmail(USER_EMAIL)]: 'Human', [firebaseUidForEmail(FRIEND)]: 'Zed',
+        });
+        expect(closeSharedPreview).toHaveBeenCalledWith(DRAFT, USER_EMAIL, gameId);
+    });
+
+    it('is an ordinary solo game when nobody joined', async () => {
+        const { setGame } = setupDbForCreate();
+        await createGame(makeGeneratedPreview({ playerCount: 6, werewolfCount: 2 }), DRAFT);
+        const game = setGame.mock.calls[0][0];
+        expect(game.seats).toBeUndefined();
+        expect(game.gameStateParamQueue).toHaveLength(5);
+        expect(closeSharedPreview).not.toHaveBeenCalled();
     });
 });

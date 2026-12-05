@@ -2,6 +2,10 @@
 
 import {db} from "@/firebase/server";
 import {seatFor} from "@/app/api/game-seats";
+import {applyClaims} from "@/app/utils/preview-share";
+import {claimsForCreate, closeSharedPreview} from "@/app/api/preview-share";
+import {writePresenceMembers} from "@/app/api/game-live";
+import {firebaseUidForEmail} from "@/app/utils/firebase-uid";
 import {assertNotGuest} from "@/app/utils/guest";
 import {insufficientBalanceMessage, isFreeSpendLimitError, isInsufficientBalanceError} from "@/app/api/errors";
 import {firestore} from "firebase-admin";
@@ -70,7 +74,7 @@ import {AbstractAgent} from '@hiper2d/ai-agents';
 import {ensureUserCanAccessGame} from "@/app/api/tier-guards";
 import {changedGameForSession, gameForSession, publishGame, responseForSession} from "@/app/api/game-session-view";
 import {deleteGameData} from "@/app/api/game-deletion";
-import type {LlmRetryNotice} from "@/app/api/game-models";
+import type {GameSeat, LlmRetryNotice} from "@/app/api/game-models";
 import { assertProviderNotBlocked, providerDisplayName, providerKeyOf } from '@/app/api/provider-blocks';
 import { retryModelPatch } from '@/app/api/retry-model';
 import {logger} from "@/app/utils/logger";
@@ -662,7 +666,12 @@ export async function previewGame(gamePreview: GamePreview, progressId?: string)
     };
 }
 
-export async function createGame(gamePreview: GamePreviewWithGeneratedBots): Promise<string|undefined> {
+/**
+ * `sharedDraftId`: the saved preview the game is made from, when the host shared it
+ * (app/utils/preview-share.ts). Friends who took a place there wrote their own characters:
+ * those are read from the draft, never from the host's browser, and each friend gets a seat.
+ */
+export async function createGame(gamePreview: GamePreviewWithGeneratedBots, sharedDraftId?: string): Promise<string|undefined> {
     const session = await auth();
     if (!session || !session.user?.email) {
         throw new Error('Not authenticated');
@@ -670,6 +679,11 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots): Pro
     assertNotGuest(session.user.email);
     if (!db) {
         throw new Error('Firestore is not initialized');
+    }
+    const claims = await claimsForCreate(sharedDraftId, session.user.email);
+    const claimList = Object.values(claims).filter(claim => claim.slot < gamePreview.bots.length);
+    if (claimList.length > 0) {
+        gamePreview = applyClaims(gamePreview, claimList);
     }
     // Every field below is editable on the preview page before "Create", so the
     // clamp previewGame applied cannot be trusted to still hold. The bot stories
@@ -870,6 +884,16 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots): Pro
         const {imagesCostUSD: adoptedImagesCost = 0, ...adoptedAvatarFields} = adoptedAvatars;
         const avatarsStatus = adoptedAvatarFields.avatarsStatus ?? (awaitDraft ? 'generating' : 'pending');
 
+        // One seat per friend who took a place at the shared preview, and the host's own:
+        // a game with stored seats is read from them alone (app/api/game-seats.ts).
+        const claimedSlots = new Set(claimList.map(claim => claim.slot));
+        const seats: Record<string, GameSeat> | null = claimList.length > 0 ? {
+            [firebaseUidForEmail(ownerEmail)]: {email: ownerEmail, character: humanPlayerName, payer: true, joinedAt: timestamp},
+            ...Object.fromEntries(Object.entries(claims)
+                .filter(([, claim]) => claimedSlots.has(claim.slot))
+                .map(([uid, claim]) => [uid, {email: claim.email, character: bots[claim.slot].name, payer: true, joinedAt: timestamp}])),
+        } : null;
+
         const game = {
             description: gamePreview.description,
             theme: gamePreview.theme,
@@ -890,7 +914,10 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots): Pro
             humanPlayerIsAlive: true,
             currentDay: 1,
             gameState: GAME_STATES.WELCOME,
-            gameStateParamQueue: bots.map(bot => bot.name),
+            // A friend's character does not introduce itself through a model: the person does,
+            // in the chat, like the host.
+            gameStateParamQueue: bots.filter((_, index) => !claimedSlots.has(index)).map(bot => bot.name),
+            ...(seats ? {seats, seatEmails: Object.values(seats).map(seat => seat.email)} : {}),
             gameStateProcessQueue: [],
             messageCounter: 0, // Initialize message counter for new games
             ownerEmail: session.user.email, // Store the owner's email for per-user isolation
@@ -934,6 +961,12 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots): Pro
         };
 
         await addMessageToChatAndSaveToDb(gameStoryMessage, customGameId);
+        if (seats && sharedDraftId) {
+            // Who may read the table's presence document, then every page at the preview is
+            // sent to the game.
+            await writePresenceMembers(customGameId, Object.fromEntries(Object.entries(seats).map(([uid, seat]) => [uid, seat.character])));
+            await closeSharedPreview(sharedDraftId, ownerEmail, customGameId);
+        }
         logger.info(`Game created: ${customGameId}`, { theme: gamePreview.theme, owner: session.user.email, language: gamePreview.language ?? DEFAULT_GAME_LANGUAGE });
         // The account is past the ready-made stories: the lobby stops offering them
         // (app/games/page.tsx). On the user doc because games expire after 30 days.

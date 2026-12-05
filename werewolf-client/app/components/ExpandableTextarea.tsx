@@ -13,6 +13,7 @@ interface ExpandableTextareaProps {
     /** Hard cap on typed/pasted length, forwarded to the textarea. */
     maxLength?: number;
     'aria-label'?: string;
+    disabled?: boolean;
 }
 
 /**

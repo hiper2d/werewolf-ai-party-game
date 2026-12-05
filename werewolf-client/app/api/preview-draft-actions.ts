@@ -17,6 +17,8 @@ import {
     previewDraftSummaryFields,
     serializePreviewDraft,
 } from "@/app/utils/preview-drafts";
+import {applyClaims, fitClaims, PreviewClaim} from "@/app/utils/preview-share";
+import {claimFields, deletePreviewViews, publishPreview, sharedDraftOf} from "@/app/api/preview-share";
 
 /**
  * Saved previews (app/utils/preview-drafts.ts): the new-game form's generated preview, kept
@@ -64,7 +66,16 @@ export async function savePreviewDraft(draftId: string | null, payload: PreviewD
             if (!snap.exists || snap.data()?.ownerEmail !== email) {
                 return {ok: false, error: 'Draft not found'};
             }
-            await ref.update(fields);
+            // A shared preview (app/utils/preview-share.ts): the friends' places are kept as
+            // they are (a regenerated cast with fewer characters moves a place past the end,
+            // or drops it when there is none), and every page at the preview sees the change.
+            const shared = typeof snap.data()?.shareToken === 'string';
+            const fitted = shared ? fitClaims((snap.data()?.claims ?? {}) as Record<string, PreviewClaim>, payload.preview.bots.length) : null;
+            await ref.update({...fields, ...(fitted?.changed ? claimFields(fitted.claims) : {})});
+            if (fitted) {
+                const draft = sharedDraftOf({...snap.data(), ...fields, claims: fitted.claims});
+                if (draft) await publishPreview(draftId, draft, {gone: fitted.dropped});
+            }
             return {ok: true, id: draftId};
         }
 
@@ -88,14 +99,29 @@ export async function listPreviewDrafts(): Promise<PreviewDraftSummary[]> {
         return [];
     }
     // One equality filter and a local sort: no composite index to deploy.
-    const [snap, drawn] = await Promise.all([
+    const [snap, joined, drawn] = await Promise.all([
         db.collection(COLLECTION).where('ownerEmail', '==', email).get(),
+        // Previews of friends in which this account holds a place (app/utils/preview-share.ts).
+        db.collection(COLLECTION).where('memberEmails', 'array-contains', email).get(),
         // The account's one illustration set; a failed read only costs the thumbnails.
         getDraftState(email).catch(() => null),
     ]);
     const drawnCastKey = drawn ? castKeyOf(drawn.keys) : null;
     const cutoff = Date.now() - PREVIEW_DRAFT_TTL_MS;
-    return snap.docs
+    const joinedRows: PreviewDraftSummary[] = joined.docs.map(doc => {
+        const data = doc.data();
+        const mine = Object.values((data.claims ?? {}) as Record<string, PreviewClaim>).find(claim => claim.email === email);
+        return {
+            id: doc.id,
+            theme: String(data.theme ?? ''),
+            name: mine?.name ?? '',
+            players: Number(data.players) || 0,
+            language: String(data.language ?? 'en'),
+            updatedAt: Number(data.updatedAt) || 0,
+            joined: true,
+        };
+    });
+    const own: PreviewDraftSummary[] = snap.docs
         .map(doc => {
             const data = doc.data();
             // Drafts saved before the cast key was stored: read it from the preview.
@@ -114,7 +140,8 @@ export async function listPreviewDrafts(): Promise<PreviewDraftSummary[]> {
                     ? {sceneUrl: `/api/avatar-drafts/${SCENE_WELCOME_KEY}?v=${drawn!.version}`} : {}),
                 ...(mine && drawn!.status === 'generating' ? {drawing: true} : {}),
             };
-        })
+        });
+    return [...own, ...joinedRows]
         .filter(draft => draft.updatedAt > cutoff)
         .sort((a, b) => b.updatedAt - a.updatedAt);
 }
@@ -130,7 +157,10 @@ export async function getPreviewDraft(draftId: string): Promise<PreviewDraftPayl
     if (!snap.exists || data?.ownerEmail !== email) {
         return null;
     }
-    return parsePreviewDraft(data?.data);
+    const saved = parsePreviewDraft(data?.data);
+    // Friends' characters are theirs: the form opens with what they wrote.
+    const claims = Object.values((data?.claims ?? {}) as Record<string, PreviewClaim>);
+    return saved && claims.length > 0 ? {...saved, preview: applyClaims(saved.preview, claims)} : saved;
 }
 
 /** Remove one of the session's drafts. True when it is gone (also when it never existed). */
@@ -146,6 +176,8 @@ export async function deletePreviewDraft(draftId: string): Promise<boolean> {
             return false;
         }
         await ref.delete();
+        // Friends at a shared preview learn that it is gone.
+        if (snap.exists && typeof snap.data()?.shareToken === 'string') await deletePreviewViews(draftId);
         return true;
     } catch (error: any) {
         logger.error(`deletePreviewDraft failed: ${error?.message ?? error}`);

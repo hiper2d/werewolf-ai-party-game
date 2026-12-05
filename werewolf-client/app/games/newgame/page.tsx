@@ -10,6 +10,9 @@ import {createGame, getPreviewProgress, previewGameAction} from '@/app/api/game-
 import {generateDraftIllustrations, getAvatarDraft, reframeDraftAvatar} from '@/app/api/avatar-draft-actions';
 import {deletePreviewDraft, getPreviewDraft, savePreviewDraft} from '@/app/api/preview-draft-actions';
 import {PreviewDraftPayload} from '@/app/utils/preview-drafts';
+import {getPreviewShare, leavePreviewDraft, sharePreviewDraft} from '@/app/api/preview-share-actions';
+import {applyClaims, ClaimedCharacter, claimedCharactersOf} from '@/app/utils/preview-share';
+import {usePreviewView} from '@/app/games/preview/use-preview-view';
 import type {PreviewProgress} from '@/app/ai/preview-generation';
 import {AVATAR_DRAFT_IN_PROGRESS, AVATAR_GM_KEY, AvatarDraftState, AvatarFraming, avatarSheetKey, DEFAULT_GAME_MODE, GAME_MODES, GAME_ROLES, GameMode, GamePreview, GamePreviewWithGeneratedBots, getRandomVoiceForGender, RANDOM_ROLE, UserTier, USER_TIERS, maxWerewolvesFor, MIN_WEREWOLVES} from "@/app/api/game-models";
 import {duplicateNameErrors, sanitizePlayerName, validatePlayerName} from "@/app/utils/name-utils";
@@ -184,6 +187,15 @@ export default function CreateNewGamePage() {
     const draftRestoreStartedRef = useRef(false);
     const [draftSaveState, setDraftSaveState] = useState<'saving' | 'saved' | 'failed' | null>(null);
     const [draftRestoreError, setDraftRestoreError] = useState<string | null>(null);
+    // Shared preview (app/utils/preview-share.ts): the link's secret once the host has
+    // invited friends, and the characters friends play, which are theirs to write.
+    const [shareToken, setShareToken] = useState<string | null>(null);
+    const [sharedDraftId, setSharedDraftId] = useState<string | null>(null);
+    const [claimed, setClaimed] = useState<ClaimedCharacter[]>([]);
+    const claimedRef = useRef<ClaimedCharacter[]>([]);
+    const [shareBusy, setShareBusy] = useState(false);
+    const [shareError, setShareError] = useState<string | null>(null);
+    const [copied, setCopied] = useState<string | null>(null);
     const playerOptions = useMemo(() => {
         // 8–16 players. 12 was a leftover of the API-tier removal; a full table is 16.
         const minPlayers = 8, maxPlayers = 16;
@@ -539,6 +551,11 @@ export default function CreateNewGamePage() {
                 // The first save after a restore would write back what was just read.
                 lastSavedDraftRef.current = RESTORED_DRAFT;
                 setDraftSaveState('saved');
+                const token = await getPreviewShare(draftId).catch(() => null);
+                if (!cancelled && token) {
+                    setShareToken(token);
+                    setSharedDraftId(draftId);
+                }
                 // Illustrations drawn for this cast, when the account's set is still that one.
                 const drawn = await getAvatarDraft().catch(() => null);
                 if (!cancelled && drawn) setDraft(drawn);
@@ -595,6 +612,19 @@ export default function CreateNewGamePage() {
         return () => clearTimeout(timer);
     }, [gameData, isPreviewing, name, theme, description, language, artStyle, playerCount, werewolfCount, specialRoles,
         humanPlayerRole, longReplies, gameMode, gameMasterAiType, voiceProvider, selectedPlayerAiTypes]);
+
+    // Friends at the shared preview: their characters are written over the form's own copy
+    // as they change them (and a rename follows into the other stories).
+    usePreviewView(sharedDraftId, view => {
+        const next = claimedCharactersOf(view);
+        claimedRef.current = next;
+        setClaimed(next);
+        setGameData(current => {
+            if (!current || next.length === 0) return current;
+            const merged = applyClaims(current, next);
+            return JSON.stringify(merged) === JSON.stringify(current) ? current : merged;
+        });
+    });
 
     // If the selected role becomes unavailable (its special role was unchecked), fall back to Random.
     // Must run before any conditional returns to keep hook order stable.
@@ -702,7 +732,8 @@ export default function CreateNewGamePage() {
             // Validate initial bot names
             setBotNameErrors(botNameErrorsFor(updatedGame.name, updatedGame.bots.map(bot => bot.name)));
 
-            setGameData(updatedGame);
+            // A regenerated cast replaces only the characters no friend plays.
+            setGameData(applyClaims(updatedGame, claimedRef.current));
             previewBaselineRef.current = updatedGame;
             // The screen set the art style aside: clear the field so Create
             // and the drafts send none, and say why under it.
@@ -799,7 +830,7 @@ export default function CreateNewGamePage() {
                 gameMode,
                 edits: previewEdits(previewBaselineRef.current, gameData),
                 ...(avatarDraftVersion !== undefined ? { avatarDraftVersion } : {}),
-            });
+            }, shareToken && previewDraftIdRef.current ? previewDraftIdRef.current : undefined);
             await draftSaveInFlightRef.current?.catch(() => undefined);
             if (previewDraftIdRef.current) {
                 await deletePreviewDraft(previewDraftIdRef.current);
@@ -818,6 +849,48 @@ export default function CreateNewGamePage() {
         }
     };
 
+    const inviteLink = (slot?: number) =>
+        `${window.location.origin}/games/preview/${sharedDraftId}/join?t=${encodeURIComponent(shareToken ?? '')}${slot !== undefined ? `&p=${slot}` : ''}`;
+
+    const copyInvite = async (slot?: number) => {
+        try {
+            await navigator.clipboard.writeText(inviteLink(slot));
+            setCopied(slot === undefined ? 'all' : String(slot));
+            setTimeout(() => setCopied(null), 2000);
+        } catch {
+            setShareError('Could not copy. Select the link and copy it by hand.');
+        }
+    };
+
+    // Invite friends: the preview must be saved first (the link names the draft).
+    const handleShare = async (renew: boolean = false) => {
+        setShareBusy(true);
+        setShareError(null);
+        try {
+            await draftSaveInFlightRef.current?.catch(() => undefined);
+            const draftId = previewDraftIdRef.current;
+            if (!draftId) {
+                setShareError('The preview is still being saved. Try again in a moment.');
+                return;
+            }
+            const result = await sharePreviewDraft(draftId, renew);
+            if (!result.ok) {
+                setShareError(result.error);
+                return;
+            }
+            setShareToken(result.token);
+            setSharedDraftId(draftId);
+        } finally {
+            setShareBusy(false);
+        }
+    };
+
+    const handleRemovePlayer = async (slot: number) => {
+        if (!sharedDraftId) return;
+        const result = await leavePreviewDraft(sharedDraftId, slot);
+        if (!result.ok) setShareError(result.error);
+    };
+
     const handleStoryChange = (story: string) => {
         if (gameData) {
             setGameData({ ...gameData, scene: story });
@@ -825,6 +898,10 @@ export default function CreateNewGamePage() {
     };
 
     const handlePlayerChange = (index: number, field: string, value: string | boolean) => {
+        // A friend's character is theirs: its name, story and voice are not the host's to edit.
+        if (['name', 'story', 'voice', 'voiceStyle'].includes(field) && claimedRef.current.some(character => character.slot === index)) {
+            return;
+        }
         if (gameData) {
             const updatedPlayers = [...gameData.bots];
             updatedPlayers[index] = { ...updatedPlayers[index], [field]: value };
@@ -1266,6 +1343,34 @@ export default function CreateNewGamePage() {
                         </div>
                     </div>
 
+                    {/* Invite friends: they take places in this cast before the game starts. */}
+                    <div className={`${CARD} gap-2.5`} data-testid="invite-friends">
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <span className={monoLabel}>Play with friends</span>
+                            <span className="text-[12px] text-[var(--fg-2)]">
+                                {shareToken
+                                    ? claimed.length > 0
+                                        ? `${claimed.length} ${claimed.length === 1 ? 'friend has' : 'friends have'} joined. They get their seats when you create the game.`
+                                        : 'Send the link. A friend who opens it takes a free place in the cast and writes their own character.'
+                                    : 'Optional. Friends with an account take places in the cast before the game starts.'}
+                            </span>
+                            <span className="flex-1" />
+                            {!shareToken && (
+                                <button type="button" className={secondaryButton} onClick={() => handleShare()} disabled={shareBusy || isLoading}>
+                                    {shareBusy ? 'Making the link…' : 'Invite friends'}
+                                </button>
+                            )}
+                        </div>
+                        {shareToken && sharedDraftId && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <input type="text" readOnly aria-label="Invite link" className={`${inputStyle} flex-[1_1_260px] font-mono !text-[11px]`} value={inviteLink()} onFocus={e => e.currentTarget.select()} />
+                                <button type="button" className={secondaryButton} onClick={() => copyInvite()}>{copied === 'all' ? 'Copied' : 'Copy link'}</button>
+                                <button type="button" className={secondaryButton} onClick={() => handleShare(true)} disabled={shareBusy} title="The old link stops working. Friends who already joined keep their places.">New link</button>
+                            </div>
+                        )}
+                        {shareError && <p className="m-0 text-[12px] text-[var(--danger)]">{shareError}</p>}
+                    </div>
+
                     {/* Illustrations — paid tier draws them here; free games draw
                         their own set when they start. Hidden until the tier is
                         known so paid users never see the locked card flash. */}
@@ -1291,6 +1396,10 @@ export default function CreateNewGamePage() {
                         humanPortrait={portraitFor(sanitizePlayerName(gameData.name))}
                         botNameErrors={botNameErrors}
                         onPlayerChange={handlePlayerChange}
+                        takenSlots={claimed.map(character => character.slot)}
+                        onCopyInvite={shareToken ? copyInvite : undefined}
+                        copiedSlot={copied}
+                        onRemovePlayer={handleRemovePlayer}
                         onBotAiChange={handleBotAiChange}
                         modelOptionsFor={getPreviewModelOptions}
                         voiceOptions={getVoiceConfig(gameData.voiceProvider).getVoices().map(voice => ({ value: voice.id, label: voice.id, secondaryLabel: voice.gender }))}

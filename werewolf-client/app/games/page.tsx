@@ -173,7 +173,7 @@ function DraftList({drafts}: {drafts: PreviewDraftSummary[]}) {
                     className="bg-[var(--bg-1)] border border-dashed border-[var(--line-2)] rounded-[var(--radius-lg)] px-4 py-4 transition-all duration-[120ms] hover:border-[var(--line-3)]"
                 >
                     <div className="flex justify-between items-start gap-2">
-                        <Link href={`/games/newgame?draft=${draft.id}`} className="flex-grow min-w-0 flex items-start gap-3.5">
+                        <Link href={draft.joined ? `/games/preview/${draft.id}` : `/games/newgame?draft=${draft.id}`} className="flex-grow min-w-0 flex items-start gap-3.5">
                             {draft.sceneUrl ? (
                                 <SceneThumbnail src={draft.sceneUrl} alt={`${draft.theme} scene`} />
                             ) : draft.drawing ? (
@@ -192,15 +192,17 @@ function DraftList({drafts}: {drafts: PreviewDraftSummary[]}) {
                                     <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-[var(--fg-2)]">
                                         <span>{formatCreationDate(draft.updatedAt)}</span>
                                         <span className="hidden sm:inline text-[var(--line-3)]">&middot;</span>
-                                        <span className="font-medium text-[var(--fg-1)] uppercase tracking-[0.04em]">Draft &middot; not started</span>
+                                        <span className="font-medium text-[var(--fg-1)] uppercase tracking-[0.04em]">{draft.joined ? <>Joined &middot; not started</> : <>Draft &middot; not started</>}</span>
                                     </div>
                                 </div>
                                 <p className="text-[13px] text-[var(--fg-1)] leading-relaxed">
-                                    {draft.players} players. The cast and the story are ready: open it to edit them or create the game.
+                                    {draft.joined
+                                        ? `${draft.players} players. A friend's game you joined: open it to write your character while the host gets it ready.`
+                                        : `${draft.players} players. The cast and the story are ready: open it to edit them or create the game.`}
                                 </p>
                             </div>
                         </Link>
-                        <RemoveDraft draftId={draft.id} />
+                        {!draft.joined && <RemoveDraft draftId={draft.id} />}
                     </div>
                 </li>
             ))}

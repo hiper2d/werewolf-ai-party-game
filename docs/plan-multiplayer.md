@@ -263,6 +263,10 @@ marked in the players list) and the turn alert (sound and tab title). Built 2026
 (`turn-lock.ts`), a longer day at a small table. Built 2026-12-01: the skip at night ("Skip absent player" on the host's rail after 60 s,
 no name; the character's own model plays that one turn, the creator's slot is passed).
 Left from step 3: a day with a dead first human played through by two real accounts.
+Built 2026-12-05: the shared preview (C), step 2 below. Differences from C as written: ONE
+link per preview with an optional place in it (`&p=`), not a token per character, so a
+removed player is kept out by a `removed` list and not by a dead link; the expected cost
+per player is not shown yet (it belongs to billing, G). Not run by two real accounts yet.
 
 1. Seats in the data model with one seat per game (no behaviour change): `seats`,
    `ensureSeat`, `viewerOf` / `seatsOf` by seat, human characters in the cast.

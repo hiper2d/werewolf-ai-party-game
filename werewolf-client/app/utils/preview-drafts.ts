@@ -53,6 +53,9 @@ export interface PreviewDraftSummary {
     sceneUrl?: string;
     /** That set is being drawn right now. */
     drawing?: boolean;
+    /** A friend's preview in which this account holds a place (app/utils/preview-share.ts);
+     * `name` is then the character the account plays. */
+    joined?: boolean;
 }
 
 /** A player keeps this many drafts; saving one more removes the oldest. */

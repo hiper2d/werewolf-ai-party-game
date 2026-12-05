@@ -25,6 +25,12 @@ interface CastListProps {
     humanPortrait?: RowPortrait;
     botNameErrors: { [index: number]: string };
     onPlayerChange: (index: number, field: string, value: string) => void;
+    /** Shared preview: the places friends play. Their name, story and voice are theirs. */
+    takenSlots?: number[];
+    /** Copies the invite link for one free place; absent until the host has invited friends. */
+    onCopyInvite?: (index: number) => void;
+    copiedSlot?: string | null;
+    onRemovePlayer?: (index: number) => void;
     onBotAiChange: (index: number, model: string) => void;
     modelOptionsFor: (currentModel: string) => ModelOption[];
     voiceOptions: SelectOption[];
@@ -41,14 +47,14 @@ const playStyleOptions: SelectOption[] = Object.values(PLAY_STYLES).map(style =>
  * the human player's row at the bottom.
  * @category Game
  */
-export default function CastList({ bots, humanName, botPortrait, humanPortrait, botNameErrors, onPlayerChange, onBotAiChange, modelOptionsFor, voiceOptions, isSpeaking, onPlay, onStop }: CastListProps) {
+export default function CastList({ bots, humanName, botPortrait, humanPortrait, botNameErrors, onPlayerChange, takenSlots, onCopyInvite, copiedSlot, onRemovePlayer, onBotAiChange, modelOptionsFor, voiceOptions, isSpeaking, onPlay, onStop }: CastListProps) {
     const [open, setOpen] = useState<number>(-1);
 
     return (
         <div>
             <div className="flex items-center gap-3 flex-wrap mb-2.5">
                 <h3 className="m-0 text-[15px] font-semibold text-[var(--fg-0)]">Cast</h3>
-                <span className={monoMeta}>{bots.length} bots + you</span>
+                <span className={monoMeta}>{takenSlots?.length ? `${bots.length - takenSlots.length} bots + ${takenSlots.length} ${takenSlots.length === 1 ? 'friend' : 'friends'} + you` : `${bots.length} bots + you`}</span>
                 <span className="flex-1 h-px bg-[var(--line-1)] min-w-[20px]" />
                 <span className="text-[12px] text-[var(--fg-3)]">Click a row to edit its story and voice</span>
             </div>
@@ -57,6 +63,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                     const isOpen = open === index;
                     const portrait = botPortrait(index);
                     const nameError = botNameErrors[index];
+                    const taken = !!takenSlots?.includes(index);
                     return (
                         <div key={index} className="border-b border-[var(--line-1)]">
                             <div
@@ -74,6 +81,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                         <InitialAvatar name={player.name || '?'} />
                                     )}
                                     <span className={`flex-none text-[14px] font-semibold tracking-[-0.01em] whitespace-nowrap ${nameError ? 'text-[var(--danger)]' : 'text-[var(--fg-0)]'}`}>{player.name || 'Unnamed'}</span>
+                                    {taken && <span className="flex-none font-mono text-[10px] tracking-[0.08em] text-[var(--you-fg)]">PLAYER</span>}
                                     <span className="flex-[1_1_auto] min-w-0 text-[11px] text-[var(--fg-3)] truncate">{storyBlurb(player.story)}</span>
                                 </div>
                                 <span className="flex-[0_1_190px] min-w-0 text-[12px] text-[var(--fg-1)] truncate">{getModelDisplayName(player.playerAiType)}</span>
@@ -83,6 +91,22 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
 
                             {isOpen && (
                                 <div className="px-3.5 pt-1 pb-4 flex flex-col gap-3 bg-[var(--bg-2)]">
+                                    {taken ? (
+                                        <div className="flex items-center gap-3 flex-wrap text-[12px] text-[var(--fg-1)]">
+                                            <span>A friend plays this character and writes its name, story and voice. The model and play style apply only if they leave.</span>
+                                            <span className="flex-1" />
+                                            {onRemovePlayer && (
+                                                <button type="button" className="text-[12px] underline text-[var(--danger)]" onClick={() => onRemovePlayer(index)}>Remove player</button>
+                                            )}
+                                        </div>
+                                    ) : onCopyInvite && (
+                                        <div className="flex items-center gap-3 flex-wrap text-[12px] text-[var(--fg-2)]">
+                                            <span>Want a friend to play exactly this character?</span>
+                                            <button type="button" className="text-[12px] underline text-[var(--fg-0)]" onClick={() => onCopyInvite(index)}>
+                                                {copiedSlot === String(index) ? 'Copied' : 'Copy the link for this place'}
+                                            </button>
+                                        </div>
+                                    )}
                                     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                                         <div>
                                             <label className={labelStyle}>Name</label>
@@ -91,6 +115,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                                 className={`${nestedInputStyle} ${nameError ? '!border-[var(--danger)]' : ''}`}
                                                 value={player.name}
                                                 onChange={e => onPlayerChange(index, 'name', e.target.value)}
+                                                disabled={taken}
                                                 maxLength={INPUT_LIMITS.playerName}
                                                 placeholder="Player name"
                                                 aria-label="Player name"
@@ -129,6 +154,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                                 minHeight={92}
                                                 value={player.story}
                                                 onChange={e => onPlayerChange(index, 'story', e.target.value)}
+                                                disabled={taken}
                                                 maxLength={INPUT_LIMITS.botStory}
                                                 placeholder="Player's story"
                                             />
@@ -162,6 +188,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                                     className={nestedInputStyle}
                                                     value={player.voiceStyle}
                                                     onChange={e => onPlayerChange(index, 'voiceStyle', e.target.value)}
+                                                    disabled={taken}
                                                     maxLength={INPUT_LIMITS.voiceStyle}
                                                     placeholder="e.g., sly and playful, a smile in the voice"
                                                 />
