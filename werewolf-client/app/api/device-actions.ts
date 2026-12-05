@@ -6,6 +6,8 @@ import {FieldValue} from "firebase-admin/firestore";
 import {db} from "@/firebase/server";
 import {appendCapped, appendSighting, canonicalDeviceId, deviceRecordExpiry, pickLinkedDevice} from "@/app/utils/device-utils";
 import {logger} from "@/app/utils/logger";
+import {lookupNetwork} from "@/app/utils/network-lookup";
+import {ipIsShared} from "@/app/utils/network-type";
 import {fullSignalKey, isWeakSignalVector, machineSignalKey, mergeFingerprint, sanitizeBrowserSignals, StoredFingerprint} from "@/app/utils/browser-signals";
 
 /**
@@ -39,6 +41,16 @@ import {fullSignalKey, isWeakSignalVector, machineSignalKey, mergeFingerprint, s
  * was made. Only when nothing matches is a new id minted. The IP itself is never a key
  * for refusals; it only decides which existing id a keyless browser inherits. See
  * `pickLinkedDevice` for the exact rule.
+ *
+ * NETWORK TYPE (2026-12-05, app/utils/network-type.ts): the rule above does not run for an
+ * address that many strangers share, a mobile carrier's IPv4 address or a datacenter's (a
+ * VPN exit, iCloud Private Relay, a hosted machine): `ipIsShared`. There a keyless browser
+ * gets a new id. Before this, a Safari user on the relay could inherit a stranger's device,
+ * be refused a guest game and, signed in, land on that stranger's budget. Of the 130 ids
+ * ever inherited from a datacenter address none belonged to an account: they were
+ * crawlers on Amazon and Google machines inheriting each other. The type of the network
+ * (and its owner's AS number, for a typed network) is stored on the device, the IP record
+ * and the account, read from a table shipped with the app: no address leaves the server.
  */
 
 const DEVICE_COOKIE = 'ww_device';
@@ -200,7 +212,9 @@ export async function registerDevice(clientDeviceId?: string, userEmail?: string
             deviceId = clientDeviceId;
         } else {
             const ip = await readClientIp();
-            const inherited = ip ? await findRecentDeviceForIp(ip, (await readClientGeo()).city) : undefined;
+            // An address shared by strangers (a carrier's IPv4, a datacenter) links nobody.
+            const linkable = ip && !ipIsShared(ip, lookupNetwork(ip).type);
+            const inherited = linkable ? await findRecentDeviceForIp(ip, (await readClientGeo()).city) : undefined;
             if (inherited) {
                 deviceId = inherited;
                 linkedFromIp = ip;
@@ -248,6 +262,7 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
     }
     const ip = await readClientIp();
     const geo = await readClientGeo();
+    const network = ip ? lookupNetwork(ip) : undefined;
     const now = Date.now();
 
     const ref = db.collection(DEVICES).doc(deviceId);
@@ -273,6 +288,10 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
     }
     if (ip) {
         update.ips = appendCapped(existing.ips, ip, DEVICE_IP_CAP);
+    }
+    if (network) {
+        // The network of the address this browser was LAST seen from.
+        update.network = network;
     }
     if (linkedFromIp) {
         // Objects, not strings: the report needs who, from where and when in one entry.
@@ -319,6 +338,7 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
         const ipSnap = await ipRef.get();
         await ipRef.set({
             ip,
+            ...(network ? { network } : {}),
             lastSeenAt: FieldValue.serverTimestamp(),
             expireAt,
             devices: appendSighting(ipSnap.data()?.devices, { deviceId, at: now, ...(geo.city ? { city: geo.city } : {}) }, IP_DEVICE_CAP),
@@ -343,6 +363,9 @@ async function touchDevice(deviceId: string, userEmail?: string, linkedFromIp?: 
         if (ip) {
             userUpdate.lastIp = ip;
             userUpdate.knownIps = FieldValue.arrayUnion(ip);
+        }
+        if (network) {
+            userUpdate.lastNetwork = network;
         }
         if (Object.keys(geo).length > 0) {
             userUpdate.lastGeo = geo;

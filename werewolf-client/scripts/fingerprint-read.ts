@@ -3,6 +3,8 @@
  * of docs/plan-duplicate-detection.md before the soft key, the unverifiable class and the
  * setup key are built: how many accounts share a machine key per device class, how many
  * share each soft key, how many new accounts carry the "unverifiable" marks.
+ * Since 2026-12-05 also the type of network (app/utils/network-type.ts) of each browser's
+ * address, and how many ids the same-IP rule handed out from shared addresses.
  *
  *   npx tsx --env-file=.env scripts/fingerprint-read.ts [--own <email>]
  *
@@ -13,6 +15,8 @@ import {db} from '../firebase/server';
 import {BrowserSignals, StoredFingerprint} from '../app/utils/browser-signals';
 import {isGenericMachine} from '../app/utils/credits';
 import {isGuestEmail} from '../app/utils/guest';
+import {lookupNetwork} from '../app/utils/network-lookup';
+import {ipIsShared} from '../app/utils/network-type';
 
 // Collection was written on 2026-11-21 and reached production with the 2026-11-26 deploy.
 const SINCE = Date.UTC(2026, 10, 26);
@@ -76,7 +80,7 @@ const short = (text: string) => createHash('sha256').update(text).digest('hex').
     userSnap.docs.forEach(doc => users.set(doc.id.toLowerCase(), doc.data()));
     const isAccount = (email: string) => !isGuestEmail(email) && email.toLowerCase() !== OWN && users.has(email.toLowerCase());
 
-    interface Dev { id: string; accounts: string[]; guests: number; prints: StoredFingerprint[]; ips: string[] }
+    interface Dev { id: string; accounts: string[]; guests: number; prints: StoredFingerprint[]; ips: string[]; links: string[] }
     const devices: Dev[] = deviceSnap.docs.map(doc => {
         const data = doc.data();
         const all: string[] = Array.isArray(data.users) ? data.users : [];
@@ -86,6 +90,7 @@ const short = (text: string) => createHash('sha256').update(text).digest('hex').
             guests: all.filter(isGuestEmail).length,
             prints: Array.isArray(data.fingerprints) ? data.fingerprints.filter((f: any) => f?.signals && f.seenAt >= SINCE) : [],
             ips: Array.isArray(data.ips) ? data.ips : [],
+            links: Array.isArray(data.ipLinks) ? data.ipLinks.map((l: any) => String(l?.ip ?? '')).filter(Boolean) : [],
         };
     });
     // Left out of everything: browsers seen from the owner's addresses or from this machine
@@ -246,5 +251,29 @@ const short = (text: string) => createHash('sha256').update(text).digest('hex').
         const print = accountDevices.get(m.email)!.flatMap(d => d.prints).find(p => isBrave(p.signals) || offsetOf(p.signals.timezone) !== offsetOf(p.ipTimezone));
         console.log(`    ${label.get(m.email)!.padEnd(5)} ${m.brave ? 'brave ' : '      '}${m.tz ? `tz ${print?.signals.timezone} vs ip ${print?.ipTimezone}` : ''}  ${m.alone ? 'fresh browser' : 'known browser'}  stem#${short(String(users.get(m.email)?.handleStem ?? m.email))}`);
     }
+
+    // NETWORK TYPE (app/utils/network-type.ts) of the address each browser was last seen from.
+    const netOf = (ip: string) => { const net = lookupNetwork(ip); return net.type === 'mobile' ? `mobile ${ip.includes(':') ? 'v6' : 'v4'}` : net.type; };
+    const lastIp = (device: Dev) => device.ips[device.ips.length - 1];
+    console.log(`\nNETWORK of the last address, ${printed.length} browsers: ${table(count(printed, d => netOf(lastIp(d))))}`);
+    for (const cls of ['pc', 'mac', 'phone', 'brave', 'other']) {
+        const list = printed.filter(d => classOf(latest(d).signals) === cls);
+        if (list.length > 0) console.log(`  ${cls.padEnd(6)} ${table(count(list, d => netOf(lastIp(d))))}`);
+    }
+    console.log(`  browsers with an account: ${table(count(printed.filter(d => d.accounts.length > 0), d => netOf(lastIp(d))))}`);
+    const robots = withPrints.filter(d => !isOwn(d) && isSoftware(d) && d.accounts.length === 0);
+    console.log(`  software renderers left out (${robots.length}): ${table(count(robots, d => netOf(lastIp(d))))}`);
+    console.log(`  addresses per browser that are shared (carrier IPv4 or datacenter): ${table(count(printed, d => String(d.ips.filter(ip => ipIsShared(ip, lookupNetwork(ip).type)).length)))}`);
+    const inherited = devices.filter(d => !isOwn(d)).flatMap(d => d.links);
+    console.log(`  ids inherited by the same-IP rule (all time, own left out): ${inherited.length}, from ${table(count(inherited, netOf))}`);
+    const pairsShared = { both: 0, one: 0, none: 0 };
+    for (let i = 0; i < printed.length; i++) for (let j = i + 1; j < printed.length; j++) {
+        const common = printed[i].ips.filter(ip => printed[j].ips.includes(ip));
+        if (common.length === 0) continue;
+        if (common.every(ip => ipIsShared(ip, lookupNetwork(ip).type))) pairsShared.both++; else pairsShared.none++;
+    }
+    console.log(`  pairs of browsers with a common address: ${pairsShared.both + pairsShared.none}, of them only on a shared address: ${pairsShared.both}`);
+    console.log(`  new accounts seen from a datacenter address: ${fresh.filter(email => accountDevices.get(email)!.some(d => d.ips.some(ip => lookupNetwork(ip).type === 'datacenter'))).length} of ${fresh.length}`);
+    console.log(`    with Brave or a timezone mismatch too: ${marks.filter(m => (m.brave || m.tz) && accountDevices.get(m.email)!.some(d => d.ips.some(ip => lookupNetwork(ip).type === 'datacenter'))).length}`);
     process.exit(0);
 })().catch(error => { console.error(error); process.exit(1); });

@@ -169,6 +169,25 @@ describe('ensureCredits', () => {
         expect(store.get('users/second@example.com')!.signupCreditInfo.rules).toEqual(['machine+ip']);
     });
 
+    it('does not count an IP that strangers share: a VPN exit or relay, a carrier\'s IPv4 address', async () => {
+        user('first@example.com', {created_at: NOW - DAY});
+        device('d1', ['first@example.com'], MAC, 'm2');
+        store.set('fingerprints/m2', {devices: [{deviceId: 'd1', at: NOW - 20 * DAY}]});
+        // 1.1.1.1 is Cloudflare (a datacenter), 172.56.10.10 is T-Mobile USA (a carrier).
+        for (const [ip, network] of [['1.1.1.1', 'datacenter'], ['172.56.10.10', 'mobile']]) {
+            user('second@example.com', {created_at: NOW, signupCreditStatus: 'pending', lastDeviceId: 'd2', lastIp: ip});
+            device('d2', ['second@example.com'], MAC, 'm2');
+            store.set(`ips/${ip}`, {devices: [{deviceId: 'd1', at: NOW - DAY}]});
+
+            const evidence = await gatherCreditEvidence('second@example.com', store.get('users/second@example.com')!, NOW);
+            expect(evidence).toMatchObject({sameIp: [], sameMachine: ['first@example.com'], network});
+        }
+        // The same machine on a shared address is one weak sign, not two: granted and flagged.
+        await expect(ensureCredits('second@example.com')).resolves.toBe(5);
+        expect(store.get('users/second@example.com')!.signupCreditInfo).toMatchObject({rules: ['machine'], network: 'mobile'});
+        expect(events()[0]).toMatchObject({kind: 'signup_flagged', network: 'mobile'});
+    });
+
     it('ignores an IP sighting older than a week, and an account that came later', async () => {
         user('later@example.com', {created_at: NOW + DAY});
         user('old@example.com', {created_at: NOW - 60 * DAY});

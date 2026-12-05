@@ -10,6 +10,8 @@ import {
     isGenericMachine, makeClaimCode, normalizeClaimCode, SIGNUP_CREDIT_PENDING,
 } from "@/app/utils/credits";
 import {logger} from "@/app/utils/logger";
+import {lookupNetwork} from "@/app/utils/network-lookup";
+import {ipIsShared, NetworkType} from "@/app/utils/network-type";
 
 /**
  * Free credits, the server side (rules and wording: app/utils/credits.ts).
@@ -68,6 +70,8 @@ interface CreditEventInput {
     deviceId?: string;
     ip?: string;
     city?: string;
+    /** The type of network of `ip` (app/utils/network-type.ts). */
+    network?: string;
     discordUserId?: string;
     discordUsername?: string;
     note?: string;
@@ -109,14 +113,18 @@ async function readDevices(ids: string[]): Promise<Map<string, Record<string, an
     return out;
 }
 
+type GatheredEvidence = CreditEvidence & {deviceId?: string; ip?: string; city?: string; network?: NetworkType};
+
 /**
  * What points from this new account at accounts that existed before it: the same browser,
  * the same machine on another browser id, the same IP in the last week, a sibling name.
+ * The IP is no sign when it is one that strangers share (a mobile carrier's IPv4 address, a
+ * datacenter's: `ipIsShared`); `network` says which type it was, for the record.
  * Reads only; every lookup that fails counts as nothing found (a failed read must not cost
  * a newcomer their credit).
  */
-export async function gatherCreditEvidence(email: string, user: Record<string, any>, now: number = Date.now()): Promise<CreditEvidence & {deviceId?: string; ip?: string; city?: string}> {
-    const evidence: CreditEvidence & {deviceId?: string; ip?: string; city?: string} = {
+export async function gatherCreditEvidence(email: string, user: Record<string, any>, now: number = Date.now()): Promise<GatheredEvidence> {
+    const evidence: GatheredEvidence = {
         sameDevice: [], sameMachine: [], machineGeneric: true, sameIp: [], siblings: [],
     };
     if (!db) return evidence;
@@ -125,6 +133,10 @@ export async function gatherCreditEvidence(email: string, user: Record<string, a
     evidence.deviceId = deviceId;
     evidence.ip = ip;
     evidence.city = user.lastGeo?.city;
+    // Looked up from the address itself, so an account stamped before the type was stored
+    // is read the same way.
+    const network = ip ? lookupNetwork(ip).type : undefined;
+    if (network) evidence.network = network;
 
     try {
         const device = deviceId ? (await db.collection('devices').doc(deviceId).get()).data() : undefined;
@@ -145,7 +157,7 @@ export async function gatherCreditEvidence(email: string, user: Record<string, a
             }
         }
 
-        if (ip) {
+        if (ip && !ipIsShared(ip, network)) {
             const ipDoc = (await db.collection('ips').doc(ip.replace(/\//g, '_')).get()).data();
             const sightings: {deviceId: string; at: number}[] = (Array.isArray(ipDoc?.devices) ? ipDoc!.devices : [])
                 .filter((s: any) => s && typeof s.deviceId === 'string' && s.deviceId !== deviceId && now - (s.at ?? 0) <= SAME_IP_WINDOW_MS);
@@ -182,7 +194,7 @@ export async function gatherCreditEvidence(email: string, user: Record<string, a
         if (evidence.sameMachine.length === 0) delete evidence.machineSeenAt;
     } catch (error: any) {
         logger.error(`gatherCreditEvidence failed for a new account, treating as nothing found: ${error?.message ?? error}`, {userEmail: email});
-        return {sameDevice: [], sameMachine: [], machineGeneric: true, sameIp: [], siblings: [], deviceId, ip, city: evidence.city};
+        return {sameDevice: [], sameMachine: [], machineGeneric: true, sameIp: [], siblings: [], deviceId, ip, city: evidence.city, ...(network ? {network} : {})};
     }
     return evidence;
 }
@@ -240,7 +252,7 @@ export async function ensureCredits(email: string | null | undefined): Promise<n
         transaction.update(userRef, {
             credits: amountUSD,
             signupCreditStatus: status,
-            signupCreditInfo: {at: Date.now(), amountUSD, rules: decision.rules, linked: decision.linked},
+            signupCreditInfo: {at: Date.now(), amountUSD, rules: decision.rules, linked: decision.linked, ...(evidence?.network ? {network: evidence.network} : {})},
             ...(guest.guests.length > 0 ? {guestSpendCharged: FieldValue.arrayUnion(...guest.guests)} : {}),
             ...(handleStem(email) ? {handleStem: handleStem(email)} : {}),
         });
@@ -252,6 +264,7 @@ export async function ensureCredits(email: string | null | undefined): Promise<n
     await writeCreditEvent({
         email, kind, amountUSD, creditsAfter: amountUSD, rules: decision.rules, linked: decision.linked,
         deviceId: evidence?.deviceId ?? user.lastDeviceId, ip: evidence?.ip ?? user.lastIp, city: evidence?.city ?? user.lastGeo?.city,
+        ...(evidence?.network ? {network: evidence.network} : {}),
         ...(guest.spendUSD > 0 ? {note: `guest trial $${guest.spendUSD} taken off`} : {}),
     });
     if (status === 'denied' || status === 'flagged') {

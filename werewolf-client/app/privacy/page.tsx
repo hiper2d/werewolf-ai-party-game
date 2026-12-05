@@ -4,7 +4,7 @@ import {CONTACT_EMAIL, DISCORD_URL} from "@/app/config/external-links";
 
 // A fixed date, changed by hand with the text. It used to be `new Date()`, which showed
 // today's date on a page that had not changed.
-const LAST_UPDATED = "December 3, 2026";
+const LAST_UPDATED = "December 5, 2026";
 
 export const metadata: Metadata = {
     title: "Privacy Policy — Werewolf AI",
@@ -67,6 +67,10 @@ export default function PrivacyPolicy() {
           ratio, time zone, languages, number of processor cores, device memory, and touch points.</li>
         <li><b>Your IP address</b>, and the approximate location derived from it by the hosting provider:
           country, region, city and time zone.</li>
+        <li><b>The type of network your IP address belongs to:</b> a mobile carrier, a datacenter (which
+          includes VPNs and relays), or neither, and for the first two the number of the network that
+          owns the address. It is looked up in a table that is part of the site: your address is not
+          sent to anyone for this.</li>
         <li><b>The links between these:</b> which accounts and guests were seen on which browser id,
           which browser ids were seen from which IP address, and which browser ids share the same
           hardware details.</li>
@@ -74,7 +78,9 @@ export default function PrivacyPolicy() {
       <p>
         <b>What it is used for.</b> To count free play per browser as well as per account, to give a
         guest one free game per device, and to hand a browser that has lost its id the one it had before
-        when it returns from the same IP address within twelve hours. I also read these records by hand
+        when it returns from the same IP address within twelve hours. An address that many people share
+        at once, a mobile carrier&apos;s or a datacenter&apos;s, is never used to connect two browsers; that
+        is what the type of network is for. I also read these records by hand
         when one person appears to be running many accounts. They are used only on this site, never
         shared, and never used for advertising.
       </p>
@@ -85,7 +91,8 @@ export default function PrivacyPolicy() {
       <p>
         <b>How long it is kept.</b> The records of a browser id, an IP address and a set of hardware
         details are deleted 180 days after they were last seen. Your account keeps the browser ids, IP
-        addresses and last approximate location it was seen with for as long as the account exists.
+        addresses and the last approximate location and type of network it was seen with for as long as
+        the account exists.
       </p>
 
       <h2>Third-Party Services</h2>

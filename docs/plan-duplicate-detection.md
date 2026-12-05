@@ -63,7 +63,7 @@ determined can fake all of it. The server cleans the values but cannot verify th
 | Browser id | cookie + local storage | yes | no (inherited by IP within 12 h) | yes | compared directly |
 | IP address | network | yes | yes | yes | compared directly |
 | City and timezone of the IP | network | yes | yes | yes | VPN mark |
-| Network owner of the IP (datacenter or home provider) | network | no (header to confirm) | yes | yes | VPN mark |
+| Type of network of the IP (mobile carrier, datacenter, other) and the owner's AS number | network | yes, since 2026-12-05 (a table shipped with the app; Vercel has no header for it) | yes | yes | says when the IP sign counts; VPN mark |
 | Email address | sign-in | yes | yes | yes | sibling name |
 | Provider, provider's permanent id | sign-in | no | yes | yes | to store |
 | GitHub account creation date, repositories, followers | sign-in | no | yes | yes | account age |
@@ -105,7 +105,7 @@ matches between strangers. A weak sign often does, so it cannot link alone.
 | Setup key | strong, if the data supports it |
 | Brave's fake values matching within one browser session | strong (random values do not match by chance) |
 | Machine key on Apple hardware or a phone | weak |
-| Same IP within 7 days | weak |
+| Same IP within 7 days | weak; NOTHING on a shared address (a carrier's IPv4, a datacenter's) |
 | Sibling name within 30 days | weak |
 | Soft key shared by few accounts | weak, independent of IP |
 | Soft key shared by many accounts | nothing |
@@ -138,7 +138,9 @@ The first step that decides, wins.
    phone: one weak sign.
 4. **Setup key matches: linked.**
 5. **Collect the weak signs:** IP within 7 days, sibling name, a rare soft key. A different
-   OS family or timezone cancels the IP sign.
+   OS family or timezone cancels the IP sign. An IP that strangers share (a mobile carrier's
+   IPv4 address, a datacenter's) is no sign at all, and no id is inherited from it (built
+   2026-12-05, see "Network type").
 6. **Two independent weak signs: linked. One: flagged only.**
 7. **Nothing matched.** With two of these marks the account is UNVERIFIABLE: no browser id
    and nothing to inherit; Brave; system timezone unlike the IP's; a datacenter IP.
@@ -194,7 +196,10 @@ Built (most of it behind `creditsOn`):
 - the decision at registration: `gatherCreditEvidence` + `decideSignupCredit` (device →
   deny; two of machine / IP / sibling → deny; specific machine within 72 h → deny; one weak
   → flag), `creditEvents`, the Discord claim;
-- Marlow's daily cluster report.
+- Marlow's daily cluster report;
+- the type of network of an IP, stored on the device, the IP record and the account, and
+  the rule that a shared address links nobody (2026-12-05, "Network type" below);
+- `scripts/fingerprint-read.ts`, the read-only look at the stored fingerprints (below).
 
 To build:
 1. Detection split from the credit decision: always runs, result stored on the account.
@@ -209,11 +214,80 @@ To build:
 8. `signupCreditUSD` 5 → 3; Discord one-time setup; `creditsOn: 1`.
 9. Setup key: collect fonts, voices, audio first, measure for a few weeks, then decide.
 
-Before 2, 5 and 9, read the fingerprints stored since 2026-11-21: how many accounts share a
+Before 2, 5 and 9, read the fingerprints stored since 2026-11-21 (first read 2026-12-05, below): how many accounts share a
 machine key per class, how many share each soft key, how many new accounts would have been
 unverifiable. The thresholds ("few" accounts on a soft key, the smaller start) come from that.
 
+## Network type (built 2026-12-05)
+
+Advice Alex received and decided to follow: read the type of network behind an IP. Code:
+`app/utils/network-type.ts` (the rules, pure), `app/utils/network-lookup.ts` (the lookup),
+`app/utils/network-table.generated.ts` (the table), `scripts/build-network-table.ts`.
+
+- **Three types.** `mobile` (a carrier), `datacenter` (hosting, a VPN exit, a relay such as
+  iCloud Private Relay), `other` (a home line, an office, a university, or a network
+  nobody typed: the free data cannot split these).
+- **Where it comes from.** A table of address ranges built from iptoasn.com (public domain:
+  every routed range with its owner's AS number and name) and two public lists of hosting
+  networks, sorted by `classifyNetworkOwner`: listed hosting ASNs, the big clouds and relay
+  networks named by hand, words in the owner's name ("hosting", "cloud", "mobile",
+  "cellular"), a few carriers named by hand. Only mobile and datacenter ranges are kept
+  (60,155 IPv4 and 17,213 IPv6 ranges, 1.5 MB in the bundle, decoded on the first lookup).
+  No address leaves the server. Re-run the build script every few months.
+- **The rule (`ipIsShared`).** A datacenter address, and a carrier's IPv4 address, say
+  nothing about who is behind them. For such an address: a browser with no id does NOT
+  inherit the device seen from it (`registerDevice`), and it is not a same-IP sign for the
+  sign-up credit (`gatherCreditEvidence`). A carrier's IPv6 address is the phone's own and
+  still counts (Vercel passes IPv4 only today, so this branch waits for IPv6).
+- **What is stored.** `devices/{id}.network`, `ips/{ip}.network`, `users.lastNetwork`
+  (`{type, asn?}`), and `network` on the sign-up `creditEvents` row and
+  `signupCreditInfo`. The datacenter mark of the unverifiable class reads from this; the
+  class itself is still to build.
+- **Operators that sell mobile and home lines under one name** (Vodafone, Orange,
+  Telefonica) stay `other`: there the IP counts as before.
+
+Read on production, 2026-12-05 (244 browsers with a fingerprint since 2026-11-26):
+other 188, datacenter 37, carrier IPv4 19. Phones: 53 / 10 / 11. Browsers with an
+account: 23 / 1 / 4. Of the 48 software-rendering browsers left out as crawlers, 34 are on
+datacenter addresses. Of the 224 ids ever inherited by the same-IP rule, 130 came from a
+datacenter address and none of those had an account (91 on Amazon, 18 on Google: crawlers
+inheriting each other); 5 came from a carrier address, none with an account; of the 89
+from other addresses one had an account. So the rule removes links between strangers and
+machines and has cost no observed catch.
+
+What it opens: a visitor on a VPN who clears the browser gets a new guest on the same exit,
+where the 12 h rule caught that before (changing the exit always avoided it). Bounded by
+the guest caps ($2 a guest, $10 a day for all guests).
+
+## The fingerprint read (2026-12-05)
+
+`npx tsx --env-file=.env scripts/fingerprint-read.ts --own <email>`: read-only, prints
+counts, never an email. Collection reached production on 2026-11-26, so this is 9 days:
+242 browsers, 35 accounts, 16 new sign-ups with a fingerprint. Too small to fix thresholds;
+read again in three to four weeks.
+
+- The browser id did nearly all the work: four browsers hold 2, 2, 3 and 6 accounts, and
+  every pair of accounts sharing a machine key also shared a browser id.
+- PC machine key: the 6 keys with accounts have one account each. Five keys collide among
+  browsers with no account and no common IP, all one shape (1920x1080, 8 cores, 8 GB, New
+  York): automated, not players.
+- Soft key: of 72 pairs of browsers sharing a small key (2 to 5 browsers), 67 had no IP in
+  common. A matching soft key is mostly strangers.
+- Unverifiable marks: 13 of 16 new accounts came on a fresh browser, which is normal. With
+  that counted as a mark the two-mark rule catches 3 of 16.
+
+Proposed from it, NOT decided by Alex yet:
+1. The soft key is only a veto (a different OS or timezone cancels the IP sign); a
+   matching soft key is not a sign, so "To build" 2 needs no record per key.
+2. "No browser id and nothing to inherit" is not an unverifiable mark. Two of Brave,
+   timezone mismatch and datacenter address.
+3. The PC machine rule is recorded but not acted on for the first weeks.
+
 ## Known limits
+
+- The network type is rough: a good VPN or a residential proxy looks like a home line, a
+  datacenter address is often an honest person (iCloud Private Relay, a company VPN), and
+  mixed operators are not typed. It tells when to distrust an IP; it does not catch anybody.
 
 - Much of the audience is on Apple hardware, where the machine key is shared by many people;
   step 4 rests on an unmeasured key.
