@@ -298,6 +298,18 @@ Proposed from it, NOT decided by Alex yet:
   prevention is the usual ground, and the privacy policy should say what is collected. Not
   checked against the current policy.
 
+## Answers (Alex, 2026-12-05)
+
+- Question 1 (Discord $5 for linked accounts): postponed, done separately at the end.
+- Question 2: an unverifiable account starts with $1, raised to the regular $3 once it
+  becomes verifiable.
+- Question 3: accounts from before credits get $2.
+- Question 4 (guest trial spend taken off the start): not answered yet.
+- Question 5 (a wrongly linked person): handled case by case, no rule.
+- Question 6: the paid features are rewinds ("resets") and night replays. That is the
+  whole list for now.
+- While credits are off, the free daily cap is $2 (`freeDailySpendUSD: 2`, set the same day).
+
 ## Open questions (Alex)
 
 1. Do linked accounts each get their own Discord $5 (the claim is one per Discord user), or
