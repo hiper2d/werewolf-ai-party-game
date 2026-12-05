@@ -76,6 +76,7 @@ import {changedGameForSession, gameForSession, publishGame, responseForSession} 
 import {deleteGameData} from "@/app/api/game-deletion";
 import type {GameSeat, LlmRetryNotice} from "@/app/api/game-models";
 import { assertProviderNotBlocked, providerDisplayName, providerKeyOf } from '@/app/api/provider-blocks';
+import { isFinalBlock } from '@/app/utils/content-hide';
 import { retryModelPatch } from '@/app/api/retry-model';
 import {logger} from "@/app/utils/logger";
 import {after} from "next/server";
@@ -1079,7 +1080,8 @@ export async function addMessageToChatAndSaveToDb(gameMessage: GameMessage, game
 
         // The stored turn tail is the bot's private state (role findings); callers hand the
         // returned message to the browser, so it stays behind.
-        const { turnTail: _turnTail, ...publicMessage } = gameMessage;
+        // So does the content screen's verdict on a human's words.
+        const { turnTail: _turnTail, contentVerdict: _contentVerdict, ...publicMessage } = gameMessage;
         const saved = { ...publicMessage, id: customId, timestamp };
 
         // A picture is drawn after the action's response has gone out, so no response
@@ -1801,6 +1803,7 @@ function gameFromFirestore(id: string, data: any): Game {
         modelOverride: data.modelOverride || null,
         retryHint: data.retryHint || null,
         providerBlocks: data.providerBlocks || {},
+        ...(data.providerSecondChances ? { providerSecondChances: data.providerSecondChances } : {}),
         nightResults: data.nightResults || {},
         previousNightResults: data.previousNightResults || {},
         messageCounter: data.messageCounter || 0, // Default to 0 for existing games
@@ -1857,6 +1860,9 @@ export async function recordProviderBlock(gameId: string, model: string, reason:
     if (existing) {
         return providerKey;
     }
+    // A hidden message already gave this provider a second attempt (app/utils/content-hide.ts):
+    // this refusal is the last word, hiding more does not lift it.
+    const final = isFinalBlock({ providerSecondChances: snap.data()?.providerSecondChances }, providerKey);
     const block: ProviderBlock = {
         provider: providerDisplayName(providerKey),
         reason,
@@ -1864,6 +1870,7 @@ export async function recordProviderBlock(gameId: string, model: string, reason:
         ...(botName ? { botName } : {}),
         day: day ?? snap.data()?.currentDay ?? 0,
         at: Date.now(),
+        ...(final ? { final: true as const } : {}),
     };
     await gameRef.update({ [`providerBlocks.${providerKey}`]: block });
     logger.warn(`PROVIDER_BLOCKED ${providerKey} for the rest of the game`, { gameId, providerKey, model, reason, botName });

@@ -18,6 +18,7 @@ import { setGameErrorState, getGame, recordProviderBlock, getRecentIllustrationM
 import { ProviderBlockedError } from '@/app/api/provider-blocks';
 import { logger } from '@/app/utils/logger';
 import { responseForSession } from '@/app/api/game-session-view';
+import { findSuspectMessages } from '@/app/api/content-hide';
 
 jest.mock('@/app/api/game-actions', () => ({
   setGameErrorState: jest.fn(),
@@ -28,6 +29,9 @@ jest.mock('@/app/api/game-actions', () => ({
 
 // What a browser may see of a game is tested in game-view.test.ts; here the cut is a
 // marker, so these tests can tell that every response went through it.
+jest.mock('@/app/api/content-hide', () => ({
+  findSuspectMessages: jest.fn(async () => []),
+}));
 jest.mock('@/app/api/game-session-view', () => ({
   gameForSession: jest.fn(async (game: any) => game),
   responseForSession: jest.fn(async (response: any) => response),
@@ -540,6 +544,25 @@ describe('content-filter refusals', () => {
     mockRecordProviderBlock.mockRejectedValueOnce(new Error('firestore down'));
     await withErrorHandling(async () => { throw err; }, () => GAME_ID)();
     expect(mockSetGameErrorState).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks today\'s human messages our own screen disliked as the likely cause', async () => {
+    mockGetGame.mockResolvedValue(makeGame({ gameStateProcessQueue: ['Alice'], currentDay: 2 }));
+    (findSuspectMessages as jest.Mock).mockResolvedValueOnce([{ id: 'm7', author: 'Human' }]);
+    const err = new ModelRefusalError('gemini-3.8-flash', 'gemini-3.8-flash refused the prompt (blockReason: PROHIBITED_CONTENT)', 'PROHIBITED_CONTENT');
+
+    await withErrorHandling(async () => { throw err; }, () => GAME_ID)();
+
+    expect(findSuspectMessages).toHaveBeenCalledWith(GAME_ID, 2);
+    expect(lastErrorStateCall().systemError.context.suspects).toEqual([{ id: 'm7', author: 'Human' }]);
+    // A failed lookup must not mask the refusal, and an ordinary error looks nothing up.
+    (findSuspectMessages as jest.Mock).mockRejectedValueOnce(new Error('firestore down'));
+    await withErrorHandling(async () => { throw err; }, () => GAME_ID)();
+    expect(mockSetGameErrorState.mock.calls[1][1].code).toBe('MODEL_REFUSAL');
+    expect(mockSetGameErrorState.mock.calls[1][1].context).not.toHaveProperty('suspects');
+    (findSuspectMessages as jest.Mock).mockClear();
+    await withErrorHandling(async () => { throw new Error('timeout'); }, () => GAME_ID)();
+    expect(findSuspectMessages).not.toHaveBeenCalled();
   });
 
   it('types a server-side block (provider already refused this game) as PROVIDER_BLOCKED and records nothing new', async () => {

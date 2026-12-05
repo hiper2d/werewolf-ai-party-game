@@ -55,6 +55,7 @@ import {
 } from "./game-actions";
 import {getApiKeysForUser} from "@/app/utils/tier-utils";
 import {screenHumanInput} from "@/app/api/jev-screen";
+import {isSuspectVerdict} from "@/app/utils/content-hide";
 import {selectRespondingBots} from "@/app/api/bot-selection";
 import {withGameErrorHandling} from "@/app/utils/server-action-wrapper";
 import {staleActionNoOp} from "@/app/api/action-guards";
@@ -699,7 +700,10 @@ async function handleHumanPlayerMessage(
         msg: userMessage,
         messageType: MessageType.HUMAN_PLAYER_MESSAGE,
         day: game.currentDay,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        // Kept on the message when the screen disliked it: marks the likely cause if a model
+        // later refuses the day (app/utils/content-hide.ts).
+        ...(isSuspectVerdict(screen.verdict) ? { contentVerdict: screen.verdict } : {}),
     };
 
     // Persist the human's message FIRST, before the GM selection call. Previously
@@ -1450,7 +1454,8 @@ async function humanPlayerVoteImpl(gameId: string, targetPlayer: string, reason:
             },
             messageType: MessageType.VOTE_MESSAGE,
             day: currentGame.currentDay,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ...(isSuspectVerdict(reasonScreen.verdict) ? { contentVerdict: reasonScreen.verdict } : {}),
         };
 
         // Save vote message to database using the existing helper function

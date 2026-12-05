@@ -249,6 +249,20 @@ describe('what only the host sees', () => {
         expect(view.bots[0].name).toBe('Doc');
     });
 
+    it('a refusal tells each seat what it may hide, and nobody the screen\'s opinion of another\'s line', () => {
+        const refused = () => ({...running(), providerBlocks: {}, errorState: {
+            ...running().errorState!, code: 'MODEL_REFUSAL' as const,
+            context: {model: 'gemini-flash', suspects: [{id: 'm1', author: 'Doc'}, {id: 'm2', author: guestSeat.name}]},
+        }});
+        expect(viewGameAs(refused(), me, seal).refusalHelp).toEqual({suspects: ['m1', 'm2'], retryOnHide: true});
+        const view = viewGameAs(refused(), guestSeat, seal);
+        expect(view.refusalHelp).toEqual({suspects: ['m2'], retryOnHide: true});
+        expect(JSON.stringify(view)).not.toContain('m1');
+        expect(view.errorState?.context).toEqual({});
+        // Any other error carries no such help.
+        expect(viewGameAs(running(), guestSeat, seal).refusalHelp).toBeUndefined();
+    });
+
     it('a healthy game has no error for anybody', () => {
         expect(viewGameAs(game(), guestSeat, seal).errorState).toBeNull();
     });

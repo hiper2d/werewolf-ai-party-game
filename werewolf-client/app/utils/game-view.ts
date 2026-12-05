@@ -4,6 +4,7 @@ import {
 } from '@/app/api/game-models';
 import {checkGameEndConditions} from '@/app/utils/game-utils';
 import {hostCharacterOf, humanCastNames, isPlayerAlive, isSharedGame, playerRole} from '@/app/utils/cast';
+import {refusalHelpFor} from '@/app/utils/content-hide';
 
 /**
  * What one player's browser may know about a game (docs/plan-multiplayer.md, "strict per-seat
@@ -204,6 +205,7 @@ function withoutHostData(view: Game): Game {
         modelOverride: null,
         retryHint: null,
         providerBlocks: {},
+        providerSecondChances: undefined,
         ownerEmail: '',
         errorState: view.errorState ? {
             error: 'The game has stopped on an error. The host can retry.',
@@ -237,6 +239,9 @@ export function viewGameAs(game: Game, viewer: GameViewer | null, seal: NightSea
         ...viewNightRecords(game, viewer),
         pendingGameOver: pendingGameOver(game),
         nightRoleTotal: nightRoleTotal(game),
+        // A model refused to answer: what this seat may do about it. The one thing a player
+        // who is not the host learns about an error's kind, because they can act on it.
+        refusalHelp: refusalHelpFor(game, viewer),
     };
     return viewer?.host ? view : withoutHostData(view);
 }

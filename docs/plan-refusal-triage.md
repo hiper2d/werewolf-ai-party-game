@@ -6,6 +6,15 @@ Status: design draft, nothing implemented. Discussed with Alex on 2026-09-29. Wr
 asks Jev and OpenAI Decisions at once (`app/api/jev-screen.ts`). "Decisions" is what Alex agreed in the
 conversation, "Design" is how the code would carry it, "Open questions" is still Alex's call.
 
+> **2026-12-05, partly built.** The "hide, not rewind" step (§4) shipped on its own, as a
+> manual action: after a refusal the host hides any message of the day and a player their
+> own, human messages our screen read as grey or worse are marked as the likely cause, and a
+> hide gives the refusing provider one more attempt (which changes decision 1's "never the
+> same provider"). See "After a refusal" in CLAUDE.md and `app/utils/content-hide.ts`. The
+> stored message is rewritten to the placeholder, not flagged for `convertToAIMessages` as §4
+> says. Still not built: the automatic triage (screening bot replies, notes and the setup),
+> ending a game for its setup, two strikes.
+
 ## Problem
 
 When a provider refuses a turn (Gemini `PROHIBITED_CONTENT` / `SAFETY`, Qwen

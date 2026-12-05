@@ -10,6 +10,8 @@ import PlayerAvatar from "@/app/components/PlayerAvatar";
 import ImageLightbox from "@/app/components/ImageLightbox";
 import type { VoiceSelection } from "./CharacterVoicePanel";
 import { clearGameErrorState } from "@/app/api/game-actions";
+import { hideMessagesAfterRefusal } from "@/app/api/content-hide-actions";
+import { isHideableMessage } from "@/app/utils/content-hide";
 import { getAvatarView, getIllustrationUrl, getSceneUrl } from "@/app/utils/avatar-utils";
 import VotingModal from "./VotingModal";
 import NightActionModal from "./NightActionModal";
@@ -271,9 +273,13 @@ interface GameMessageItemProps {
     // True on the first Game-Master message of the rendered day: that message
     // (game story on day 1, "Day N begins" later) carries the day scene image.
     showDayScene?: boolean;
+    // A model refused to answer and this seat may hide this message (app/utils/content-hide.ts).
+    onHide?: (messageId: string) => void;
+    // Our own screen disliked it when it was sent: marked as the likely cause of the refusal.
+    suspect?: boolean;
 }
 
-function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcluding, game, onSpeak, speakingMessageId, loadingMessageId, pausedMessageId, onAvatarClick, showDayScene }: GameMessageItemProps) {
+function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcluding, game, onSpeak, speakingMessageId, loadingMessageId, pausedMessageId, onAvatarClick, showDayScene, onHide, suspect }: GameMessageItemProps) {
     const [showDeleteMenu, setShowDeleteMenu] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -375,7 +381,18 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
     }
 
     const isVoteMessage = message.messageType === MessageType.VOTE_MESSAGE;
-    
+
+    // Hidden after a model refused to answer: one quiet line where the message was. A vote
+    // keeps its bubble (the vote stands, only the reason reads "[message removed]").
+    if (message.hidden && !isVoteMessage) {
+        const by = message.hidden === 'author' ? ' by its author' : game.table?.shared ? ' by the host' : '';
+        return (
+            <div className="mb-2 pl-[46px] text-[12px] italic text-[var(--fg-2)]">
+                {message.authorName}: message removed{by}
+            </div>
+        );
+    }
+
     return (
         <div className={`${isGameMaster ? 'py-1.5' : 'mb-2'} group`}>
             <div className="flex gap-2.5">
@@ -404,6 +421,19 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
                         <span className="text-[10px] font-mono text-[var(--fg-3)] opacity-0 group-hover:opacity-100 transition-opacity duration-[120ms]">
                             ${message.cost.toFixed(4)}
                         </span>
+                    )}
+                    {suspect && (
+                        <span className="text-[11px] text-[var(--danger)]">may be the cause</span>
+                    )}
+                    {onHide && message.id && (
+                        <button
+                            type="button"
+                            onClick={() => onHide(message.id!)}
+                            className="px-1.5 py-0.5 rounded-[var(--radius-sm)] border border-[var(--line-2)] text-[11px] text-[var(--fg-1)] hover:bg-[var(--bg-3)] hover:text-[var(--fg-0)] transition-colors duration-[120ms]"
+                            title="Hide this message from every player and every AI model"
+                        >
+                            Hide
+                        </button>
                     )}
                 </div>
                 {message.id && !isVoteMessage && displayContent && displayContent.trim() && (
@@ -483,7 +513,7 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
                 isGameMaster ? 'bg-[var(--gm-bg)] border-[var(--gm-border)] pl-4 border-l-[3px] border-l-[var(--gm-rail)]' :
                 isVoteMessage ? 'bg-[var(--bg-2)] border-[var(--line-1)] pl-4 border-l-[3px] border-l-[var(--werewolf-fg)]' :
                 isUserMessage ? 'bg-[var(--accent-soft)] border-[var(--accent-line)] pl-4 border-l-[3px] border-l-[var(--accent)]' : 'bg-[var(--bg-2)] border-[var(--line-1)] hover:border-[var(--line-2)]'
-            } text-[var(--fg-0)]`}>
+            } ${suspect ? 'outline outline-2 outline-[var(--danger)]' : ''} text-[var(--fg-0)]`}>
                 {(() => {
                     // Day-elimination memorial: the dead player's avatar greyed out
                     // above the GM's text. Keyed on the stable template from
@@ -558,6 +588,8 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         [runGameAction]
     );
     const [messages, setMessages] = useState<GameMessage[]>([]);
+    // Cinematic mode never shows or reads a line hidden after a refusal.
+    const spokenMessages = useMemo(() => messages.filter(m => !m.hidden), [messages]);
     // The spend-cap popup. Keyed on the refusal TEXT so it opens once per distinct
     // refusal: dismissing it must not re-open on the next render, but a different cap
     // (or the same one tomorrow) should still be announced. The persistent banner below
@@ -628,6 +660,8 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         isOpen: boolean;
         message: string;
         onConfirm: () => void;
+        title?: string;
+        confirmLabel?: string;
     }>({ isOpen: false, message: '', onConfirm: () => {} });
     const [isVoting, setIsVoting] = useState(false);
     const voteSubmittedRef = useRef(false);
@@ -931,11 +965,15 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         if (newMsgs.length === 0) return;
         setMessages(prev => {
             const existingIds = new Set(prev.map(m => m.id));
+            // A message hidden on another screen arrives again under its id, with the
+            // placeholder in place of its words: it replaces the one already shown.
+            const hiddenById = new Map(newMsgs.filter(m => m.id && m.hidden && existingIds.has(m.id)).map(m => [m.id, m]));
             const uniqueNew = newMsgs.filter(m =>
                 m.id && !existingIds.has(m.id) && allowedRecipients.has(m.recipientName)
             );
-            if (uniqueNew.length === 0) return prev;
-            return [...prev, ...uniqueNew];
+            if (uniqueNew.length === 0 && hiddenById.size === 0) return prev;
+            const shown = hiddenById.size > 0 ? prev.map(m => (m.hidden ? m : hiddenById.get(m.id) ?? m)) : prev;
+            return [...shown, ...uniqueNew];
         });
     }, [allowedRecipients]);
 
@@ -1371,6 +1409,70 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             setNewMessage('');
             console.log('🔁 RE-RUNNING GM BOT SELECTION after router failure');
             onRetryBotSelection();
+        }
+    };
+
+    // A model refused to answer (app/utils/content-hide.ts): what this seat may hide. The
+    // host hides any message of the day said to the table, another player their own.
+    const refusalHelp = game.errorState ? game.refusalHelp : undefined;
+    const viewerIsHost = game.table ? game.table.host : true;
+    const [hideNotice, setHideNotice] = useState<string | null>(null);
+    const [isHiding, setIsHiding] = useState(false);
+    const canHideMessage = (m: GameMessage) => !!refusalHelp && isCurrentDaySelected && !!m.id
+        && isHideableMessage(m, game.currentDay)
+        && (viewerIsHost || m.authorName === game.humanPlayerName);
+    // What the banner's own button hides: the marked messages, or with none marked the
+    // player's last message to the table.
+    const hideTargets: { ids: string[]; marked: boolean } = (() => {
+        if (!refusalHelp) return { ids: [], marked: false };
+        const hideable = messages.filter(canHideMessage);
+        const marked = hideable.filter(m => refusalHelp.suspects.includes(m.id!));
+        if (marked.length > 0) return { ids: marked.map(m => m.id!), marked: true };
+        const ownLast = [...hideable].reverse().find(m =>
+            m.authorName === game.humanPlayerName && m.messageType === MessageType.HUMAN_PLAYER_MESSAGE);
+        return { ids: ownLast ? [ownLast.id!] : [], marked: false };
+    })();
+
+    const handleHide = (ids: string[]) => {
+        if (ids.length === 0 || !refusalHelp) return;
+        const what = ids.length === 1 ? 'this message' : `these ${ids.length} messages`;
+        const then = !refusalHelp.retryOnHide
+            ? 'The provider that refused stays blocked, so the turn still needs another model.'
+            : viewerIsHost ? 'The same model is then asked again.' : 'The game then asks the same model again.';
+        setConfirmModal({
+            isOpen: true,
+            title: 'Hide message',
+            confirmLabel: refusalHelp.retryOnHide ? 'Hide and retry' : 'Hide',
+            message: `Hide ${what} from every player and every AI model? It stays in the chat as "message removed". ${then} This cannot be undone.`,
+            onConfirm: () => doHide(ids),
+        });
+    };
+
+    const doHide = async (ids: string[]) => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        // Read before the error is cleared: a failed bot selection never wrote its queue,
+        // so clearing the error alone does not run it again (see handleDismissError).
+        const wasBotSelectionFailure = game.errorState?.context?.action === 'bot_selection';
+        setIsHiding(true);
+        setHideNotice(null);
+        try {
+            const result = await runAction(() => hideMessagesAfterRefusal(gameId, ids));
+            if (!result) return;
+            if (!result.ok) {
+                setHideNotice(result.error);
+                return;
+            }
+            const hiddenById = new Map(result.messages.map(m => [m.id, m]));
+            setMessages(prev => prev.map(m => hiddenById.get(m.id) ?? m));
+            onGameStateChange?.({ game: result.game, messages: [] });
+            if (result.retried && wasBotSelectionFailure && onRetryBotSelection) {
+                onRetryBotSelection();
+            }
+        } catch (error) {
+            console.error('Error hiding messages:', error);
+            setHideNotice('Could not hide the message. Try again.');
+        } finally {
+            setIsHiding(false);
         }
     };
 
@@ -2313,6 +2415,8 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                 pausedMessageId={pausedMessageId}
                                 onAvatarClick={onAvatarClick}
                                 showDayScene={index === firstGmIndex}
+                                onHide={!isHiding && canHideMessage(message) ? (id => handleHide([id])) : undefined}
+                                suspect={!!refusalHelp && !!message.id && !message.hidden && refusalHelp.suspects.includes(message.id)}
                             />
                         );
                         });
@@ -2326,6 +2430,34 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 {!isProcessing && game.errorState && !isLoadingMessages && (() => {
                     // A joined player cannot retry or change a model, and their view carries
                     // no detail of the error: one line saying whose move it is.
+                    if (game.table?.shared && !game.table.host && refusalHelp) {
+                        // A refusal is the one error a joined player can do something about:
+                        // take their own message back.
+                        return (
+                            <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
+                                <div className="flex items-start gap-2">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="text-[13px] font-medium text-[var(--fg-0)]">An AI model refused to answer</div>
+                                        <div className="text-[12px] mt-1 text-[var(--fg-1)]">
+                                            Its content filter rejected something said today. {hideTargets.marked
+                                                ? 'Your highlighted message may be the cause. '
+                                                : ''}You can hide your own messages (the Hide button next to your name){refusalHelp.retryOnHide ? ', and the game then asks the model again' : ''}. The host can hide any message or change the model.
+                                        </div>
+                                        {hideNotice && <div className="text-[12px] mt-1 text-[var(--danger)]">{hideNotice}</div>}
+                                    </div>
+                                    {hideTargets.ids.length > 0 && (
+                                        <button
+                                            onClick={() => handleHide(hideTargets.ids)}
+                                            disabled={isHiding}
+                                            className="flex-shrink-0 px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] disabled:opacity-60"
+                                        >
+                                            {isHiding ? 'Hiding...' : hideTargets.marked ? 'Hide my marked message' : 'Hide my last message'}
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    }
                     if (game.table?.shared && !game.table.host) {
                         return (
                             <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
@@ -2491,14 +2623,24 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                         <div className="text-[12px] mt-1 text-[var(--fg-1)] break-words">
                                             {providerBlocked ? (
                                                 <>
-                                                    {blockedProvider}&apos;s content filter refused this game&apos;s story earlier{storedBlock ? ` (day ${storedBlock.day}${refusalReasonLabel(storedBlock.reason) ? `, ${refusalReasonLabel(storedBlock.reason)}` : ''})` : ''}, so nothing is sent to it again in this game — {whoLine}{model ? ` (${getModelDisplayName(model)})` : ''} still runs on it. Pick a model from another provider.
+                                                    {blockedProvider}&apos;s content filter refused this game&apos;s story earlier{storedBlock ? ` (day ${storedBlock.day}${refusalReasonLabel(storedBlock.reason) ? `, ${refusalReasonLabel(storedBlock.reason)}` : ''})` : ''}, so nothing is sent to it again in this game — {whoLine}{model ? ` (${getModelDisplayName(model)})` : ''} still runs on it. {refusalHelp?.retryOnHide ? 'Hide the message that caused the refusal and it is asked once more, or pick a model from another provider.' : 'Pick a model from another provider.'}
                                                 </>
                                             ) : (
                                                 <>
-                                                    {blockedProvider}&apos;s content filter{model ? ` (${getModelDisplayName(model)})` : ''} rejected the request and returned nothing. This is the provider&apos;s policy on the game&apos;s story, not a glitch: the same model would refuse again, so {blockedProvider} is now blocked for the rest of this game and the next turn has to use a different provider.
+                                                    {blockedProvider}&apos;s content filter{model ? ` (${getModelDisplayName(model)})` : ''} rejected the request and returned nothing. This is the provider&apos;s policy on what was said in the game, not a glitch: the same text would be refused again. {refusalHelp?.retryOnHide
+                                                        ? `Hide the message that caused it and the same model is asked again, once. Or give the turn to a model from another provider, which then reads the same text.`
+                                                        : `${blockedProvider} refused again after a message was hidden, so it is blocked for the rest of this game and the turn has to go to another provider.`}
                                                 </>
                                             )}
                                         </div>
+                                        {refusalHelp && (
+                                            <div className="text-[12px] mt-1 text-[var(--fg-1)] break-words">
+                                                {hideTargets.marked
+                                                    ? `The highlighted ${hideTargets.ids.length === 1 ? 'message' : 'messages'} may be the cause. `
+                                                    : ''}Any of today&apos;s messages can be hidden with the Hide button next to its author.
+                                            </div>
+                                        )}
+                                        {hideNotice && <div className="text-[12px] mt-1 text-[var(--danger)]">{hideNotice}</div>}
                                         {others.length > 0 && (
                                             <div className="text-[12px] mt-1 text-[var(--fg-2)] break-words">
                                                 Also on {blockedProvider}: {others.join(', ')} — they will hit the same wall on their next turn unless reassigned.
@@ -2506,10 +2648,31 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                         )}
                                     </div>
                                     <div className="flex-shrink-0 flex flex-col gap-1.5">
+                                        {refusalHelp && hideTargets.ids.length > 0 && (
+                                            <button
+                                                onClick={() => handleHide(hideTargets.ids)}
+                                                disabled={isHiding}
+                                                className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] flex items-center justify-center gap-1.5 disabled:opacity-60"
+                                                title={refusalHelp.retryOnHide
+                                                    ? 'Every AI model reads "[message removed]" in its place, and the same model is asked again'
+                                                    : 'Every AI model reads "[message removed]" in its place; the turn still needs another model'}
+                                            >
+                                                <span className="text-left leading-tight">
+                                                    {isHiding ? 'Hiding...' : <>
+                                                        {hideTargets.marked
+                                                            ? (hideTargets.ids.length === 1 ? 'Hide the marked message' : `Hide the ${hideTargets.ids.length} marked messages`)
+                                                            : 'Hide my last message'}
+                                                        {refusalHelp.retryOnHide && <><br/>and retry</>}
+                                                    </>}
+                                                </span>
+                                            </button>
+                                        )}
                                         {onRetryWithModel && (
                                             <button
                                                 onClick={() => onRetryWithModel(who)}
-                                                className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] flex items-center justify-center gap-1.5"
+                                                className={refusalHelp && hideTargets.ids.length > 0
+                                                    ? "px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--bg-2)] border border-[var(--line-2)] text-[var(--fg-1)] hover:bg-[var(--bg-3)] hover:text-[var(--fg-0)] text-[12px] font-medium transition-all duration-[120ms] flex items-center justify-center gap-1.5"
+                                                    : "px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] flex items-center justify-center gap-1.5"}
                                                 title={retryModelTitle}
                                             >
                                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
@@ -2894,7 +3057,8 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             />
             <ConfirmModal
                 isOpen={confirmModal.isOpen}
-                title="Confirm Deletion"
+                title={confirmModal.title ?? "Confirm Deletion"}
+                confirmLabel={confirmModal.confirmLabel}
                 message={confirmModal.message}
                 onConfirm={confirmModal.onConfirm}
                 onCancel={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
@@ -2902,7 +3066,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             {cinematicOpen && (
                 <CinematicMode
                     game={game}
-                    messages={messages}
+                    messages={spokenMessages}
                     startMessageId={cinematicStartId}
                     onSpeak={handleSpeak}
                     voiceMuted={voiceMuted}

@@ -56,7 +56,9 @@ export async function GET(request: NextRequest, {params}: {params: Promise<{id: 
                     messageType: data.messageType,
                     day: data.day || 1,
                     timestamp: data.timestamp || Date.now(),
-                    cost: data.cost
+                    cost: data.cost,
+                    // Hidden after a refusal: `msg` is already the placeholder (app/utils/content-hide.ts).
+                    ...(data.hidden ? {hidden: data.hidden} : {})
                 } as GameMessage;
             })
             .sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0));

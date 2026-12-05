@@ -5,6 +5,8 @@ import { isTierMismatchError, refusalOf } from '@/app/api/errors';
 import { isProviderBlockedError } from '@/app/api/provider-blocks';
 import { logger } from '@/app/utils/logger';
 import { gameForSession, responseForSession } from '@/app/api/game-session-view';
+import { findSuspectMessages } from '@/app/api/content-hide';
+import type { SuspectMessage } from '@/app/utils/content-hide';
 
 /**
  * Best-effort resolution of which bot/model made the failing call, plus the
@@ -161,10 +163,25 @@ export function withErrorHandling<T extends any[]>(
         }
       }
 
+      // What the refusal banner marks as the likely cause: today's human messages our own
+      // screen disliked (app/utils/content-hide.ts). Best effort, a hint and never a finding.
+      let suspects: SuspectMessage[] = [];
+      if (code && game) {
+        try {
+          suspects = await findSuspectMessages(gameId, game.currentDay);
+        } catch (suspectError) {
+          logger.warn(`Could not look up suspect messages for ${fnName}`, {
+            gameId,
+            error: suspectError instanceof Error ? suspectError.message : String(suspectError),
+          });
+        }
+      }
+
       const context: Record<string, any> = {
         ...baseContext,
         function: fnName,
         gameId,
+        ...(suspects.length > 0 ? { suspects } : {}),
         ...(refusal?.reason ? { refusalReason: refusal.reason } : {}),
         ...(botName ? { botName } : {}),
         ...(model ? { model } : {}),

@@ -370,6 +370,13 @@ export interface Game {
     // Providers whose content filter refused this game's story; see ProviderBlock. Survives
     // Retry and error clearing. Empty for games that never hit a refusal.
     providerBlocks?: Record<string, ProviderBlock>;
+    // Providers whose block was lifted ONCE because a message was hidden after their refusal
+    // (app/utils/content-hide.ts). A refusal from a provider listed here writes a final block.
+    providerSecondChances?: Record<string, ProviderBlock & { liftedAt: number }>;
+    // View only: what this seat may do about a refusal the game is stopped on (which messages
+    // are marked as a likely cause, whether hiding one retries the same model). See
+    // `refusalHelpFor` in app/utils/content-hide.ts.
+    refusalHelp?: { suspects: string[]; retryOnHide: boolean };
     // Image-model refusals (a safety block on the portrait sheet, a reroll, a scene or an
     // illustration), appended by recordImageRefusal (app/utils/image-refusals.ts). The content
     // screen's image probabilities are read against these; the logs alone keep three days.
@@ -1021,6 +1028,9 @@ export interface ProviderBlock {
     botName?: string;   // whose turn it was
     day: number;
     at: number;         // epoch ms
+    // The provider refused again after a hidden message gave it a second attempt: hiding more
+    // does not lift this block (app/utils/content-hide.ts).
+    final?: true;
 }
 
 // BotResponseError and MESSAGE_ROLE moved to @hiper2d/ai-agents (re-exported at the top
@@ -1130,6 +1140,18 @@ export interface GameMessage {
      * what this one sent. Server-side only: never returned to the browser, never shown in chat.
      */
     turnTail?: string;
+    /**
+     * Set when the message was hidden after a model refused to answer: `msg` then holds the
+     * placeholder every model reads (app/utils/content-hide.ts) and the chat shows a collapsed
+     * line. The original stays in Firestore as `hiddenOriginal`, which no reader maps.
+     */
+    hidden?: 'host' | 'author';
+    /**
+     * The content screen's verdict on a human's words when it was `grey` or `would_block`
+     * (monitor mode saves them anyway). Read when a model refuses, to mark the likely cause.
+     * Server-side only, like `turnTail`.
+     */
+    contentVerdict?: string;
 }
 
 /**
