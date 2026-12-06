@@ -29,7 +29,9 @@ import {deviceCheckedToday, markDeviceChecked, readLocalDeviceId, writeLocalDevi
  * platform caps hold on their own.
  */
 
-const CREDIT_SETTLED_KEY = 'ww_credit_settled';
+// '2' since 2026-12-05: the settle call also re-checks the browser id for a repeat person,
+// so every account on a browser asks once more after that change.
+const CREDIT_SETTLED_KEY = 'ww_credit_settled2';
 
 function creditSettled(email: string): boolean {
     try {

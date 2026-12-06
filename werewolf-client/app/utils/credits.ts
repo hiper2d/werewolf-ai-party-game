@@ -6,11 +6,16 @@ import type {BrowserSignals} from "@/app/utils/browser-signals";
  * refill. When it is gone the player tops up a prepaid balance (the Paid tier, as before)
  * or claims a second amount once through the Discord server.
  *
- * Who gets what:
- *   - an account that existed before credits   the sign-up amount, no questions
- *   - a new account                            the sign-up amount, UNLESS it looks like a
- *                                              person who already has an account (below)
+ * Who gets what (`startingCredit`, amounts in `config/limits`; Alex, 2026-12-05):
+ *   - an account that existed before credits   the existing amount ($2), no questions
+ *   - a new account                            the sign-up amount ($3)
+ *   - a new account that played as a guest     the guest amount ($2), whatever the trial cost
+ *   - a new account whose browser hides too    the smaller start ($1), raised to its full
+ *     much to match (`unverifiableMarks`)      start once it is seen plainly
+ *   - a duplicate of an older account          nothing of its own: it SHARES that account's
+ *     (`decideSignupCredit` says deny)         credit (`creditOwner`)
  *   - a guest (app/utils/guest.ts)             nothing: a guest has its own trial caps
+ * The check for a duplicate runs and is stored whether credits are on or off.
  *
  * This module is pure (no Firestore, no DOM): the amounts' names, the messages, and the
  * rule that reads the evidence. The reads and writes are in app/api/credits.ts.
@@ -20,10 +25,14 @@ import type {BrowserSignals} from "@/app/utils/browser-signals";
 export const SIGNUP_CREDIT_PENDING = 'pending';
 
 export type CreditEventKind =
-    | 'existing'        // an account from before credits got the sign-up amount
-    | 'signup'          // a new account got it
+    | 'existing'        // an account from before credits got its amount
+    | 'signup'          // a new account got the sign-up amount
     | 'signup_flagged'  // a new account got it, with one weak sign of a repeat person
-    | 'signup_denied'   // a new account did not get it: it looks like a repeat person
+    | 'signup_denied'   // (rows before 2026-12-05) a new account did not get it
+    | 'signup_linked'   // a new account is another account's duplicate: it shares that credit
+    | 'signup_unverifiable' // a new account whose browser hides too much got the smaller start
+    | 'linked_late'     // an account was found to be a duplicate after its credit was decided
+    | 'verified'        // an unverifiable account was seen plainly and got the rest of its start
     | 'discord'         // the one-time Discord claim
     | 'admin';          // scripts/credits.ts
 
@@ -119,6 +128,15 @@ export const MACHINE_ONLY_WINDOW_MS = 72 * 60 * 60 * 1000;
 
 export type CreditRule = 'device' | 'machine+ip' | 'machine+handle' | 'ip+handle' | 'machine' | 'ip' | 'handle';
 
+/**
+ * Does the machine key ALONE link (a PC with a named graphics card, the other browser seen
+ * within 72 hours)? Off since 2026-12-05: the first read of the stored fingerprints
+ * (docs/plan-duplicate-detection.md) found PC keys that collide between unrelated automated
+ * browsers and too few accounts to trust the rule, so it is recorded (a flag) and not acted
+ * on until a later read says otherwise.
+ */
+export const MACHINE_ALONE_LINKS = false;
+
 export interface CreditDecision {
     /** `deny`: no sign-up credit. `flag`: credit given, one weak sign recorded. `grant`: nothing found. */
     action: 'grant' | 'flag' | 'deny';
@@ -128,20 +146,22 @@ export interface CreditDecision {
 }
 
 /**
- * Does this new account get the sign-up credit? Denied on strong evidence only, because a
- * wrong denial costs a real newcomer their first game and a wrong grant costs the amount once:
+ * Is this new account another account's duplicate? `deny` means LINKED (since 2026-12-05 a
+ * duplicate is not refused, it shares the older account's credit: `duplicateVerdict`). On
+ * strong evidence only, because a wrong link costs a real newcomer their own start and a
+ * missed one costs the amount once:
  *
  *   - the same browser id as another account                         → deny
  *   - two independent signs together (machine, IP, sibling name)     → deny
  *   - the machine alone, when the machine is a specific one (a PC with a named graphics
- *     card, not Apple hardware or a phone) and the other browser was seen within 72 hours  → deny
+ *     card, not Apple hardware or a phone) and the other browser was seen within 72 hours
+ *     → deny only with `MACHINE_ALONE_LINKS`, else flag
  *   - one weak sign alone (a shared IP is a household or a campus, a common laptop is a
- *     common laptop, `maria1990` and `maria1987` are two people)      → grant and flag
+ *     common laptop, `maria1990` and `maria1987` are two people)      → flag
  *
- * A denied account can still claim once through Discord, which is also the way out for a
- * real person denied by mistake.
+ * A person linked by mistake is put right by hand (`scripts/credits.ts unlink`).
  */
-export function decideSignupCredit(evidence: CreditEvidence, now: number = Date.now()): CreditDecision {
+export function decideSignupCredit(evidence: CreditEvidence, now: number = Date.now(), machineAloneLinks: boolean = MACHINE_ALONE_LINKS): CreditDecision {
     const machine = evidence.sameMachine.length > 0;
     const ip = evidence.sameIp.length > 0;
     const handle = evidence.siblings.length > 0;
@@ -160,11 +180,128 @@ export function decideSignupCredit(evidence: CreditEvidence, now: number = Date.
     if (machine) {
         const recent = evidence.machineSeenAt !== undefined && now - evidence.machineSeenAt <= MACHINE_ONLY_WINDOW_MS;
         const specific = !evidence.machineGeneric;
-        return {action: specific && recent ? 'deny' : 'flag', rules: ['machine'], linked: linked(evidence.sameMachine)};
+        return {action: machineAloneLinks && specific && recent ? 'deny' : 'flag', rules: ['machine'], linked: linked(evidence.sameMachine)};
     }
     if (ip) return {action: 'flag', rules: ['ip'], linked: linked(evidence.sameIp)};
     if (handle) return {action: 'flag', rules: ['handle'], linked: linked(evidence.siblings)};
     return {action: 'grant', rules: [], linked: []};
+}
+
+// ─── The verdict and the starting amount ─────────────────────────────────────
+
+/**
+ * What the check at registration found (docs/plan-duplicate-detection.md). Stored on the
+ * account as `duplicateCheck` whether credits are on or off.
+ *   linked        another, older account is the same person: the two share one credit
+ *   flagged       one weak sign; a full start, listed for a look
+ *   unverifiable  nothing matched, but the browser hides too much to match anything
+ *   ordinary      nothing found
+ */
+export type DuplicateVerdict = 'linked' | 'flagged' | 'unverifiable' | 'ordinary';
+
+/** A reason a browser cannot be matched against anything. Two of them make an account unverifiable. */
+export type UnverifiableMark = 'brave' | 'timezone' | 'datacenter';
+
+export const UNVERIFIABLE_MARKS_NEEDED = 2;
+
+/** Minutes east of UTC for an IANA zone at `at`, or undefined for a name the runtime does not know. */
+export function timezoneOffsetMinutes(zone: string | undefined | null, at: number = Date.now()): number | undefined {
+    if (!zone) return undefined;
+    try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+        }).formatToParts(new Date(at));
+        const part = (type: string) => Number(parts.find(p => p.type === type)?.value);
+        const local = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'));
+        const minutes = Math.round((local - Math.floor(at / 60_000) * 60_000) / 60_000);
+        return Number.isFinite(minutes) ? minutes : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Two zones are DIFFERENT only when both are known and their clocks disagree right now.
+ * Compared by offset, not by name: `Europe/Kiev` and `Europe/Kyiv`, or Berlin and Paris,
+ * are the same clock, and the edge's zone for an IP is often a neighbour's.
+ */
+export function timezonesDiffer(a: string | undefined | null, b: string | undefined | null, at: number = Date.now()): boolean {
+    const [first, second] = [timezoneOffsetMinutes(a, at), timezoneOffsetMinutes(b, at)];
+    return first !== undefined && second !== undefined && first !== second;
+}
+
+/**
+ * The marks of a browser that cannot be matched: Brave (it invents the graphics card,
+ * canvas, screen and memory per session), a system clock unlike the IP's (a VPN), a
+ * datacenter address (a VPN exit, a relay). "A fresh browser with no id" is NOT a mark: 13
+ * of 16 new accounts came that way in the first read, which is what a newcomer looks like.
+ */
+export function unverifiableMarks(input: {signals?: BrowserSignals | null; ipTimezone?: string | null; network?: string | null}, at: number = Date.now()): UnverifiableMark[] {
+    const marks: UnverifiableMark[] = [];
+    const signals = input.signals;
+    const brave = /brave/i;
+    if (signals && (brave.test(signals.glRenderer ?? '') || brave.test(signals.glVendor ?? '') || brave.test(signals.browser ?? ''))) marks.push('brave');
+    if (timezonesDiffer(signals?.timezone, input.ipTimezone, at)) marks.push('timezone');
+    if (input.network === 'datacenter') marks.push('datacenter');
+    return marks;
+}
+
+/**
+ * A candidate found by the IP alone is NOT the same person when their browser's OS family
+ * or system clock differs from this one's: one home shares an address, and two people in
+ * it usually differ in one of the two. (The rest of the "soft key" is not a sign either
+ * way: 67 of 72 pairs of browsers sharing one had no address in common.)
+ */
+export function ipSignVetoed(mine: BrowserSignals | undefined | null, theirs: BrowserSignals | undefined | null, at: number = Date.now()): boolean {
+    if (!mine || !theirs) return false;
+    const os = (signals: BrowserSignals) => (signals.platform ?? '').trim().toLowerCase();
+    if (os(mine) && os(theirs) && os(mine) !== os(theirs)) return true;
+    return timezonesDiffer(mine.timezone, theirs.timezone, at);
+}
+
+/** The verdict: a link wins, then too many marks, then a weak sign. */
+export function duplicateVerdict(decision: CreditDecision, marks: UnverifiableMark[]): DuplicateVerdict {
+    if (decision.action === 'deny') return 'linked';
+    if (marks.length >= UNVERIFIABLE_MARKS_NEEDED) return 'unverifiable';
+    return decision.action === 'flag' ? 'flagged' : 'ordinary';
+}
+
+/** The amounts the start is cut from (`config/limits`). */
+export interface StartAmounts {
+    signupCreditUSD: number;
+    existingCreditUSD: number;
+    guestSignupCreditUSD: number;
+    unverifiableCreditUSD: number;
+}
+
+/**
+ * What an account starts with (Alex, 2026-12-05):
+ *   - from before credits: the existing amount, less the trial of a guest it took over;
+ *   - a duplicate: nothing of its own, it spends the older account's credit;
+ *   - new, having played as a guest first: the guest amount, whatever the trial cost;
+ *   - new: the sign-up amount;
+ *   - unverifiable: never more than the smaller start. `fullUSD` is what it is raised to
+ *     once the account is seen plainly.
+ */
+export function startingCredit(
+    input: {isNew: boolean; verdict: DuplicateVerdict; tookOverGuest: boolean; guestSpendUSD: number},
+    amounts: StartAmounts,
+): {amountUSD: number; fullUSD: number} {
+    const usd = (n: number) => Math.max(0, parseFloat(n.toFixed(6)));
+    if (input.verdict === 'linked') return {amountUSD: 0, fullUSD: 0};
+    if (!input.isNew) {
+        const amount = usd(amounts.existingCreditUSD - input.guestSpendUSD);
+        return {amountUSD: amount, fullUSD: amount};
+    }
+    const fullUSD = usd(input.tookOverGuest ? amounts.guestSignupCreditUSD : amounts.signupCreditUSD);
+    const amountUSD = input.verdict === 'unverifiable' ? Math.min(fullUSD, usd(amounts.unverifiableCreditUSD)) : fullUSD;
+    return {amountUSD, fullUSD};
+}
+
+/** One spend split between the account's own credits (first) and the shared ones. */
+export function splitCreditSpend(own: number, shared: number, costUSD: number): {own: number; shared: number} {
+    const fromOwn = Math.min(Math.max(0, own), costUSD);
+    return {own: creditsAfterSpend(own, fromOwn), shared: creditsAfterSpend(shared, costUSD - fromOwn)};
 }
 
 /** USD with six decimals, never negative: what is left after a spend. */

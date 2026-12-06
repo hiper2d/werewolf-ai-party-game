@@ -5,7 +5,7 @@ import {SupportedAiModels, resolveModelId} from "@/app/ai/ai-models";
 import {PAID_TIER_MARKUP} from "@/app/config/credit-packages";
 import {applyDailySpend, applySpending, formatPeriod} from "@/app/utils/spending-utils";
 import {deviceSpendRef, globalSpendRef, guestSpendRef} from "@/app/api/spend-ledgers";
-import {creditsAfterSpend} from "@/app/utils/credits";
+import {creditsAfterSpend, splitCreditSpend} from "@/app/utils/credits";
 import {logger} from "@/app/utils/logger";
 
 type TokenUsageInput = Partial<TokenUsage> | null | undefined;
@@ -219,6 +219,12 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
         // A guest's spend also lands on the shared guest ledger (app/utils/guest.ts).
         const guestRef = chargesFreeTier && userSnap?.data()?.guest === true ? guestSpendRef() : null;
         const guestSnap = guestRef ? await transaction.get(guestRef) : null;
+        // A duplicate account shares the credits of `creditOwner` (app/api/credits.ts): its
+        // own credits pay first, the owner's pay the rest. Read only once the account's own
+        // credits are decided, which is what says credits are in use.
+        const sharedWith = chargesFreeTier && typeof userSnap?.data()?.credits === 'number' ? userSnap?.data()?.creditOwner : undefined;
+        const ownerRef = typeof sharedWith === 'string' && sharedWith !== input.userEmail ? db!.collection('users').doc(sharedWith) : null;
+        const ownerSnap = ownerRef ? await transaction.get(ownerRef) : null;
 
         // The tier that actually billed: the user's current tier when charging, the game's
         // creation tier otherwise (zero-cost calls, platform-key games with no user email).
@@ -248,7 +254,16 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
                 // Free credits (app/utils/credits.ts) pay for free-tier play at cost. Spend
                 // that already happened is always recorded; the credits just stop at zero
                 // (the guard before the call is what refuses the next one).
-                userUpdate.credits = creditsAfterSpend(userData.credits, costUSD);
+                const ownerCredits = ownerSnap?.exists ? ownerSnap.data()?.credits : undefined;
+                if (ownerRef && typeof ownerCredits === 'number') {
+                    const split = splitCreditSpend(userData.credits, ownerCredits, costUSD);
+                    userUpdate.credits = split.own;
+                    if (split.shared !== ownerCredits) {
+                        transaction.update(ownerRef, {credits: split.shared});
+                    }
+                } else {
+                    userUpdate.credits = creditsAfterSpend(userData.credits, costUSD);
+                }
             }
 
             userUpdate.spendings = applySpending(userData.spendings, formatPeriod(timestamp), recordedAmount, tier);

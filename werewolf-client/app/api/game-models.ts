@@ -572,7 +572,14 @@ export const FREE_TIER_LIMITS = {
     // Discord claim. CREDITS_ON = 0 is the way back to the daily and monthly caps without a
     // deploy; the platform-wide daily ceiling and the games-a-day limit apply either way.
     CREDITS_ON: 1,
-    SIGNUP_CREDIT_USD: 5,
+    // The starts (Alex, 2026-12-05; rule in `startingCredit`): a new account, an account
+    // from before credits, a new account that played as a guest first (whatever the trial
+    // cost), and an account whose browser cannot be matched (raised to its full start once
+    // it is seen plainly). SIGNUP was 5 until then.
+    SIGNUP_CREDIT_USD: 3,
+    EXISTING_CREDIT_USD: 2,
+    GUEST_SIGNUP_CREDIT_USD: 2,
+    UNVERIFIABLE_CREDIT_USD: 1,
     DISCORD_CREDIT_USD: 5,
 } as const;
 
@@ -589,6 +596,9 @@ export interface FreeTierLimits {
     /** 1: accounts play on one-time free credits. 0: the daily and monthly caps, as before. */
     creditsOn: number;
     signupCreditUSD: number;
+    existingCreditUSD: number;
+    guestSignupCreditUSD: number;
+    unverifiableCreditUSD: number;
     discordCreditUSD: number;
 }
 

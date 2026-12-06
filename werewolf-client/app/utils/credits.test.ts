@@ -1,6 +1,7 @@
 import {
     CREDITS_SPENT_MESSAGE, CreditEvidence, creditsAfterSpend, decideSignupCredit, EMPTY_CREDIT_EVIDENCE, handleStem,
-    isCreditsSpentError, isGenericMachine, MACHINE_ONLY_WINDOW_MS, makeClaimCode, normalizeClaimCode,
+    duplicateVerdict, ipSignVetoed, isCreditsSpentError, isGenericMachine, MACHINE_ONLY_WINDOW_MS, makeClaimCode, normalizeClaimCode,
+    splitCreditSpend, startingCredit, timezoneOffsetMinutes, timezonesDiffer, unverifiableMarks,
 } from './credits';
 import {freeSpendLimitMessage, freeSpendLimitScope, isFreeSpendLimitError} from '@/app/api/errors';
 import {canOpenGameOnTier} from './tier-access';
@@ -30,9 +31,10 @@ describe('decideSignupCredit', () => {
         expect(decideSignupCredit(evidence({siblings: ['reqaccv4@gmail.com'], sameMachine: ['x@example.com'], machineSeenAt: NOW}), NOW).rules).toEqual(['machine+handle']);
     });
 
-    it('denies a machine-only match on a specific machine seen within 72 hours (new browser profile on a VPN)', () => {
+    it('records a machine-only match on a specific machine seen within 72 hours, and links on it only when told to', () => {
         const recent = evidence({sameMachine: ['a@example.com'], machineGeneric: false, machineSeenAt: NOW - MACHINE_ONLY_WINDOW_MS + 1000});
-        expect(decideSignupCredit(recent, NOW)).toEqual({action: 'deny', rules: ['machine'], linked: ['a@example.com']});
+        expect(decideSignupCredit(recent, NOW)).toEqual({action: 'flag', rules: ['machine'], linked: ['a@example.com']});
+        expect(decideSignupCredit(recent, NOW, true)).toEqual({action: 'deny', rules: ['machine'], linked: ['a@example.com']});
     });
 
     it('only flags a machine-only match that is old, or on a machine many people share', () => {
@@ -130,5 +132,65 @@ describe('canOpenGameOnTier', () => {
     it('keeps a paid game closed to a free account', () => {
         expect(canOpenGameOnTier('paid', 'free')).toBe(false);
         expect(canOpenGameOnTier('paid', undefined)).toBe(false);
+    });
+});
+
+describe('the verdict and the starting amount', () => {
+    const AMOUNTS = {signupCreditUSD: 3, existingCreditUSD: 2, guestSignupCreditUSD: 2, unverifiableCreditUSD: 1};
+    const JAN = Date.UTC(2026, 0, 15, 12);
+    const start = (input: Partial<Parameters<typeof startingCredit>[0]>) =>
+        startingCredit({isNew: true, verdict: 'ordinary', tookOverGuest: false, guestSpendUSD: 0, ...input}, AMOUNTS);
+
+    it('compares clocks, not zone names', () => {
+        expect(timezoneOffsetMinutes('Europe/Berlin', JAN)).toBe(60);
+        expect(timezoneOffsetMinutes('America/New_York', JAN)).toBe(-300);
+        expect(timezoneOffsetMinutes('Asia/Kolkata', JAN)).toBe(330);
+        expect(timezoneOffsetMinutes('Not/AZone', JAN)).toBeUndefined();
+        expect(timezonesDiffer('Europe/Berlin', 'Europe/Paris', JAN)).toBe(false);
+        expect(timezonesDiffer('Europe/Kiev', 'Europe/Kyiv', JAN)).toBe(false);
+        expect(timezonesDiffer('Europe/Berlin', 'America/New_York', JAN)).toBe(true);
+        expect(timezonesDiffer('Europe/Berlin', undefined, JAN)).toBe(false);
+        expect(timezonesDiffer('Not/AZone', 'Europe/Paris', JAN)).toBe(false);
+    });
+
+    it('reads the marks of a browser that cannot be matched', () => {
+        expect(unverifiableMarks({signals: {glRenderer: 'Brave', timezone: 'Europe/Berlin'}, ipTimezone: 'America/New_York', network: 'datacenter'}, JAN))
+            .toEqual(['brave', 'timezone', 'datacenter']);
+        expect(unverifiableMarks({signals: {glRenderer: 'ANGLE (NVIDIA)', timezone: 'Europe/Berlin'}, ipTimezone: 'Europe/Paris', network: 'other'}, JAN)).toEqual([]);
+        expect(unverifiableMarks({signals: null, network: 'mobile'}, JAN)).toEqual([]);
+    });
+
+    it('a link wins, then two marks, then a weak sign', () => {
+        const flag = {action: 'flag' as const, rules: ['ip' as const], linked: ['a@example.com']};
+        const grant = {action: 'grant' as const, rules: [], linked: []};
+        expect(duplicateVerdict({action: 'deny', rules: ['device'], linked: ['a@example.com']}, ['brave', 'timezone'])).toBe('linked');
+        expect(duplicateVerdict(flag, ['brave', 'datacenter'])).toBe('unverifiable');
+        expect(duplicateVerdict(flag, ['brave'])).toBe('flagged');
+        expect(duplicateVerdict(grant, ['datacenter'])).toBe('ordinary');
+    });
+
+    it('cancels the IP sign on another OS family or another clock', () => {
+        expect(ipSignVetoed({platform: 'Windows', timezone: 'Europe/Berlin'}, {platform: 'macOS', timezone: 'Europe/Berlin'}, JAN)).toBe(true);
+        expect(ipSignVetoed({platform: 'Windows', timezone: 'Europe/Berlin'}, {platform: 'windows', timezone: 'Asia/Tokyo'}, JAN)).toBe(true);
+        expect(ipSignVetoed({platform: 'Windows', timezone: 'Europe/Berlin'}, {platform: 'Windows', timezone: 'Europe/Paris'}, JAN)).toBe(false);
+        expect(ipSignVetoed({platform: 'Windows'}, undefined, JAN)).toBe(false);
+    });
+
+    it('cuts the start by who the account is', () => {
+        expect(start({})).toEqual({amountUSD: 3, fullUSD: 3});
+        expect(start({verdict: 'flagged'})).toEqual({amountUSD: 3, fullUSD: 3});
+        expect(start({tookOverGuest: true, guestSpendUSD: 1.9})).toEqual({amountUSD: 2, fullUSD: 2});
+        expect(start({verdict: 'unverifiable'})).toEqual({amountUSD: 1, fullUSD: 3});
+        expect(start({verdict: 'unverifiable', tookOverGuest: true})).toEqual({amountUSD: 1, fullUSD: 2});
+        expect(start({verdict: 'linked'})).toEqual({amountUSD: 0, fullUSD: 0});
+        expect(start({isNew: false})).toEqual({amountUSD: 2, fullUSD: 2});
+        expect(start({isNew: false, guestSpendUSD: 0.4})).toEqual({amountUSD: 1.6, fullUSD: 1.6});
+        expect(start({isNew: false, guestSpendUSD: 5})).toEqual({amountUSD: 0, fullUSD: 0});
+    });
+
+    it('spends own credits first, then the shared ones, never below zero', () => {
+        expect(splitCreditSpend(0.5, 2, 0.2)).toEqual({own: 0.3, shared: 2});
+        expect(splitCreditSpend(0.5, 2, 0.8)).toEqual({own: 0, shared: 1.7});
+        expect(splitCreditSpend(0, 0.1, 0.4)).toEqual({own: 0, shared: 0});
     });
 });

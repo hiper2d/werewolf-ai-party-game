@@ -283,8 +283,12 @@ export default async function UserProfilePage({ searchParams }: PageProps) {
                                 <div className={`h-full rounded-full ${creditsLow ? 'bg-[var(--warn-fg)]' : 'bg-[var(--accent)]'}`} style={{ width: `${creditsGiven > 0 ? Math.min(100, (creditsLeft / creditsGiven) * 100) : 0}%` }} />
                             </div>
                             <div className={statSub}>
-                                {credit?.signupDenied
+                                {credit?.shared
+                                    ? <>This account shares its free credits with your other account, so the two spend from one amount. <b>It does not refill</b>.</>
+                                    : credit?.signupDenied
                                     ? <>This device already had an account that got the sign-up credits, so this one started without them. The Discord credits are still yours to claim.</>
+                                    : credit?.unverified && credit.fullUSD > credit.signupUSD
+                                    ? <>A smaller start, because this browser hides what we use to tell new players from repeat accounts (a VPN, or a browser that masks the device). Sign in once without those and it is raised to {formatCurrency(credit.fullUSD)}. <b>It does not refill</b>.</>
                                     : <>A one-time amount of AI on us. Turns, previews, portraits, illustrations and voices all count. <b>It does not refill</b>.</>}
                             </div>
                             <div className={statSub}>Games today <b>{gamesToday} / {gamesPerDay}</b> · {gamesLeft} left</div>
@@ -335,7 +339,7 @@ export default async function UserProfilePage({ searchParams }: PageProps) {
             </section>
 
             {/* Add balance (paid) — preserves the Stripe top-up flow */}
-            {(isPaid || onCredits) && (
+            {(
                 <section id="add-balance" className="mt-11 scroll-mt-20">
                     <div className="flex items-baseline justify-between gap-4 mb-[18px] flex-wrap">
                         <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.08em] uppercase text-[var(--fg-2)]">Add balance</h2>
@@ -356,7 +360,7 @@ export default async function UserProfilePage({ searchParams }: PageProps) {
                     <h2 className="m-0 font-mono text-[13px] font-semibold tracking-[0.08em] uppercase text-[var(--fg-2)]">Free vs Paid</h2>
                     <span className="text-[13px] text-[var(--fg-3)]">Same platform keys — the difference is the limits and who pays.</span>
                 </div>
-                <ProfileTierCards currentTier={userTier} userId={email} limits={limits} />
+                <ProfileTierCards currentTier={userTier} limits={limits} balance={balance} />
             </section>
         </div>
     );

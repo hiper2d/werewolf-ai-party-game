@@ -18,6 +18,12 @@ describe('welcomeNoteText', () => {
         expect(text.body).toContain('$5.00 free on our Discord');
         expect(text.profileLink).toBeDefined();
     });
+    it('says when the free play is shared with another account', () => {
+        expect(welcomeNoteText('new', {...base, credits: 1.5, shared: true}).body).toBe('You have $1.50 of free play, shared with your other account.');
+        const spent = welcomeNoteText('new', {...base, credits: 0, shared: true});
+        expect(spent.body).toContain('shares its free play with your other account');
+        expect(spent.profileLink).toBeDefined();
+    });
     it('does not offer a Discord claim that was used', () => {
         const text = welcomeNoteText('guest', {...base, credits: 0, signupDenied: true, discordClaimed: true});
         expect(text.body).toBe('Your game is saved to your account. Your free play is used up.');

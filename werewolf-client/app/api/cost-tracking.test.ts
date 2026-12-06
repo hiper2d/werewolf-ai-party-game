@@ -292,6 +292,27 @@ describe('cost-tracking', () => {
             expect(userWrite(last.txn, last.userRef).credits).toBe(0);
         });
 
+        it('a duplicate account spends its own credits first, then the credits it shares', async () => {
+            const setup = setupTransaction({ totalGameCost: 0 }, { tier: 'free', credits: 0.2, creditOwner: 'first@example.com' });
+            const ownerRef = { id: 'users/first@example.com' };
+            const collection = (db!.collection as jest.Mock).getMockImplementation()!;
+            (db!.collection as jest.Mock).mockImplementation((name: string) => name === 'users'
+                ? { doc: (id: string) => id === 'first@example.com' ? ownerRef : setup.userRef }
+                : collection(name));
+            const get = setup.txn.get.getMockImplementation()!;
+            setup.txn.get.mockImplementation((ref: any) => ref === ownerRef ? Promise.resolve({ exists: true, data: () => ({ credits: 2 }) }) : get(ref));
+
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.5 }, userEmail);
+            expect(userWrite(setup.txn, setup.userRef).credits).toBe(0);
+            expect(setup.txn.update).toHaveBeenCalledWith(ownerRef, { credits: 1.7 });
+
+            // own credits cover it: the shared ones are not written
+            setup.txn.update.mockClear();
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.1 }, userEmail);
+            expect(userWrite(setup.txn, setup.userRef).credits).toBe(0.1);
+            expect(setup.txn.update).not.toHaveBeenCalledWith(ownerRef, expect.anything());
+        });
+
         it('credits are left alone for a guest, for the paid tier, and for an account not decided yet', async () => {
             const guest = setupTransaction({ totalGameCost: 0 }, { tier: 'free', guest: true, credits: 5 });
             await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.5 }, userEmail);

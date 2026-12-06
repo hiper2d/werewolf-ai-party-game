@@ -9,7 +9,8 @@ import {FREE_TIER_LIMITS, FreeTierLimits} from "@/app/api/game-models";
  *   { freeDailySpendUSD: 5, freeMonthlySpendUSD: 20, freeGamesPerDay: 5,
  *     freeGlobalDailySpendUSD: 40, freeDeviceDailySpendUSD: 5,
  *     guestSpendUSD: 2, guestGlobalDailySpendUSD: 10, guestOncePerDevice: 1,
- *     creditsOn: 1, signupCreditUSD: 5, discordCreditUSD: 5,
+ *     creditsOn: 1, signupCreditUSD: 3, existingCreditUSD: 2, guestSignupCreditUSD: 2,
+ *     unverifiableCreditUSD: 1, discordCreditUSD: 5,
  *     jevScreenMode: 'monitor' }
  *
  * `jevScreenMode` is the switch of the Jev content screen (app/api/jev-screen.ts):
@@ -38,6 +39,9 @@ export const DEFAULT_FREE_TIER_LIMITS: FreeTierLimits = {
     guestOncePerDevice: FREE_TIER_LIMITS.GUEST_ONCE_PER_DEVICE,
     creditsOn: FREE_TIER_LIMITS.CREDITS_ON,
     signupCreditUSD: FREE_TIER_LIMITS.SIGNUP_CREDIT_USD,
+    existingCreditUSD: FREE_TIER_LIMITS.EXISTING_CREDIT_USD,
+    guestSignupCreditUSD: FREE_TIER_LIMITS.GUEST_SIGNUP_CREDIT_USD,
+    unverifiableCreditUSD: FREE_TIER_LIMITS.UNVERIFIABLE_CREDIT_USD,
     discordCreditUSD: FREE_TIER_LIMITS.DISCORD_CREDIT_USD,
 };
 
@@ -67,6 +71,9 @@ export function limitsFromConfig(data: Record<string, any> | undefined | null): 
         guestOncePerDevice: numberOr(data?.guestOncePerDevice, DEFAULT_FREE_TIER_LIMITS.guestOncePerDevice),
         creditsOn: numberOr(data?.creditsOn, DEFAULT_FREE_TIER_LIMITS.creditsOn),
         signupCreditUSD: numberOr(data?.signupCreditUSD, DEFAULT_FREE_TIER_LIMITS.signupCreditUSD),
+        existingCreditUSD: numberOr(data?.existingCreditUSD, DEFAULT_FREE_TIER_LIMITS.existingCreditUSD),
+        guestSignupCreditUSD: numberOr(data?.guestSignupCreditUSD, DEFAULT_FREE_TIER_LIMITS.guestSignupCreditUSD),
+        unverifiableCreditUSD: numberOr(data?.unverifiableCreditUSD, DEFAULT_FREE_TIER_LIMITS.unverifiableCreditUSD),
         discordCreditUSD: numberOr(data?.discordCreditUSD, DEFAULT_FREE_TIER_LIMITS.discordCreditUSD),
     };
 }

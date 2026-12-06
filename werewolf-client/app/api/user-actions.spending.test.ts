@@ -3,14 +3,15 @@ import { db } from "@/firebase/server";
 import { UserMonthlySpending } from "@/app/api/game-models";
 import { getFreeTierLimits } from "@/app/api/limits-actions";
 import { FreeSpendLimitError } from "@/app/api/errors";
-import { ensureCredits } from "@/app/api/credits";
+import { creditBalance, sharedCredits } from "@/app/api/credits";
 
 jest.mock('@/app/api/limits-actions', () => ({
     getFreeTierLimits: jest.fn(async () => ({ gamesPerDay: 5, dailySpendUSD: 5, monthlySpendUSD: 20 })),
 }));
 
 jest.mock('@/app/api/credits', () => ({
-    ensureCredits: jest.fn(async () => undefined),
+    creditBalance: jest.fn(async () => undefined),
+    sharedCredits: jest.fn(async () => 0),
 }));
 
 // Mock dependencies (same pattern as night-replay.test.ts)
@@ -461,7 +462,7 @@ describe('assertFreeSpendWithinLimit', () => {
     });
 
     describe('on free credits', () => {
-        const CREDIT_LIMITS = { gamesPerDay: 5, dailySpendUSD: 5, monthlySpendUSD: 20, creditsOn: 1, signupCreditUSD: 5, discordCreditUSD: 5 };
+        const CREDIT_LIMITS = { gamesPerDay: 5, dailySpendUSD: 5, monthlySpendUSD: 20, creditsOn: 1, signupCreditUSD: 3, existingCreditUSD: 2, guestSignupCreditUSD: 2, unverifiableCreditUSD: 1, discordCreditUSD: 5 };
         beforeEach(() => {
             (getFreeTierLimits as jest.Mock).mockResolvedValue(CREDIT_LIMITS);
         });
@@ -469,9 +470,27 @@ describe('assertFreeSpendWithinLimit', () => {
             (getFreeTierLimits as jest.Mock).mockImplementation(async () => ({ gamesPerDay: 5, dailySpendUSD: 5, monthlySpendUSD: 20 }));
         });
 
-        it('passes while credits are left, whatever the old daily and monthly ledgers say', async () => {
-            setupDoc({ tier: 'free', credits: 0.01, dailySpend: dayLedger(50), spendings: [{ period: '2026-06', amountUSD: 500, freeAmountUSD: 500 }] });
+        it('passes while credits are left, whatever the old monthly ledger says', async () => {
+            setupDoc({ tier: 'free', credits: 0.01, dailySpend: dayLedger(4.9), spendings: [{ period: '2026-06', amountUSD: 500, freeAmountUSD: 500 }] });
             await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).resolves.toBeUndefined();
+        });
+
+        it('keeps the daily cap: credits left, the day spent', async () => {
+            setupDoc({ tier: 'free', credits: 2, dailySpend: dayLedger(5) });
+            const error = await assertFreeSpendWithinLimit(userId, JUNE_2026).catch(e => e);
+            expect(error).toBeInstanceOf(FreeSpendLimitError);
+            expect(error.scope).toBe('account');
+        });
+
+        it('a duplicate account with none of its own spends the credits it shares', async () => {
+            (sharedCredits as jest.Mock).mockResolvedValueOnce(1.2);
+            setupDoc({ tier: 'free', credits: 0, creditOwner: 'first@example.com' });
+            await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).resolves.toBeUndefined();
+            expect(sharedCredits).toHaveBeenCalledWith('first@example.com');
+
+            (sharedCredits as jest.Mock).mockResolvedValueOnce(0);
+            setupDoc({ tier: 'free', credits: 0, creditOwner: 'first@example.com' });
+            await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).rejects.toThrow(/used all your free credits/);
         });
 
         it('refuses at zero credits with the credits message and counts the hit', async () => {
@@ -484,12 +503,12 @@ describe('assertFreeSpendWithinLimit', () => {
         });
 
         it('decides the sign-up credit first for an account that has none yet', async () => {
-            (ensureCredits as jest.Mock).mockResolvedValueOnce(5);
+            (creditBalance as jest.Mock).mockResolvedValueOnce({own: 3, shared: 0, total: 3});
             setupDoc({ tier: 'free' });
             await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).resolves.toBeUndefined();
-            expect(ensureCredits).toHaveBeenCalledWith(userId);
+            expect(creditBalance).toHaveBeenCalledWith(userId);
 
-            (ensureCredits as jest.Mock).mockResolvedValueOnce(0);
+            (creditBalance as jest.Mock).mockResolvedValueOnce({own: 0, shared: 0, total: 0});
             setupDoc({ tier: 'free' });
             await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).rejects.toThrow(/used all your free credits/);
         });
@@ -497,7 +516,7 @@ describe('assertFreeSpendWithinLimit', () => {
         it('a guest keeps its own trial caps and never reads credits', async () => {
             setupDoc({ tier: 'free', guest: true, credits: 0 });
             await expect(assertFreeSpendWithinLimit(userId, JUNE_2026)).resolves.toBeUndefined();
-            expect(ensureCredits).not.toHaveBeenCalled();
+            expect(creditBalance).not.toHaveBeenCalled();
         });
 
         it('paid tier is exempt', async () => {

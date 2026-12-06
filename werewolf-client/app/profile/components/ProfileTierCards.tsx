@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { UserTier, FreeTierLimits } from '@/app/api/game-models';
-import { updateUserTier } from '@/app/api/user-actions';
+import { switchOwnTier } from '@/app/api/credit-actions';
 import { formatLimitUSD } from '@/app/api/errors';
 import { CheckIcon, DashIcon, ArrowIcon } from '@/app/components/ui-icons';
 
@@ -55,7 +55,7 @@ function scrollToAddBalance() {
     document.getElementById('add-balance')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function TierCard({ id, currentTier, userId, limits }: { id: TierId; currentTier: UserTier; userId: string; limits: FreeTierLimits }) {
+function TierCard({ id, currentTier, limits, balance }: { id: TierId; currentTier: UserTier; limits: FreeTierLimits; balance: number }) {
     const info = tierInfo(limits)[id];
     const isCurrent = currentTier === id;
     const [switching, setSwitching] = useState(false);
@@ -63,14 +63,13 @@ function TierCard({ id, currentTier, userId, limits }: { id: TierId; currentTier
     const handleSwitch = async (target: TierId) => {
         if (switching) return;
         setSwitching(true);
-        try {
-            await updateUserTier(userId, target);
+        const result = await switchOwnTier(target).catch(() => ({ok: false as const, reason: 'failed' as const}));
+        if (result.ok) {
             window.location.reload();
-        } catch (error) {
-            console.error('Failed to switch tier:', error);
-            alert('Failed to switch tier. Please try again.');
-            setSwitching(false);
+            return;
         }
+        alert(result.reason === 'no_balance' ? 'Add funds first: the Paid plan plays from your balance.' : 'Failed to switch plan. Please try again.');
+        setSwitching(false);
     };
 
     return (
@@ -114,12 +113,14 @@ function TierCard({ id, currentTier, userId, limits }: { id: TierId; currentTier
             <div className="mt-0.5">
                 {isCurrent ? (
                     id === 'free' ? (
+                        // A Free account with money left from before goes back to Paid; anybody
+                        // else becomes Paid by adding funds, never by a switch.
                         <button
-                            onClick={() => handleSwitch('paid')}
+                            onClick={balance > 0 ? () => handleSwitch('paid') : scrollToAddBalance}
                             disabled={switching}
                             className="inline-flex items-center justify-center gap-2 w-full font-semibold text-[15px] px-6 py-[13px] rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] border border-transparent shadow-[var(--shadow-1)] hover:bg-[var(--accent-strong)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-[120ms]"
                         >
-                            {switching ? 'Switching…' : 'Upgrade to Paid'}
+                            {switching ? 'Switching…' : balance > 0 ? 'Play from your balance' : 'Add funds to unlock everything'}
                         </button>
                     ) : (
                         <button
@@ -148,11 +149,11 @@ function TierCard({ id, currentTier, userId, limits }: { id: TierId; currentTier
     );
 }
 
-export default function ProfileTierCards({ currentTier, userId, limits }: { currentTier: UserTier; userId: string; limits: FreeTierLimits }) {
+export default function ProfileTierCards({ currentTier, limits, balance }: { currentTier: UserTier; limits: FreeTierLimits; balance: number }) {
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[18px] items-stretch">
-            <TierCard id="free" currentTier={currentTier} userId={userId} limits={limits} />
-            <TierCard id="paid" currentTier={currentTier} userId={userId} limits={limits} />
+            <TierCard id="free" currentTier={currentTier} limits={limits} balance={balance} />
+            <TierCard id="paid" currentTier={currentTier} limits={limits} balance={balance} />
         </div>
     );
 }

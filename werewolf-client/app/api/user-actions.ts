@@ -13,7 +13,7 @@ import {FreeSpendLimitError} from "@/app/api/errors";
 import type {SpendLimitScope} from "@/app/api/errors";
 import {readDeviceRecord, readGlobalDailySpend, readGuestDailySpend} from "@/app/api/spend-ledgers";
 import {assertNotGuest, guestTotalSpend} from "@/app/utils/guest";
-import {ensureCredits} from "@/app/api/credits";
+import {creditBalance, sharedCredits} from "@/app/api/credits";
 import {handleStem, SIGNUP_CREDIT_PENDING} from "@/app/utils/credits";
 import {firstRefusal} from "@hiper2d/ai-agents";
 import type {BudgetVerdict} from "@hiper2d/ai-agents";
@@ -130,22 +130,9 @@ export async function getUserTier(userId: string): Promise<UserTier> {
     }
 }
 
-export async function updateUserTier(userId: string, tier: UserTier): Promise<void> {
-    if (!db) {
-        throw new Error('Firestore is not initialized');
-    }
-    // A guest (app/utils/guest.ts) stays on the free tier: its caps are the trial's budget.
-    assertNotGuest(userId, 'Sign in to change your tier.');
-    try {
-        const userRef = db.collection('users').doc(userId);
-        await userRef.update({
-            tier: tier
-        });
-    } catch (error: any) {
-        console.error("Error updating user tier: ", error);
-        throw new Error(`Failed to update user tier: ${error.message}`);
-    }
-}
+// The tier is not a choice (Alex, 2026-11-29 / 2026-12-05): an account is Paid once it has
+// added money (the Stripe webhook and `addBalance` set it). The browser's one call is
+// `switchOwnTier` in credit-actions.ts, which reads the account from the session.
 
 export async function getUser(userId: string): Promise<User> {
     if (!db) {
@@ -292,13 +279,27 @@ export async function assertFreeSpendWithinLimit(userId: string, timestamp: numb
     let scope: SpendLimitScope = 'account';
     let refused: BudgetVerdict | undefined;
     if (onCredits) {
-        // Decided here when the first page load did not get to it (ensureCredits is idempotent).
-        const credits = typeof userData.credits === 'number' ? userData.credits : await ensureCredits(userId) ?? 0;
+        // Decided here when the first page load did not get to it (ensureCredits is
+        // idempotent). A duplicate account also spends the credits it shares, read only
+        // when its own are gone.
+        let credits: number;
+        if (typeof userData.credits !== 'number') {
+            credits = (await creditBalance(userId))?.total ?? 0;
+        } else if (!(userData.credits > 0) && typeof userData.creditOwner === 'string' && userData.creditOwner !== userId) {
+            credits = await sharedCredits(userData.creditOwner);
+        } else {
+            credits = userData.credits;
+        }
         if (!(credits > 0)) {
             const granted = Number(userData.signupCreditInfo?.amountUSD) || limits.signupCreditUSD;
             // The window is nominal: credits do not reset.
             refused = { allowed: false, window: 'month', limitUSD: granted, spentUSD: granted, remainingUSD: 0, resetsAt: 0 };
             scope = 'credits';
+        } else {
+            // The daily cap stays under credits (Alex, 2026-12-05): credits say how much in
+            // all, the day's cap how fast. The monthly cap and the browser's budget do not apply.
+            const day = freeSpendVerdicts(userData, limits, timestamp)[0];
+            if (!day.allowed) refused = day;
         }
     } else {
         refused = firstRefusal(freeSpendVerdicts(userData, limits, timestamp));

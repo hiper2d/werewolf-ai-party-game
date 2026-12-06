@@ -80,7 +80,14 @@ export default function PrivacyPolicy() {
         guest one free game per device, and to hand a browser that has lost its id the one it had before
         when it returns from the same IP address within twelve hours. An address that many people share
         at once, a mobile carrier&apos;s or a datacenter&apos;s, is never used to connect two browsers; that
-        is what the type of network is for. I also read these records by hand
+        is what the type of network is for. When an account is new, and again when it signs in on a
+        browser, the site also works out whether it looks like a second account of a person who
+        already has one: the same browser id, or two of the same hardware details, the same IP address
+        within a week, and an email name that differs from another account&apos;s only by a number at the
+        end. The answer is recorded on the account: the other account it appears to belong with, or
+        that the browser hides too much to tell (a VPN together with a browser that masks the
+        device). Accounts recorded as one person share one amount of free play where free play is a
+        one-time amount. I also read these records by hand
         when one person appears to be running many accounts. They are used only on this site, never
         shared, and never used for advertising.
       </p>
@@ -91,8 +98,8 @@ export default function PrivacyPolicy() {
       <p>
         <b>How long it is kept.</b> The records of a browser id, an IP address and a set of hardware
         details are deleted 180 days after they were last seen. Your account keeps the browser ids, IP
-        addresses and the last approximate location and type of network it was seen with for as long as
-        the account exists.
+        addresses, the last approximate location and type of network it was seen with, and the answer of
+        the check described above, for as long as the account exists.
       </p>
 
       <h2>Third-Party Services</h2>

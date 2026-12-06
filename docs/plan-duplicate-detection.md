@@ -201,7 +201,28 @@ Built (most of it behind `creditsOn`):
   the rule that a shared address links nobody (2026-12-05, "Network type" below);
 - `scripts/fingerprint-read.ts`, the read-only look at the stored fingerprints (below).
 
-To build:
+Built 2026-12-05, second slice (local commit, credits still off; CLAUDE.md "Free credits"
+has the mechanics): items 1, 3, 4, 5, 7 and the amounts of 8 below, with the three proposals
+of the fingerprint read taken as agreed (Alex did not object): the soft key is only a veto
+on the IP sign, a fresh browser is not an unverifiable mark, the PC machine rule is recorded
+and not acted on. A dry run over production the same day: of 36 accounts created in 14 days,
+32 ordinary, 3 linked (all by the browser id), 1 unverifiable; 11 browsers hold two or more
+accounts (7 with two, 3 with three, 1 with six), which the re-check at sign-in will link.
+
+Decisions made while building, for Alex to confirm:
+- A link found late sets the NEWER account's remaining credits aside and never reduces the
+  older account's (a wrong link then costs the older person nothing).
+- An account's own credits (a grant by hand, the Discord claim) are spent before the shared
+  ones, so the postponed Discord question needed no code now.
+- An account that paid keeps a "Switch to Free" button, and a Free account with money on the
+  balance a way back; whether one payment unlocks for good is still open (question 6, second half).
+- Accounts that pressed the old free Upgrade button stay Paid with an empty balance (they
+  cannot play until they add money or switch to Free); nothing was migrated.
+
+Still to build: 2 is dropped (no soft-key record), 6, 9, the Discord part of 8, `creditsOn: 1`,
+Marlow's digest learning the new event kinds, the split bill.
+
+To build (the list as planned):
 1. Detection split from the credit decision: always runs, result stored on the account.
 2. Soft key, with a record per key and its account count; the mismatch veto.
 3. Linked accounts share one balance (the spending path: `recordSpend`,
@@ -304,7 +325,11 @@ Proposed from it, NOT decided by Alex yet:
 - Question 2: an unverifiable account starts with $1, raised to the regular $3 once it
   becomes verifiable.
 - Question 3: accounts from before credits get $2.
-- Question 4 (guest trial spend taken off the start): not answered yet.
+- Question 4: a NEW account that played as a guest first starts at $2, whatever the trial
+  cost; nothing is taken off. (An account from before credits that takes a guest over still
+  has the trial taken off: Alex spoke only of new accounts. Claude's reading, to confirm.)
+- The daily cap stays when credits are switched on ("for now"): per account, $2 a day.
+- The model bands stay as they are for unpaid accounts.
 - Question 5 (a wrongly linked person): handled case by case, no rule.
 - Question 6: the paid features are rewinds ("resets") and night replays. That is the
   whole list for now.
