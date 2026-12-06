@@ -101,9 +101,14 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                         </div>
                                     ) : onCopyInvite && (
                                         <div className="flex items-center gap-3 flex-wrap text-[12px] text-[var(--fg-2)]">
-                                            <span>Want a friend to play exactly this character?</span>
-                                            <button type="button" className="text-[12px] underline text-[var(--fg-0)]" onClick={() => onCopyInvite(index)}>
-                                                {copiedSlot === String(index) ? 'Copied' : 'Copy the link for this place'}
+                                            <span>Want a friend to play exactly this character? The link invites them to this place.</span>
+                                            <span className="flex-1" />
+                                            <button
+                                                type="button"
+                                                className="px-3 py-1.5 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-4)] transition-all duration-[120ms]"
+                                                onClick={() => onCopyInvite(index)}
+                                            >
+                                                {copiedSlot === String(index) ? 'Link copied' : `Invite a friend as ${player.name || 'this character'}`}
                                             </button>
                                         </div>
                                     )}

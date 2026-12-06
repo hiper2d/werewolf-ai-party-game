@@ -849,12 +849,17 @@ export default function CreateNewGamePage() {
         }
     };
 
-    const inviteLink = (slot?: number) =>
-        `${window.location.origin}/games/preview/${sharedDraftId}/join?t=${encodeURIComponent(shareToken ?? '')}${slot !== undefined ? `&p=${slot}` : ''}`;
+    const linkFor = (draftId: string, token: string, slot?: number) =>
+        `${window.location.origin}/games/preview/${draftId}/join?t=${encodeURIComponent(token)}${slot !== undefined ? `&p=${slot}` : ''}`;
+    const inviteLink = (slot?: number) => linkFor(sharedDraftId ?? '', shareToken ?? '', slot);
 
+    // Copy the invite link, for any free place or (from a character's details) for that
+    // exact one. Pressed on a character before "Invite friends", it makes the link first.
     const copyInvite = async (slot?: number) => {
+        const share = shareToken && sharedDraftId ? {token: shareToken, draftId: sharedDraftId} : await handleShare();
+        if (!share) return;
         try {
-            await navigator.clipboard.writeText(inviteLink(slot));
+            await navigator.clipboard.writeText(linkFor(share.draftId, share.token, slot));
             setCopied(slot === undefined ? 'all' : String(slot));
             setTimeout(() => setCopied(null), 2000);
         } catch {
@@ -863,7 +868,7 @@ export default function CreateNewGamePage() {
     };
 
     // Invite friends: the preview must be saved first (the link names the draft).
-    const handleShare = async (renew: boolean = false) => {
+    const handleShare = async (renew: boolean = false): Promise<{token: string; draftId: string} | null> => {
         setShareBusy(true);
         setShareError(null);
         try {
@@ -871,15 +876,16 @@ export default function CreateNewGamePage() {
             const draftId = previewDraftIdRef.current;
             if (!draftId) {
                 setShareError('The preview is still being saved. Try again in a moment.');
-                return;
+                return null;
             }
             const result = await sharePreviewDraft(draftId, renew);
             if (!result.ok) {
                 setShareError(result.error);
-                return;
+                return null;
             }
             setShareToken(result.token);
             setSharedDraftId(draftId);
+            return {token: result.token, draftId};
         } finally {
             setShareBusy(false);
         }
@@ -1397,7 +1403,7 @@ export default function CreateNewGamePage() {
                         botNameErrors={botNameErrors}
                         onPlayerChange={handlePlayerChange}
                         takenSlots={claimed.map(character => character.slot)}
-                        onCopyInvite={shareToken ? copyInvite : undefined}
+                        onCopyInvite={copyInvite}
                         copiedSlot={copied}
                         onRemovePlayer={handleRemovePlayer}
                         onBotAiChange={handleBotAiChange}
