@@ -99,19 +99,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                                 <button type="button" className="text-[12px] underline text-[var(--danger)]" onClick={() => onRemovePlayer(index)}>Remove player</button>
                                             )}
                                         </div>
-                                    ) : onCopyInvite && (
-                                        <div className="flex items-center gap-3 flex-wrap text-[12px] text-[var(--fg-2)]">
-                                            <span>Want a friend to play exactly this character? The link invites them to this place.</span>
-                                            <span className="flex-1" />
-                                            <button
-                                                type="button"
-                                                className="px-3 py-1.5 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-4)] transition-all duration-[120ms]"
-                                                onClick={() => onCopyInvite(index)}
-                                            >
-                                                {copiedSlot === String(index) ? 'Link copied' : `Invite a friend as ${player.name || 'this character'}`}
-                                            </button>
-                                        </div>
-                                    )}
+                                    ) : null}
                                     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                                         <div>
                                             <label className={labelStyle}>Name</label>
@@ -209,6 +197,17 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                         >
                                             <PlayIcon playing={isSpeaking} />
                                         </button>
+                                        {/* A friend takes exactly this place: the link is made on the first press. */}
+                                        {!taken && onCopyInvite && (
+                                            <button
+                                                type="button"
+                                                className="ml-auto flex-none h-8 px-3 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-1)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-3)] transition-all duration-[120ms]"
+                                                onClick={() => onCopyInvite(index)}
+                                                title="Copies a link that invites a friend to play this character"
+                                            >
+                                                {copiedSlot === String(index) ? 'Link copied' : `Invite a friend as ${player.name || 'this character'}`}
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             )}
