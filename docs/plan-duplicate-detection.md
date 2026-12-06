@@ -335,6 +335,10 @@ Proposed from it, NOT decided by Alex yet:
   whole list for now.
 - While credits are off, the free daily cap is $2 (`freeDailySpendUSD: 2`, set the same day).
 
+**Later the same day (Alex): credits are NOT being switched on.** Free accounts stay on the
+refill, $2 a day and $10 a month (`freeMonthlySpendUSD: 10` set in the live config). The
+second slice ships switched off; the check still runs and is stored.
+
 ## Open questions (Alex)
 
 1. Do linked accounts each get their own Discord $5 (the claim is one per Discord user), or
