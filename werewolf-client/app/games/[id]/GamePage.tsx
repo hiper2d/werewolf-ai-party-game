@@ -1489,12 +1489,12 @@ function GamePageContent({
                                             type="button"
                                             onClick={() => setBillOpen(true)}
                                             title="The host runs the game. Click to see who shares the cost"
-                                            className="inline-flex items-center gap-1 text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border cursor-pointer bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
+                                            aria-label="Host: see who shares the cost"
+                                            className="flex-none inline-flex items-center justify-center px-1 py-[3px] rounded border cursor-pointer bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
                                         >
-                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                                 <path d="M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-1.5 9h-15z" />
                                             </svg>
-                                            host
                                         </button>
                                     )}
                                     {/* "You" chip */}
