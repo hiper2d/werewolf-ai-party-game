@@ -10,6 +10,7 @@ import { ttsService } from "@/app/services/tts-service";
 import { startNewDay, summarizePastDay, selectDayResponders } from "@/app/api/night-actions";
 import GameChat, { type PhaseControls } from "@/app/games/[id]/components/GameChat";
 import SeatPanel from "@/app/games/[id]/components/SeatPanel";
+import BillDialog from "@/app/games/[id]/components/BillDialog";
 import { btnFlowPrimary, btnFlowPrimaryStyle, btnFlowDanger, btnFlowSecondary, btnRailCancel, MoonIcon, SunriseIcon, ReplayIcon, MaskIcon, ExitIcon } from "@/app/games/[id]/components/PhaseStrip";
 import ModelSelectionDialog from "@/app/games/[id]/components/ModelSelectionDialog";
 const btnGhost = "px-3 py-1.5 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-4)] transition-all duration-[120ms]";
@@ -117,6 +118,8 @@ function GamePageContent({
     // automatically on the first open of a fresh game (the player's own role)
     // and from clicking any visible role tag in the players panel.
     const [roleCardFor, setRoleCardFor] = useState<{ role: string; own: boolean } | null>(null);
+    // The split bill of a shared game, opened from the host's tag in the players list.
+    const [billOpen, setBillOpen] = useState(false);
     const descRef = useRef<HTMLParagraphElement>(null);
     const avatarGenerationRef = useRef(false);
 
@@ -1479,6 +1482,21 @@ function GamePageContent({
                                             away
                                         </span>
                                     )}
+                                    {/* The host of a shared game: the tag opens who shares the cost
+                                        (everybody reads it, only the host changes it). */}
+                                    {game.table?.shared && !participant.isGameMaster && participant.name === game.table.hostCharacter && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillOpen(true)}
+                                            title="The host runs the game. Click to see who shares the cost"
+                                            className="inline-flex items-center gap-1 text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border cursor-pointer bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
+                                        >
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                <path d="M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-1.5 9h-15z" />
+                                            </svg>
+                                            host
+                                        </button>
+                                    )}
                                     {/* "You" chip */}
                                     {isHuman && (
                                         <span className="text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]">
@@ -1885,6 +1903,10 @@ function GamePageContent({
                     // a guest account cannot share a game.
                     footer={isOwner && !isGuestPlayer ? <SeatPanel game={game} name={characterCardFor} onGame={applySeatChange} /> : undefined}
                 />
+            )}
+
+            {billOpen && game.table?.shared && (
+                <BillDialog game={game} canEdit={isOwner} onGame={applySeatChange} onClose={() => setBillOpen(false)} />
             )}
 
             {/* Role explainer card: first open of a fresh game, or a role tag click */}
