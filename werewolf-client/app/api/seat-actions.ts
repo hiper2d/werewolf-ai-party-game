@@ -9,7 +9,7 @@ import {getGame} from '@/app/api/game-actions';
 import {seatFor, seatsOfGame} from '@/app/api/game-seats';
 import {changedGameForSession, publishGame} from '@/app/api/game-session-view';
 import {deleteSeatView, GAME_PRESENCE_COLLECTION, writePresenceMembers} from '@/app/api/game-live';
-import {hostAwayLongEnough, PresenceDoc} from '@/app/games/[id]/presence';
+import {hostAwayLongEnough, PresenceDoc, presenceFromStored} from '@/app/games/[id]/presence';
 import {getUserTier} from '@/app/api/user-actions';
 import {canOpenGameOnTier} from '@/app/utils/tier-access';
 import {hostCharacterOf, humanCastNames} from '@/app/utils/cast';
@@ -249,14 +249,7 @@ export async function removeGameSeat(gameId: string, character: string): Promise
 /** The presence document as the pure rules read it (app/games/[id]/presence.ts): times in ms. */
 async function readPresence(gameId: string): Promise<PresenceDoc | null> {
     const snap = await db!.collection(GAME_PRESENCE_COLLECTION).doc(gameId).get();
-    const data = snap.data();
-    if (!data) return null;
-    const s: PresenceDoc['s'] = {};
-    for (const [uid, entry] of Object.entries((data.s ?? {}) as Record<string, any>)) {
-        const at = typeof entry?.at?.toMillis === 'function' ? entry.at.toMillis() : null;
-        s[uid] = {at, state: entry?.state === 'here' ? 'here' : 'away'};
-    }
-    return {members: data.members ?? {}, s};
+    return presenceFromStored(snap.data());
 }
 
 /**

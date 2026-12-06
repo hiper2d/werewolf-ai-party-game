@@ -4,6 +4,8 @@ import {USER_TIERS} from '@/app/api/game-models';
 import {GAME_PRESENCE_COLLECTION} from '@/app/api/game-live';
 import {assertFreeSpendWithinLimit} from '@/app/api/user-actions';
 import {awayPayer, billBlockMessage, payersOf} from '@/app/utils/bill';
+import {presenceFromStored} from '@/app/games/[id]/presence';
+import type {PresenceDoc} from '@/app/games/[id]/presence';
 import {isFreeSpendLimitError} from '@/app/api/errors';
 import {logger} from '@/app/utils/logger';
 
@@ -38,14 +40,14 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
     }
 
     if (payers.length > 1) {
-        let presence: {s?: Record<string, any>} | undefined;
+        let presence: PresenceDoc | null = null;
         try {
-            presence = (await db.collection(GAME_PRESENCE_COLLECTION).doc(gameId).get()).data();
+            presence = presenceFromStored((await db.collection(GAME_PRESENCE_COLLECTION).doc(gameId).get()).data());
         } catch (error: any) {
             // Unreadable presence never stops a game: nobody is taken for away.
             logger.warn(`assertTableCanPay: presence not read: ${error?.message ?? error}`, {gameId});
         }
-        const away = presence ? awayPayer(payers, {s: presence.s ?? {}}, now) : undefined;
+        const away = presence ? awayPayer(payers, presence, now) : undefined;
         if (away) {
             logger.warn(`TABLE_BILL_WAITING: ${away.character} is away`, {gameId, reason: 'away', character: away.character});
             throw new Error(billBlockMessage(away.character, 'away'));

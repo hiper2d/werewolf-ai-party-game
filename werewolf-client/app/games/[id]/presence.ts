@@ -26,6 +26,22 @@ export interface PresenceDoc {
 }
 
 /**
+ * The stored document as the rules read it: times in milliseconds. The server reads a
+ * Firestore Timestamp where the rules count in ms, and a Timestamp in arithmetic turns
+ * into its SECONDS, so an entry not converted reads as written decades ago (found in the
+ * first two-screen run of the split bill, 2026-12-06: a present payer was "away").
+ */
+export function presenceFromStored(data: Record<string, any> | null | undefined): PresenceDoc | null {
+    if (!data) return null;
+    const s: PresenceDoc['s'] = {};
+    for (const [uid, entry] of Object.entries((data.s ?? {}) as Record<string, any>)) {
+        const at = typeof entry?.at?.toMillis === 'function' ? entry.at.toMillis() : typeof entry?.at === 'number' ? entry.at : null;
+        s[uid] = {at, state: entry?.state === 'here' ? 'here' : 'away'};
+    }
+    return {members: data.members ?? {}, s};
+}
+
+/**
  * The characters whose players are away, the viewer's own never. A member who has not
  * reported at all (has not opened the game since joining) is away.
  */

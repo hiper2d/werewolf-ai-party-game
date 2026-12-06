@@ -41,7 +41,7 @@ beforeEach(() => {
     resetTableBillCache();
     docs.set('users/host@example.com', {tier: 'free'});
     docs.set('users/bo@example.com', {tier: 'free'});
-    docs.set('gamePresence/g1', {s: {u2: {at: NOW - 1000, state: 'here'}}});
+    docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 1000}, state: 'here'}}});
 });
 
 describe('assertTableCanPay', () => {
@@ -85,7 +85,7 @@ describe('assertTableCanPay', () => {
     it('holds the game for a payer who has been away, until the host takes them off the bill', async () => {
         const game = shared();
         docs.set('games/g1', game);
-        docs.set('gamePresence/g1', {s: {u2: {at: NOW - 300_000, state: 'away'}}});
+        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 300_000}, state: 'away'}}});
         const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
         expect(blocked.message).toContain('have been away');
         expect(mockGuard).not.toHaveBeenCalled();
