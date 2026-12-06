@@ -201,7 +201,7 @@ export default function CastList({ bots, humanName, botPortrait, humanPortrait, 
                                         {!taken && onCopyInvite && (
                                             <button
                                                 type="button"
-                                                className="ml-auto flex-none h-8 px-3 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-1)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-3)] transition-all duration-[120ms]"
+                                                className="md:ml-auto flex-none h-8 px-3 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-1)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-3)] transition-all duration-[120ms]"
                                                 onClick={() => onCopyInvite(index)}
                                                 title="Copies a link that invites a friend to play this character"
                                             >
