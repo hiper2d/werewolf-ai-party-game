@@ -35,6 +35,7 @@ import { voiceForAuthor } from "@/app/utils/game-voice";
 import { sttService } from "@/app/services/stt-service";
 import { getVoiceConfig, LEGACY_VOICE_PROVIDER } from "@/app/ai/voice-config";
 import { getModelDisplayName, getModelProviderName } from "@/app/ai/ai-models";
+import { isBillBlockError } from '@/app/utils/bill';
 import { freeSpendLimitScope, freeSpendLimitWindow, isFreeSpendLimitError, isInsufficientBalanceError, isModelRefusalError, isProviderBudgetDepletedError, isProviderBusyError, modelRefusalReason } from "@/app/api/errors";
 import { actorsOnProvider, isProviderBlockedError, providerDisplayName, providerKeyOf, refusalReasonLabel } from "@/app/api/provider-blocks";
 import { isHiddenRoleRetry } from "@/app/api/retry-model";
@@ -2461,8 +2462,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                     if (game.table?.shared && !game.table.host) {
                         return (
                             <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
-                                <div className="text-[13px] font-medium text-[var(--fg-0)]">The game has stopped on an error</div>
-                                <div className="text-[12px] mt-1 text-[var(--fg-1)]">Nothing is lost. The host can retry from their screen, and the game goes on here by itself.</div>
+                                <div className="text-[13px] font-medium text-[var(--fg-0)]">{isBillBlockError(game.errorState.error) ? 'The game is paused' : 'The game has stopped on an error'}</div>
+                                <div className="text-[12px] mt-1 text-[var(--fg-1)]">{isBillBlockError(game.errorState.error)
+                                    ? game.errorState.error
+                                    : 'Nothing is lost. The host can retry from their screen, and the game goes on here by itself.'}</div>
                             </div>
                         );
                     }

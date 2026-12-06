@@ -1,4 +1,5 @@
-import {createSeatInvite, joinGameSeat, readSeatInvite, removeGameSeat, takeOverAsHost} from './seat-actions';
+import {createSeatInvite, joinGameSeat, readSeatInvite, removeGameSeat, setSeatPayer, takeOverAsHost} from './seat-actions';
+import {payersOf} from '@/app/utils/bill';
 import {seatsOfGame} from '@/app/api/game-seats';
 import {db} from '@/firebase/server';
 import {auth} from '@/auth';
@@ -187,6 +188,35 @@ describe('leaving and being removed', () => {
         signIn(HOST);
         expect((await removeGameSeat('g1', 'Ann')).ok).toBe(false);
         expect(Object.keys(stored.seats!)).toHaveLength(3);
+    });
+});
+
+describe('who shares the bill', () => {
+    async function seated() {
+        const token = await invite();
+        signIn(FRIEND);
+        await joinGameSeat('g1', token);
+    }
+
+    it('everybody is on the bill on joining; the host takes a player off and puts them back', async () => {
+        await seated();
+        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann', 'Bo']);
+        signIn(HOST);
+        expect((await setSeatPayer('g1', 'Bo', false)).ok).toBe(true);
+        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann']);
+        expect(Object.values(stored.seats!).map(seat => seat.character)).toEqual(['Ann', 'Bo']);
+        expect((await setSeatPayer('g1', 'Bo', true)).ok).toBe(true);
+        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann', 'Bo']);
+    });
+
+    it('only the host decides, and never about themselves', async () => {
+        await seated();
+        signIn(FRIEND);
+        expect(await setSeatPayer('g1', 'Bo', false)).toEqual({ok: false, error: 'Only the host decides who shares the bill.'});
+        signIn(HOST);
+        expect(await setSeatPayer('g1', 'Ann', false)).toEqual({ok: false, error: 'The host always shares the bill.'});
+        expect(await setSeatPayer('g1', 'Cy', false)).toEqual({ok: false, error: 'No such player in this game.'});
+        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann', 'Bo']);
     });
 });
 

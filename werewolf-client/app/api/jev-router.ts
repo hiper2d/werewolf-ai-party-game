@@ -27,7 +27,7 @@ import { askJev, JEV_API_KEY_NAME, JEV_MODEL, JevChoiceQuestion, JevInstructions
 import { askOpenAiDecisions, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@/app/ai/openai-decisions-client";
 import { addMessageToChatAndSaveToDb } from "@/app/api/game-actions";
 import { recordRouterSpend } from "@/app/api/cost-tracking";
-import { assertFreeSpendWithinLimit } from "@/app/api/user-actions";
+import { assertTableCanPay } from "@/app/api/table-bill";
 import { convertMessageContent } from "@/app/utils/message-utils";
 import { midGameImagesEnabled, runDayIllustration } from "@/app/utils/illustration-generation";
 import { logger } from "@/app/utils/logger";
@@ -428,8 +428,9 @@ export async function selectRespondingBotsWithJev(
         return [];
     }
 
-    // Free-tier caps run before every spend; the LLM path gets this from the agent-factory hook.
-    await assertFreeSpendWithinLimit(userEmail);
+    // The spend guard runs before every spend; the LLM path gets this from the agent-factory
+    // hook. The routing is the table's spend: in a shared game every payer is checked.
+    await assertTableCanPay(game.id, userEmail);
 
     const { state, questions, lastAuthor } = buildRouterRequest(game, dayMessages, candidateNames);
 

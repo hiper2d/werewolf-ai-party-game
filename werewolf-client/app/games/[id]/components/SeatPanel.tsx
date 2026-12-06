@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Game, GAME_STATES } from '@/app/api/game-models';
-import { createSeatInvite, removeGameSeat } from '@/app/api/seat-actions';
+import { createSeatInvite, removeGameSeat, setSeatPayer } from '@/app/api/seat-actions';
 
 /**
  * The host's part of a character card in a game that can be shared
@@ -42,6 +42,18 @@ export default function SeatPanel({ game, name, onGame }: { game: Game; name: st
         return (
             <div className={box}>
                 <p className="mb-2">A friend plays {name}.</p>
+                {/* Who shares the bill (app/utils/bill.ts): the table's AI is split equally
+                    among the checked, living players; the host always pays. */}
+                {bot.isAlive ? (
+                    <label className="mb-2 flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" className="mt-0.5" disabled={busy}
+                               checked={!(game.table?.bill?.off ?? []).includes(name)}
+                               onChange={e => run(() => setSeatPayer(game.id, name, e.target.checked))} />
+                        <span>Shares the cost of this game. Unchecked, {name} plays free and the others cover the share.</span>
+                    </label>
+                ) : (
+                    <p className="mb-2 text-[var(--fg-2)]">{name} is dead and no longer shares the cost.</p>
+                )}
                 {confirmRemove ? (
                     <div className="flex items-center gap-2">
                         <span className="flex-grow">A bot takes {name} back. They need a new link to return.</span>

@@ -6,6 +6,7 @@ import {PAID_TIER_MARKUP} from "@/app/config/credit-packages";
 import {applyDailySpend, applySpending, formatPeriod} from "@/app/utils/spending-utils";
 import {deviceSpendRef, globalSpendRef, guestSpendRef} from "@/app/api/spend-ledgers";
 import {creditsAfterSpend, splitCreditSpend} from "@/app/utils/credits";
+import {isTableSpend, payersOf, splitShares} from "@/app/utils/bill";
 import {logger} from "@/app/utils/logger";
 
 type TokenUsageInput = Partial<TokenUsage> | null | undefined;
@@ -75,6 +76,11 @@ export interface RecordSpendInput {
      * charging anything.
      */
     gameUpdate?: (game: Game) => Record<string, any> | null;
+    /**
+     * One person asked for this (their suggested answer): it is charged to `userEmail`
+     * alone, also in a shared game where the table's spend is split (app/utils/bill.ts).
+     */
+    personal?: boolean;
 }
 
 /** A `gameUpdate` that adds the cost to the game's running total and nothing else. */
@@ -174,8 +180,9 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
     const gameRef = input.gameId ? db.collection('games').doc(input.gameId) : null;
     const userRef = input.userEmail ? db.collection('users').doc(input.userEmail) : null;
     const shouldCharge = !!userRef && costUSD > 0;
-    // Game turns read the game for the model on the stats row even at zero cost.
-    const needsGame = !!gameRef && (!!input.gameUpdate || input.kind === 'bot' || input.kind === 'gm');
+    // Game turns read the game for the model on the stats row even at zero cost, and the
+    // table's spend reads it for who pays.
+    const needsGame = !!gameRef && (!!input.gameUpdate || input.kind === 'bot' || input.kind === 'gm' || isTableSpend(input.kind));
     if (!shouldCharge && !needsGame) {
         return;
     }
@@ -201,68 +208,101 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
             }
         }
 
-        const userSnap = shouldCharge ? await transaction.get(userRef!) : null;
+        // ---- who pays ----
+        // One account, as always, unless this is the TABLE's spend in a shared game: then it
+        // is divided equally among the game's payers (app/utils/bill.ts), whoever's request
+        // caused it. Each payer is charged at their own account's terms.
+        const payers = shouldCharge && game && !input.personal && isTableSpend(input.kind) ? payersOf(game) : [];
+        const shares = splitShares(costUSD, payers.length);
+        const charges: {email: string; costUSD: number; ref: FirebaseFirestore.DocumentReference}[] = !shouldCharge ? []
+            : payers.length > 0
+                ? payers.map((payer, index) => ({email: payer.email, costUSD: shares[index], ref: db!.collection('users').doc(payer.email)}))
+                : [{email: input.userEmail!, costUSD, ref: userRef!}];
+        const userSnaps = await Promise.all(charges.map(charge => transaction.get(charge.ref)));
+        const tierOf = (snap: FirebaseFirestore.DocumentSnapshot | undefined): UserTier =>
+            snap?.data()?.tier === USER_TIERS.PAID ? USER_TIERS.PAID : USER_TIERS.FREE;
+        const isFree = (index: number) => tierOf(userSnaps[index]) !== USER_TIERS.PAID;
+        const freeCostUSD = round6(charges.reduce((sum, charge, index) => sum + (isFree(index) ? charge.costUSD : 0), 0));
 
-        // The two shared free-tier ledgers (see spend-ledgers.ts). Read here because
-        // Firestore requires every read before the first write in a transaction; only
-        // free-tier spend touches them, so paid charges skip both entirely.
-        const chargesFreeTier = shouldCharge
-            && (userSnap ? userSnap.data()?.tier : undefined) !== USER_TIERS.PAID;
-        const globalRef = chargesFreeTier ? globalSpendRef() : null;
+        // The shared free-tier ledgers (see spend-ledgers.ts). Read here because Firestore
+        // requires every read before the first write in a transaction; only free-tier spend
+        // touches them, so paid charges skip them entirely.
+        const globalRef = freeCostUSD > 0 ? globalSpendRef() : null;
         const globalSnap = globalRef ? await transaction.get(globalRef) : null;
-        // Metered on the device the charged user was last seen from. Absent for a browser
-        // that keeps neither a cookie nor localStorage, which simply means no device
-        // ledger for this spend rather than a refusal.
-        const deviceId = chargesFreeTier ? userSnap?.data()?.lastDeviceId : undefined;
-        const deviceRef = deviceId ? deviceSpendRef(deviceId) : null;
-        const deviceSnap = deviceRef ? await transaction.get(deviceRef) : null;
+        // Metered on the device each charged free account was last seen from. Absent for a
+        // browser that keeps neither a cookie nor localStorage, which simply means no device
+        // ledger for that share rather than a refusal. Summed per device: two payers on one
+        // browser are one write.
+        const deviceCost = new Map<string, number>();
+        charges.forEach((charge, index) => {
+            const deviceId = isFree(index) ? userSnaps[index].data()?.lastDeviceId : undefined;
+            if (typeof deviceId === 'string' && deviceId) deviceCost.set(deviceId, round6((deviceCost.get(deviceId) ?? 0) + charge.costUSD));
+        });
+        const deviceLedgers = await Promise.all([...deviceCost.entries()].map(async ([deviceId, cost]) => {
+            const ref = deviceSpendRef(deviceId)!;
+            return {ref, cost, snap: await transaction.get(ref)};
+        }));
         // A guest's spend also lands on the shared guest ledger (app/utils/guest.ts).
-        const guestRef = chargesFreeTier && userSnap?.data()?.guest === true ? guestSpendRef() : null;
+        const guestCostUSD = round6(charges.reduce((sum, charge, index) => sum + (isFree(index) && userSnaps[index].data()?.guest === true ? charge.costUSD : 0), 0));
+        const guestRef = guestCostUSD > 0 ? guestSpendRef() : null;
         const guestSnap = guestRef ? await transaction.get(guestRef) : null;
         // A duplicate account shares the credits of `creditOwner` (app/api/credits.ts): its
         // own credits pay first, the owner's pay the rest. Read only once the account's own
         // credits are decided, which is what says credits are in use.
-        const sharedWith = chargesFreeTier && typeof userSnap?.data()?.credits === 'number' ? userSnap?.data()?.creditOwner : undefined;
-        const ownerRef = typeof sharedWith === 'string' && sharedWith !== input.userEmail ? db!.collection('users').doc(sharedWith) : null;
-        const ownerSnap = ownerRef ? await transaction.get(ownerRef) : null;
+        const owners = await Promise.all(charges.map(async (charge, index) => {
+            const data = userSnaps[index].data();
+            const sharedWith = isFree(index) && typeof data?.credits === 'number' ? data?.creditOwner : undefined;
+            if (typeof sharedWith !== 'string' || sharedWith === charge.email) return null;
+            const ref = db!.collection('users').doc(sharedWith);
+            return {ref, snap: await transaction.get(ref)};
+        }));
 
-        // The tier that actually billed: the user's current tier when charging, the game's
-        // creation tier otherwise (zero-cost calls, platform-key games with no user email).
-        // Coerced, not cast: a stray legacy tier string (e.g. the retired 'api') must bill
-        // as free — otherwise its spend would land in no bucket at all.
-        const rawTier = userSnap ? userSnap.data()?.tier : game?.createdWithTier;
-        const billedTier: UserTier = rawTier === USER_TIERS.PAID ? USER_TIERS.PAID : USER_TIERS.FREE;
+        // The tier that actually billed, for the stats row: the first payer's current tier
+        // when charging, the game's creation tier otherwise (zero-cost calls, platform-key
+        // games with no user email). Coerced, not cast: a stray legacy tier string (e.g. the
+        // retired 'api') must bill as free — otherwise its spend would land in no bucket at all.
+        const billedTier: UserTier = charges.length > 0
+            ? tierOf(userSnaps[0])
+            : (game?.createdWithTier === USER_TIERS.PAID ? USER_TIERS.PAID : USER_TIERS.FREE);
 
-        // ---- charge the user (writes deferred until after all reads) ----
-        if (userSnap) {
+        // ---- charge each payer (writes deferred until after all reads) ----
+        // Every balance is checked before the first write: an insufficient balance throws
+        // with nothing recorded for anybody.
+        charges.forEach((charge, index) => {
+            if (isFree(index)) return;
+            const balance = Number(userSnaps[index].data()?.balance) || 0;
+            if (balance < round6(charge.costUSD * (1 + PAID_TIER_MARKUP))) {
+                throw new Error(insufficientBalanceMessage('this reply'));
+            }
+        });
+        const split: {userId: string; costUSD: number; tier: UserTier}[] = [];
+        charges.forEach((charge, index) => {
+            const userSnap = userSnaps[index];
             const userData = userSnap.data() || {};
-            const tier = billedTier;
+            const tier = tierOf(userSnap);
 
-            let recordedAmount = costUSD;
+            let recordedAmount = charge.costUSD;
             const userUpdate: Record<string, any> = {};
 
             if (tier === USER_TIERS.PAID) {
                 // Paid tier pays model cost + markup; record what was actually billed.
-                const chargedAmount = round6(costUSD * (1 + PAID_TIER_MARKUP));
-                const balance = Number(userData.balance) || 0;
-                if (balance < chargedAmount) {
-                    throw new Error(insufficientBalanceMessage('this reply'));
-                }
-                userUpdate.balance = round6(balance - chargedAmount);
+                const chargedAmount = round6(charge.costUSD * (1 + PAID_TIER_MARKUP));
+                userUpdate.balance = round6((Number(userData.balance) || 0) - chargedAmount);
                 recordedAmount = chargedAmount;
             } else if (typeof userData.credits === 'number' && userData.guest !== true) {
                 // Free credits (app/utils/credits.ts) pay for free-tier play at cost. Spend
                 // that already happened is always recorded; the credits just stop at zero
                 // (the guard before the call is what refuses the next one).
-                const ownerCredits = ownerSnap?.exists ? ownerSnap.data()?.credits : undefined;
-                if (ownerRef && typeof ownerCredits === 'number') {
-                    const split = splitCreditSpend(userData.credits, ownerCredits, costUSD);
-                    userUpdate.credits = split.own;
-                    if (split.shared !== ownerCredits) {
-                        transaction.update(ownerRef, {credits: split.shared});
+                const owner = owners[index];
+                const ownerCredits = owner?.snap.exists ? owner.snap.data()?.credits : undefined;
+                if (owner && typeof ownerCredits === 'number') {
+                    const parts = splitCreditSpend(userData.credits, ownerCredits, charge.costUSD);
+                    userUpdate.credits = parts.own;
+                    if (parts.shared !== ownerCredits) {
+                        transaction.update(owner.ref, {credits: parts.shared});
                     }
                 } else {
-                    userUpdate.credits = creditsAfterSpend(userData.credits, costUSD);
+                    userUpdate.credits = creditsAfterSpend(userData.credits, charge.costUSD);
                 }
             }
 
@@ -270,30 +310,30 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
             userUpdate.dailySpend = applyDailySpend(userData.dailySpend, timestamp, recordedAmount, tier);
 
             if (userSnap.exists) {
-                transaction.update(userRef!, userUpdate);
+                transaction.update(charge.ref, userUpdate);
             } else {
-                transaction.set(userRef!, userUpdate, { merge: true });
+                transaction.set(charge.ref, userUpdate, { merge: true });
             }
-        }
+            split.push({userId: charge.email, costUSD: charge.costUSD, tier});
+        });
 
         // ---- commit the shared free-tier ledgers ----
-        // Same transaction as the user charge, so the platform counter can never drift
-        // from the sum of what users were actually charged. Both use the user ledger's
-        // own reducer, so the UTC-day rollover behaves identically in all three places.
-        if (globalRef && billedTier === USER_TIERS.FREE && costUSD > 0) {
+        // Same transaction as the user charges, so the platform counter can never drift
+        // from the sum of what users were actually charged. All use the user ledger's own
+        // reducer, so the UTC-day rollover behaves identically in every place.
+        if (globalRef) {
             transaction.set(globalRef, {
-                dailySpend: applyDailySpend(globalSnap?.data()?.dailySpend, timestamp, costUSD, USER_TIERS.FREE)
+                dailySpend: applyDailySpend(globalSnap?.data()?.dailySpend, timestamp, freeCostUSD, USER_TIERS.FREE)
             }, { merge: true });
         }
-        if (deviceRef && billedTier === USER_TIERS.FREE && costUSD > 0) {
-            transaction.set(deviceRef, {
-                dailySpend: applyDailySpend(deviceSnap?.data()?.dailySpend, timestamp, costUSD, USER_TIERS.FREE)
+        for (const ledger of deviceLedgers) {
+            transaction.set(ledger.ref, {
+                dailySpend: applyDailySpend(ledger.snap.data()?.dailySpend, timestamp, ledger.cost, USER_TIERS.FREE)
             }, { merge: true });
         }
-
-        if (guestRef && billedTier === USER_TIERS.FREE && costUSD > 0) {
+        if (guestRef) {
             transaction.set(guestRef, {
-                dailySpend: applyDailySpend(guestSnap?.data()?.dailySpend, timestamp, costUSD, USER_TIERS.FREE)
+                dailySpend: applyDailySpend(guestSnap?.data()?.dailySpend, timestamp, guestCostUSD, USER_TIERS.FREE)
             }, { merge: true });
         }
 
@@ -305,6 +345,11 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
         // ---- record per-request statistics (same transaction as the money) ----
         const statDoc = buildRequestStatDoc(input, game, billedTier, usage, timestamp);
         if (statDoc) {
+            // A split bill: the row names the first payer (the host) and carries every share.
+            if (split.length > 1) {
+                statDoc.userId = split[0].userId;
+                statDoc.split = split;
+            }
             transaction.set(statRef, statDoc);
         } else {
             // The money still commits; a row that can't be attributed is a reporting gap,
@@ -319,7 +364,8 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
 export async function recordGameMasterTokenUsage(
     gameId: string,
     tokenUsage: TokenUsageInput,
-    userEmail: string | undefined
+    userEmail: string | undefined,
+    options: {personal?: boolean} = {}
 ): Promise<void> {
     if (!db || !tokenUsage) {
         return;
@@ -333,7 +379,8 @@ export async function recordGameMasterTokenUsage(
         kind: 'gm',
         gameId,
         usage,
-        gameUpdate: addToGameMasterUsage(usage)
+        gameUpdate: addToGameMasterUsage(usage),
+        ...(options.personal ? {personal: true} : {}),
     });
 }
 

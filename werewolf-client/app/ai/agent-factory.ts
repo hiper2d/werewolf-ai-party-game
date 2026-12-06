@@ -5,7 +5,7 @@ import { db } from '@/firebase/server';
 import { LLM_CONSTANTS, resolveModelId } from '@/app/ai/ai-models';
 import type { LlmRetryNotice } from '@/app/api/game-models';
 import { logger } from '@/app/utils/logger';
-import { assertFreeSpendWithinLimit } from '@/app/api/user-actions';
+import { assertTableCanPay } from '@/app/api/table-bill';
 
 /**
  * How many times one ask is re-sent after the model answered with nothing, or with text
@@ -41,9 +41,12 @@ setLlmLogger(logger);
 // Wiring it here rather than at the ~10 call sites is the point: a forgotten call site
 // was exactly how image and preview spend went untracked before (see cost-tracking.ts).
 // Paid users pass straight through inside the guard.
+// In a shared game the table's bill is split, so every payer is checked, not only the
+// account whose request this is (`assertTableCanPay`; a solo game is the one account's own
+// guard). An agent that is one person's own (the suggested answer) carries no `gameId`.
 setBeforeAskHook(async (agent) => {
     if (agent.userId) {
-        await assertFreeSpendWithinLimit(agent.userId);
+        await assertTableCanPay(agent.gameId, agent.userId);
     }
 });
 

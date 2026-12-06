@@ -167,6 +167,37 @@ async function syncPresence(game: Game): Promise<void> {
 }
 
 /**
+ * WHO SHARES THE BILL (app/utils/bill.ts): the host checks or unchecks a player. Everybody
+ * is checked on joining; an unchecked player plays free and the rest cover their share. The
+ * host always pays, so their own seat cannot be unchecked.
+ */
+export async function setSeatPayer(gameId: string, character: string, payer: boolean): Promise<{ ok: true; game: Game } | Refused> {
+    try {
+        const email = await signedInEmail();
+        if (!email || !db || typeof gameId !== 'string' || typeof character !== 'string') return {ok: false, error: 'Not authenticated'};
+        const gameRef = db.collection('games').doc(gameId);
+        const outcome = await db.runTransaction(async tx => {
+            const snap = await tx.get(gameRef);
+            const game = snap.exists ? await getGame(gameId) : null;
+            if (!game) return {error: 'Game not found'};
+            const caller = seatFor(game, email);
+            const seat = seatsOfGame(game).find(candidate => candidate.character === character);
+            if (!caller?.host) return {error: 'Only the host decides who shares the bill.'};
+            if (!seat || !game.seats?.[seat.uid]) return {error: 'No such player in this game.'};
+            if (seat.host) return {error: 'The host always shares the bill.'};
+            tx.update(gameRef, {seats: {...game.seats, [seat.uid]: {...game.seats[seat.uid], payer: payer === true}}});
+            return {};
+        });
+        if ('error' in outcome) return {ok: false, error: outcome.error!};
+        logger.info(`Bill: ${character} ${payer ? 'shares' : 'is off'} in ${gameId}`, {gameId, character, payer});
+        return {ok: true, game: await changedGameForSession(await getGame(gameId) as Game)};
+    } catch (error: any) {
+        logger.error(`setSeatPayer failed: ${error?.message}`, {gameId, character});
+        return {ok: false, error: 'Could not change who shares the bill. Try again.'};
+    }
+}
+
+/**
  * A person leaves the table and their character goes on as a bot: the host removes a
  * player, or a player leaves on their own. The host's own seat cannot be given up here.
  */

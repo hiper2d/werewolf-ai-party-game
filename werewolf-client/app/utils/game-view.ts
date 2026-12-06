@@ -1,3 +1,4 @@
+import {billOf, isBillBlockError} from "@/app/utils/bill";
 import {
     Bot, Game, GAME_ROLES, GAME_STATES, GameMessage, MessageType, RECIPIENT_ALL, RECIPIENT_DETECTIVE, RECIPIENT_DOCTOR,
     RECIPIENT_MANIAC, RECIPIENT_WEREWOLVES, ROLE_CONFIGS,
@@ -208,7 +209,9 @@ function withoutHostData(view: Game): Game {
         providerSecondChances: undefined,
         ownerEmail: '',
         errorState: view.errorState ? {
-            error: 'The game has stopped on an error. The host can retry.',
+            // A payer holding the game up is named to everybody: it is a character's name,
+            // and the player it names is the one who can end the wait.
+            error: isBillBlockError(view.errorState.error) ? view.errorState.error : 'The game has stopped on an error. The host can retry.',
             details: '',
             context: {},
             recoverable: view.errorState.recoverable,
@@ -231,7 +234,7 @@ export function viewGameAs(game: Game, viewer: GameViewer | null, seal: NightSea
         // Accounts' emails, keyed by a hash of them: no browser gets the list.
         seats: undefined,
         hostEmail: undefined,
-        table: {shared: isSharedGame(game), host: viewer?.host === true, ...(isSharedGame(game) ? {hostCharacter: hostCharacterOf(game)} : {})},
+        table: {shared: isSharedGame(game), host: viewer?.host === true, ...(isSharedGame(game) ? {hostCharacter: hostCharacterOf(game), bill: billOf(game)} : {})},
         bots: cast,
         humanPlayerRole: ownRole ?? (isOver(game) ? game.humanPlayerRole : HIDDEN_ROLE),
         ...(fromCastSeat ? viewFromCastSeat(game, viewer!, cast) : {}),

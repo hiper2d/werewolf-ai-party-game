@@ -39,6 +39,9 @@ export default function JoinPreview({ draftId, token, place, invite }: { draftId
                 <p className="text-[12px] text-[var(--fg-2)] mb-5">
                     You can change your character&apos;s name, story and voice before the host starts the game. Your role is dealt when it starts.
                 </p>
+                <p className="text-[12px] text-[var(--fg-2)] mb-5">
+                    The cost of the game&apos;s AI is shared equally between the players at the table. Your share comes from your own free play, or from your balance if you have added funds. The host can take you off the bill.
+                </p>
                 <button
                     onClick={join}
                     disabled={busy}

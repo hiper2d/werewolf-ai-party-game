@@ -1811,7 +1811,8 @@ async function getSuggestionImpl(gameId: string): Promise<string> {
         // Use the game master AI to generate suggestion
         assertProviderNotBlocked(game, game.gameMasterAiType);
         const agent = AgentFactory.createAgent('SuggestionBot', suggestionPrompt, game.gameMasterAiType, apiKeys, false);
-        agent.gameId = gameId;
+        // No `gameId` on purpose: a suggestion is the asker's own spend, so the guard before
+        // the ask is theirs alone and not the table's (app/utils/bill.ts).
         agent.userId = session.user.email;
 
         // Convert public day messages to AI format for context
@@ -1826,7 +1827,7 @@ async function getSuggestionImpl(gameId: string): Promise<string> {
 
         // Update game master's token usage (since suggestion uses GM AI)
         if (tokenUsage) {
-            await recordGameMasterTokenUsage(gameId, tokenUsage, session.user.email);
+            await recordGameMasterTokenUsage(gameId, tokenUsage, session.user.email, {personal: true});
         }
 
         return suggestionResponse.trim();

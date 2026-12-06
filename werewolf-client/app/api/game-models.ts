@@ -405,7 +405,9 @@ export interface Game {
     // VIEW ONLY (app/utils/game-view.ts): is this game played by several people, and is
     // the viewer its host? The host's screen runs the table; the others' never do.
     // `hostCharacter`: who runs the table now (the page reads their presence to offer a takeover).
-    table?: { shared: boolean; host: boolean; hostCharacter?: string };
+    // `bill`: the characters who share the cost of the table's AI, and the living ones the
+    // host took off it (app/utils/bill.ts). Names only.
+    table?: { shared: boolean; host: boolean; hostCharacter?: string; bill?: { payers: string[]; off: string[] } };
     createdWithTier: UserTier; // Store the user's tier at the time the game was created
     // Set on a game created from a starter template (app/utils/starter-games.ts): the
     // pre-built first game. Such a game is held to the cheapest model group, has no rewinds

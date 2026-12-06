@@ -30,8 +30,11 @@ export default function JoinSeat({ gameId, token, invite }: { gameId: string; to
                 <p className="text-[13px] text-[var(--fg-2)] mb-4">Day {invite.day} · {invite.players} players</p>
                 <p className="text-[14px] text-[var(--fg-0)] mb-1">You will play <span className="font-semibold">{invite.character}</span>.</p>
                 {invite.story && <p className="text-[13px] text-[var(--fg-1)] leading-relaxed mb-4">{invite.story}</p>}
-                <p className="text-[12px] text-[var(--fg-2)] mb-5">
+                <p className="text-[12px] text-[var(--fg-2)] mb-2">
                     The game is already running. You take over this character as they are now, with their role, and you will see it once you join.
+                </p>
+                <p className="text-[12px] text-[var(--fg-2)] mb-5">
+                    The cost of the game&apos;s AI is shared equally between the players at the table. Your share comes from your own free play, or from your balance if you have added funds. The host can take you off the bill.
                 </p>
                 <button
                     onClick={join}

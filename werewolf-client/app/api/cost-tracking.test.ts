@@ -313,6 +313,59 @@ describe('cost-tracking', () => {
             expect(setup.txn.update).not.toHaveBeenCalledWith(ownerRef, expect.anything());
         });
 
+        it('a shared game: the table\'s spend is split among the payers, each at their own terms', async () => {
+            const sharedGame = {
+                totalGameCost: 0, gameMasterAiType: 'gpt', ownerEmail: 'host@example.com', humanPlayerName: 'Ann', humanPlayerIsAlive: true,
+                bots: [{ name: 'Bo', isAlive: true, aiType: 'gpt' }, { name: 'Cy', isAlive: true, aiType: 'gpt' }],
+                seats: {
+                    u1: { email: 'host@example.com', character: 'Ann', payer: true, joinedAt: 1 },
+                    u2: { email: 'bo@example.com', character: 'Bo', payer: true, joinedAt: 2 },
+                },
+            };
+            const setup = setupTransaction(sharedGame, { tier: 'free' });
+            const refs: Record<string, any> = {
+                'host@example.com': { id: 'users/host' },
+                'bo@example.com': { id: 'users/bo' },
+            };
+            const docs: Record<string, any> = {
+                'users/host': { tier: 'free', lastDeviceId: 'dev-host' },
+                'users/bo': { tier: 'paid', balance: 10 },
+            };
+            const collection = (db!.collection as jest.Mock).getMockImplementation()!;
+            (db!.collection as jest.Mock).mockImplementation((name: string) => name === 'users'
+                ? { doc: (id: string) => refs[id] ?? setup.userRef }
+                : collection(name));
+            const get = setup.txn.get.getMockImplementation()!;
+            setup.txn.get.mockImplementation((ref: any) => docs[ref.id] ? Promise.resolve({ exists: true, data: () => docs[ref.id] }) : get(ref));
+            const written = (ref: any) => setup.txn.update.mock.calls.find(c => c[0] === ref)?.[1];
+
+            // the request is the JOINED player's: the bill is the table's all the same
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'bo@example.com');
+            expect(written(refs['host@example.com']).dailySpend).toMatchObject({ buckets: { free: 0.2 } });
+            expect(written(refs['host@example.com'])).not.toHaveProperty('balance');
+            expect(written(refs['bo@example.com']).balance).toBe(9.77); // 0.2 + 15%
+            // the platform ledger gets the free share only, the browser's ledger the host's
+            expect(ledgerWrite(setup.txn, setup.globalRef).dailySpend).toMatchObject({ buckets: { free: 0.2 } });
+            expect(ledgerWrite(setup.txn, setup.deviceRef).dailySpend).toMatchObject({ buckets: { free: 0.2 } });
+            expect(statWrite(setup.txn, setup.statRef)).toMatchObject({
+                userId: 'host@example.com', costUSD: 0.4,
+                split: [{ userId: 'host@example.com', costUSD: 0.2, tier: 'free' }, { userId: 'bo@example.com', costUSD: 0.2, tier: 'paid' }],
+            });
+
+            // a payer without the money: nothing is written for anybody
+            docs['users/bo'] = { tier: 'paid', balance: 0.01 };
+            setup.txn.update.mockClear();
+            await expect(recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'host@example.com')).rejects.toThrow(/Insufficient balance/);
+            expect(setup.txn.update).not.toHaveBeenCalled();
+
+            // one person's own spend is theirs alone
+            docs['users/bo'] = { tier: 'paid', balance: 10 };
+            setup.txn.update.mockClear();
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'bo@example.com', { personal: true });
+            expect(written(refs['bo@example.com']).balance).toBe(9.54);
+            expect(written(refs['host@example.com'])).toBeUndefined();
+        });
+
         it('credits are left alone for a guest, for the paid tier, and for an account not decided yet', async () => {
             const guest = setupTransaction({ totalGameCost: 0 }, { tier: 'free', guest: true, credits: 5 });
             await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.5 }, userEmail);

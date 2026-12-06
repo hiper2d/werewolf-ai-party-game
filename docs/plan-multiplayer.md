@@ -233,6 +233,20 @@ Friends join BEFORE the game is created, in the saved preview.
 - `recordSpend` becomes one transaction over the payers' accounts with one `requestStats`
   row carrying the split.
 
+BUILT 2026-12-05 (CLAUDE.md, "The split bill"; `app/utils/bill.ts`, `app/api/table-bill.ts`,
+`recordSpend`). As written above, with these differences:
+- The tiers were NOT merged (Alex, the same day: credits stay off, free accounts keep the
+  daily and monthly limits). So each payer is charged at their own account's terms: a Paid
+  account from its balance, a Free account against its own $2 day and $10 month. Claude's
+  default, to confirm: the alternative is that free players ride on the host.
+- "Inactive" is two minutes away from the screen, read from the presence document (F was
+  built as presence written by the browser, not a server heartbeat).
+- A killed player is not unchecked in storage: the payer list is computed (checked AND
+  alive), so nothing has to be written when somebody dies.
+- Not built: the chat line on a payer change (it would enter every bot's prompt), the
+  expected cost per player for a joiner (the join pages state the rule only), and the
+  paused state with no active host.
+
 ### H. Build order from here
 
 After multiplayer, before anything else new: finish the helper hints
