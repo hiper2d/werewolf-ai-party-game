@@ -93,6 +93,8 @@ export const IMAGE_MODEL_CONSTANTS = {
  * same 9-cell sheet `minimal` matched `medium` (the API default) in quality while
  * drawing in 18s instead of 35s for $0.057 instead of $0.076 (live, 2026-10-20), so
  * every pipeline draws at `minimal`. Raise per call if a pipeline ever needs it.
+ * Nano Banana 3 (lib 0.46.0, 2026-12-08, same prices) takes `minimal` too: a 9-cell
+ * sheet in 17s for $0.060, grid lines detected.
  */
 export const IMAGE_THINKING_LEVEL = 'minimal' as const;
 
