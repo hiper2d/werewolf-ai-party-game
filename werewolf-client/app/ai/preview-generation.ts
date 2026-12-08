@@ -303,6 +303,7 @@ export function assignUniqueVoices(players: {gender: 'male' | 'female'; voice: s
         const meta = player.voice ? voiceConfig.getVoiceById(player.voice) : undefined;
         const genderOk = !meta?.gender || meta.gender === player.gender;
         if (meta && genderOk && !used.has(meta.id)) {
+            player.voice = meta.id; // a retired id the model still knows is stored as its stand-in
             used.add(meta.id);
             continue;
         }
@@ -317,8 +318,9 @@ export function assignUniqueVoices(players: {gender: 'male' | 'female'; voice: s
 }
 
 function pickGameMasterVoice(aiPick: string | undefined, voiceConfig: VoiceConfig): string {
-    if (aiPick && voiceConfig.getVoiceById(aiPick)) {
-        return aiPick;
+    const picked = aiPick ? voiceConfig.getVoiceById(aiPick) : undefined;
+    if (picked) {
+        return picked.id;
     }
     // Fallback to a random male voice for the Game Master (the GM portrait is drawn male to match)
     const maleVoices = voiceConfig.getVoicesByGender('male');

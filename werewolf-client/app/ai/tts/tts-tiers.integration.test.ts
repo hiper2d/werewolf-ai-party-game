@@ -10,7 +10,7 @@ import { getFreeTierApiKeys } from "@/app/api/free-tier-actions";
 import { API_KEY_CONSTANTS } from "@/app/ai/ai-models";
 
 const SAMPLE_TEXT = "The werewolf hides among the villagers.";
-const SAMPLE_VOICE = { openai: 'onyx', google: 'Kore' } as const;
+const SAMPLE_VOICE = { openai: 'cedar', google: 'Kore' } as const;
 
 describe("Voice with platform keys (free/paid tier path)", () => {
   it("platform key store has both voice provider keys", async () => {

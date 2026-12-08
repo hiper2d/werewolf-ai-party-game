@@ -748,8 +748,8 @@ export const PLAY_STYLES = {
  * This constant is kept for backward compatibility with existing games.
  */
 export const VOICE_OPTIONS = {
-    MALE: ['echo', 'fable', 'onyx', 'ash', 'ballad'], // Male voices from OpenAI
-    FEMALE: ['alloy', 'nova', 'shimmer', 'coral', 'sage'], // Female voices from OpenAI (alloy is female)
+    MALE: ['echo', 'ash', 'ballad', 'verse', 'cedar'], // Male voices from OpenAI (Realtime set since 2026-12-08)
+    FEMALE: ['alloy', 'shimmer', 'coral', 'sage', 'marin'], // Female voices from OpenAI (alloy is female)
 } as const;
 
 export const GENDER_OPTIONS = ['male', 'female'] as const;

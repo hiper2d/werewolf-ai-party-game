@@ -17,6 +17,10 @@ module.exports = {
     // with ERR_DLOPEN_FAILED. Force the full sharp install into every
     // function bundle (only the build platform's @img binaries exist in
     // node_modules, so this adds just a few MB).
+    // OpenAI speech runs over a Realtime WebSocket (@hiper2d/ai-agents >= 0.47.0) via `ws`,
+    // which is not on Next's default external list; bundled, its optional native
+    // helpers resolve wrong. Load it from node_modules like any Node server would.
+    serverExternalPackages: ['ws'],
     outputFileTracingIncludes: {
         '/*': ['node_modules/sharp/**/*', 'node_modules/@img/**/*'],
     },

@@ -248,7 +248,7 @@ You are an AI agent writing character sheets for a chat-based version of the par
         "name": "Zenith",
         "story": "A veteran maintenance engineer with a mysterious past...",
         "playStyle": "modest_mouse",
-        "voice": "onyx",
+        "voice": "cedar",
         "voiceStyle": "grizzled fifty-year-old mechanic, low smoker's rasp, slow and suspicious, grunts before answering",
         "visualDescription": "A wiry man in his fifties with close-cropped grey hair and a deeply lined face, wearing a grease-stained orange jumpsuit; a faded burn scar runs along his left jaw."
       }

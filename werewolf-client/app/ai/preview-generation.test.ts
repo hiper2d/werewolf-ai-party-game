@@ -12,6 +12,7 @@ import {
 } from './preview-generation';
 import { CASTING_SYSTEM_PROMPT, CHARACTER_SHEET_SYSTEM_PROMPT } from './prompts/story-gen-prompts';
 import { GameCastingZodSchema, CharacterSheetBatchZodSchema } from './prompts/zod-schemas';
+import { OpenAIVoiceConfig } from './voice-config/openai-voice-config';
 
 const MALE_VOICES = ['m1', 'm2', 'm3'];
 const FEMALE_VOICES = ['f1', 'f2'];
@@ -123,6 +124,17 @@ describe('assignUniqueVoices', () => {
         assignUniqueVoices(players, voiceConfig);
         expect(FEMALE_VOICES).toContain(players[0].voice);
         expect(MALE_VOICES).toContain(players[1].voice);
+    });
+
+    it('stores a retired OpenAI voice the casting model still knows as its current stand-in', () => {
+        const openai = new OpenAIVoiceConfig();
+        const players: { gender: 'male' | 'female'; voice: string }[] = [
+            { gender: 'male', voice: 'onyx' },
+            { gender: 'female', voice: 'nova' },
+            { gender: 'male', voice: 'fable' },
+        ];
+        assignUniqueVoices(players, openai);
+        expect(players.map(p => p.voice)).toEqual(['cedar', 'marin', 'verse']);
     });
 
     it('reuses voices only once a gender pool is exhausted', () => {

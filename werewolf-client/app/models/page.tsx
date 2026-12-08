@@ -12,15 +12,15 @@ const P = VOICE_MODEL_PRICING;
 const VOICE_SETS = [
     {
         name: VOICE_PROVIDER_DISPLAY_NAMES.openai,
-        blurb: '10 voices that follow style instructions closely. The cheaper set.',
+        blurb: "10 voices that follow style instructions closely, read by OpenAI's realtime voice model.",
         tts: VOICE_MODEL_CONSTANTS.OPENAI_TTS,
-        ttsPrice: `$${P[VOICE_MODEL_CONSTANTS.OPENAI_TTS].pricePerMillionCharacters} per 1M characters`,
+        ttsPrice: `$${P[VOICE_MODEL_CONSTANTS.OPENAI_TTS].textInputPricePerM} per 1M text tokens in, $${P[VOICE_MODEL_CONSTANTS.OPENAI_TTS].audioOutputPricePerM} per 1M audio tokens out (about $0.025 per minute of speech)`,
         stt: VOICE_MODEL_CONSTANTS.OPENAI_STT,
         sttPrice: `$${P[VOICE_MODEL_CONSTANTS.OPENAI_STT].pricePerMinute} per audio minute`,
     },
     {
         name: VOICE_PROVIDER_DISPLAY_NAMES.google,
-        blurb: '30 voices with more natural, expressive speech. Roughly 3-5x the OpenAI price per spoken line.',
+        blurb: '30 voices with natural, expressive speech. The default set.',
         tts: VOICE_MODEL_CONSTANTS.GOOGLE_TTS,
         ttsPrice: `$${P[VOICE_MODEL_CONSTANTS.GOOGLE_TTS].textInputPricePerM} per 1M text tokens in, $${P[VOICE_MODEL_CONSTANTS.GOOGLE_TTS].audioOutputPricePerM} per 1M audio tokens out (about $0.04 per minute of speech)`,
         stt: VOICE_MODEL_CONSTANTS.GOOGLE_STT,
@@ -166,7 +166,7 @@ export default function ModelsPage() {
                         <div className="border border-[var(--line-1)] rounded-[var(--radius-lg)] bg-[var(--bg-0)] px-4 py-3.5">
                             <div className="font-mono text-[11px] tracking-[0.06em] uppercase text-[var(--fg-3)] mb-1.5">Avatars, scenes &amp; illustrations</div>
                             <div className="text-[14px] text-[var(--fg-0)] font-mono">{IMAGE_MODEL_CONSTANTS.AVATARS}</div>
-                            <div className="text-[12.5px] text-[var(--fg-2)] mt-1">~$0.14 per game at creation, plus ~$0.07 per eventful night</div>
+                            <div className="text-[12.5px] text-[var(--fg-2)] mt-1">About $0.05 per picture; a whole game&apos;s pictures come to about $0.13</div>
                         </div>
                         <div className="border border-[var(--line-1)] rounded-[var(--radius-lg)] bg-[var(--bg-0)] px-4 py-3.5">
                             <div className="font-mono text-[11px] tracking-[0.06em] uppercase text-[var(--fg-3)] mb-1.5">Scene briefs</div>

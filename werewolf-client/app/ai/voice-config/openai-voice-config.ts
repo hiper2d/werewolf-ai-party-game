@@ -1,11 +1,14 @@
 import { VoiceConfig, VoiceMetadata, VoiceProvider } from './voice-config';
 
+import { RETIRED_OPENAI_VOICES } from '@hiper2d/ai-agents';
+
 /**
- * OpenAI TTS Voice Metadata
- *
- * OpenAI provides 10 voices for their TTS API:
- * - Male: echo, fable, onyx, ash, ballad
- * - Female: alloy, nova, shimmer, coral, sage
+ * OpenAI voice metadata: the 10 voices of the Realtime API that speaks since ai-agents
+ * 0.47.0 (2026-12-08; gpt-4o-mini-tts shuts down 2027-01-06).
+ * - Male: echo, ash, ballad, verse, cedar
+ * - Female: alloy, shimmer, coral, sage, marin
+ * fable, onyx and nova are gone from the Realtime set; games that stored them are read
+ * as the stand-in the library speaks (verse, cedar, marin), see `getVoiceById`.
  */
 const OPENAI_VOICES: VoiceMetadata[] = [
   // Male voices
@@ -14,19 +17,6 @@ const OPENAI_VOICES: VoiceMetadata[] = [
     gender: 'male',
     description: 'Warm, conversational, and approachable. A friendly everyman voice with a natural, easygoing quality. Good for trustworthy characters, allies, and relatable protagonists.',
     celebrityExamples: ['Chris Pratt', 'Paul Rudd'],
-  },
-  {
-    id: 'fable',
-    gender: 'male',
-    description: 'Expressive and dramatic with a storyteller quality. Slightly theatrical with good range for emotional delivery. Good for narrators, wise characters, or those with secrets.',
-    celebrityExamples: ['Benedict Cumberbatch', 'Tom Hiddleston'],
-  },
-  {
-    id: 'onyx',
-    gender: 'male',
-    description: 'Deep, authoritative, and commanding. A powerful bass voice that projects confidence and gravitas. Good for leaders, villains, or intimidating characters.',
-    celebrityExamples: ['James Earl Jones', 'Idris Elba'],
-    biography: 'Onyx is a seasoned voice actor who specialized in Shakespearean theater before moving into film narration. His voice carries the weight of years on the stage.',
   },
   {
     id: 'ash',
@@ -41,18 +31,25 @@ const OPENAI_VOICES: VoiceMetadata[] = [
     celebrityExamples: ['Tom Holland', 'Timothée Chalamet'],
   },
 
+  {
+    id: 'verse',
+    gender: 'male',
+    description: 'Intense and textured with a gravelly edge. Forceful when pushed, carries suspicion and accusation well. Good for storytellers, zealots, or characters with something to hide.',
+    celebrityExamples: ['Mads Mikkelsen', 'Jared Harris'],
+  },
+  {
+    id: 'cedar',
+    gender: 'male',
+    description: 'Deep, gritty, and commanding. A low, weighty voice with natural authority. Good for leaders, villains, or intimidating characters.',
+    celebrityExamples: ['James Earl Jones', 'Idris Elba'],
+  },
+
   // Female voices
   {
     id: 'alloy',
     gender: 'female',
     description: 'Versatile and balanced with a neutral, pleasant quality. Clear and articulate without being too distinctive. Good for everyday characters or when neutrality is needed.',
     celebrityExamples: ['Scarlett Johansson', 'Emma Stone'],
-  },
-  {
-    id: 'nova',
-    gender: 'female',
-    description: 'Bright, energetic, and youthful. Optimistic and engaging with natural enthusiasm. Good for upbeat characters, helpers, or friendly personalities.',
-    celebrityExamples: ['Anna Kendrick', 'Zendaya'],
   },
   {
     id: 'shimmer',
@@ -72,6 +69,12 @@ const OPENAI_VOICES: VoiceMetadata[] = [
     description: 'Confident and assertive with a sharp, intelligent edge. Direct and no-nonsense. Good for leaders, detectives, or strong-willed characters.',
     celebrityExamples: ['Helen Mirren', 'Judi Dench'],
   },
+  {
+    id: 'marin',
+    gender: 'female',
+    description: 'Smooth, clear, and confident, with a natural, lifelike delivery. Calm on the surface with an edge underneath. Good for protagonists, schemers, or anyone who must sound believable.',
+    celebrityExamples: ['Natalie Portman', 'Rosamund Pike'],
+  },
 ];
 
 export class OpenAIVoiceConfig implements VoiceConfig {
@@ -85,8 +88,10 @@ export class OpenAIVoiceConfig implements VoiceConfig {
     return OPENAI_VOICES.filter((voice) => voice.gender === gender);
   }
 
+  /** A retired id (fable, onyx, nova) answers with the voice it is now spoken in. */
   getVoiceById(id: string): VoiceMetadata | undefined {
-    return OPENAI_VOICES.find((voice) => voice.id === id);
+    const current = RETIRED_OPENAI_VOICES[id] ?? id;
+    return OPENAI_VOICES.find((voice) => voice.id === current);
   }
 
   getPromptDescription(): string {
