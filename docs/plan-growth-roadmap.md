@@ -5,7 +5,8 @@ screen, the starter-game limits; committed, not yet reviewed or deployed). Voice
 helper mode, the report and everything else below are not built. Order agreed with Alex: (1) starter
 games, (2) multiplayer, (3) UI if it still seems worth it, (4) free/paid tiers →
 credits. Track 1 is designed in detail; the others are scoped and point at their own
-plans.
+plans. 2026-12-07: tracks 1 and 2 are built (multiplayer not yet played by two real accounts); retention is next (UI rework, new
+videos, hints): see "Retention read, 2026-12-07" at the end.
 
 ## Why: the numbers (read 2026-11-19/20, own account excluded)
 
@@ -316,6 +317,9 @@ nights. The privacy split is the prerequisite and is worth doing even before the
 
 ## Track 3 — UI (decide later)
 
+**2026-12-07: decided, see "Retention read, 2026-12-07" at the end: a UI rework in Claude
+Design is next, with new videos and better hints.**
+
 No overhaul planned. Two places matter to new players and are in track 1 anyway: the
 `/games/start` cards and the first screen of the game page. Design them in the
 claude.ai/design Phase Controls project (canvas fdd44458…) with the existing themes. Revisit
@@ -587,3 +591,35 @@ Owed before going live:
 3. `scripts/credits.ts backfill-stems --write` (adds `handleStem` to recent accounts so the
    sibling rule sees them).
 4. The guest → account sign-in hand-over is still untested with a real OAuth sign-in.
+
+## Retention read, 2026-12-07: the weekend, and what comes next
+
+The weekend of Saturday 5 and Sunday 6 December (UTC, production; own account and the
+guests made by local development excluded):
+
+- **2 new accounts.** One started as a guest in Indonesia, signed in about 20 minutes later
+  and finished Starship to game over on day 3: the only finished game of the weekend. The
+  other (Frankfurt, played in Russian) played Tavern to night 1's results and left Ninja
+  Academy on day 1.
+- **21 guests, about $0.80 in all (about 4¢ each).** 13 opened a starter game and never
+  typed (11 cost $0.0003, the name screen; 2 under half a cent). 8 played through day 1;
+  6 of them reached night 1 or its results, at 10 to 18¢ each. Stories picked: Tavern 14,
+  Starship 4, Ninja Academy 3. About half played in a language other than English.
+- **Nobody created a form game; nobody paid.** No guest or global guest cap came near.
+
+Alex's reading: the cost side is good. The leak is the first screen, not the money: a guest
+who types usually plays to night 1, and most guests never type.
+
+Next, for retention (Alex, 2026-12-07; this replaces track 3's "decide later"):
+
+1. **Rework the UI in Claude Design** (claude.ai/design), starting with the first screen of a
+   starter game.
+2. **New videos** (the intro video on `/` and `/games/start`, `INTRO_VIDEO` in
+   `app/components/IntroVideo.tsx`).
+3. **Improve the helper hints.** Still written by Alex one step at a time after playing;
+   none are added unasked.
+
+To measure each against the weekend's numbers, these first-minute steps should be counted
+(check `featureEvents` first, add the missing ones as feature events): the role card
+closed, the cinematic intro watched or skipped, the input opened, the first message sent,
+the intro video pressed, and each hint shown, dismissed or switched off.
