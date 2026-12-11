@@ -65,7 +65,7 @@ function tiersFor(limits: FreeTierLimits) {
       featured: true,
       badge: 'No subscription' as string | undefined,
       features: [
-        'The full catalog — every model, including Fable 5.2 and GPT-6.2 Astra',
+        'The full catalog — every model, including Fable 5.2 and GPT-6.3 Astra',
         limits.creditsOn ? 'No game limit and no bot caps' : 'No daily or monthly cap, no game limit, no bot caps',
         'Unlimited portrait rerolls and night replays',
         'Prepaid balance — top up anytime',
