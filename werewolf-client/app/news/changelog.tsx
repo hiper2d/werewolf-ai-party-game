@@ -13,6 +13,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "gpt-6-3-astra", date: "Dec 2026", tags: ["Models"],
+        title: "GPT-6.3 Astra replaces GPT-6.2 Astra",
+        body: (<>OpenAI&apos;s <strong>GPT-6.3 Astra</strong> takes over the Astra slot in the model picker, for bots
+            and the Game Master. It&apos;s the <strong>same price</strong> as 6.2 Astra: $8 per million input tokens
+            and $40 per million output. In our runs it picks a vote in about two seconds and writes an 8-character
+            cast in under five. It stays on the paid tier. Bots already set to Astra switch to 6.3 on their next
+            turn, so existing lobbies need no changes.</>),
+        media: null,
+        links: [{label: "Create a game", href: "/games"}],
+    },
+    {
         id: "minimax-m4-glm-5-4", date: "Dec 2026", tags: ["Models"],
         title: "MiniMax M4 joins the picker, GLM-5.4 replaces GLM-5.3",
         body: (<>Two model updates this week. <strong>MiniMax M4</strong>, MiniMax&apos;s new flagship, is
