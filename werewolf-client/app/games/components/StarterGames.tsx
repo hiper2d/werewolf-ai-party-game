@@ -26,7 +26,7 @@ const LANGUAGE_STORAGE_KEY = 'starterLanguage';
  * the same one click also makes them a guest, they play each story once (no "Start
  * over"), and a game that reaches day 2 asks for a sign-in.
  */
-export default function StarterGames({cards, defaultName, guest = false}: {cards: StarterCard[]; defaultName: string; guest?: boolean}) {
+export default function StarterGames({cards, defaultName, guest = false, backdrop}: {cards: StarterCard[]; defaultName: string; guest?: boolean; backdrop?: React.ReactNode}) {
     const router = useRouter();
     const {update: refreshSession} = useSession();
     const {openLoginDialog} = useLoginDialog();
@@ -141,8 +141,8 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
     const introCard = intro ? cards.find(card => card.id === intro.templateId) : undefined;
 
     return (
-        <div className="w-full">
-            {!(guest && cards.every(card => card.resumeGameId)) && <div className="flex flex-col items-start gap-3 mb-5 md:flex-row md:items-center md:justify-between md:gap-6">
+        <div className={`w-full ${backdrop ? 'relative isolate' : ''}`}>
+            {!(guest && cards.every(card => card.resumeGameId)) && <div className={`flex flex-col items-start gap-3 mb-5 md:flex-row md:items-center md:gap-6 ${backdrop ? '' : 'md:justify-between'}`}>
             <label className="flex items-center gap-3 flex-wrap">
                 <span className="text-[13px] font-medium text-[var(--fg-1)]">Your name</span>
                 <input
@@ -193,6 +193,9 @@ export default function StarterGames({cards, defaultName, guest = false}: {cards
                     Setting the table… your game opens in a moment.
                 </div>
             )}
+
+            {/* The picture behind the cards: it stands on their top edge, which hides its foot. */}
+            {backdrop && <div className="relative h-0 -z-10">{backdrop}</div>}
 
             <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                 {cards.map(card => {

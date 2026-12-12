@@ -1504,3 +1504,28 @@ html {
   .rail-sweep { animation-duration: 3.6s; }
   .rail-pulse { animation: none; }
 }
+
+/* The Host's silhouette behind the landing page's story cards (HostFigure.tsx). The
+   shape is darker than the moon and a shade off the page in every theme: ink on the
+   light bases, a lifted shadow on the dark ones. */
+/* The clip cuts the torso's straight foot at the cards' top edge (it would show in the gaps between cards) and leaves room for the moon's glow. */
+.host-figure { clip-path: inset(-120px -120px 14% -120px); --host-ink: color-mix(in oklch, var(--fg-0) 86%, var(--bg-0)); --host-moon: color-mix(in oklch, var(--accent) 26%, var(--bg-0)); }
+[data-base='dark'] /* The clip cuts the torso's straight foot at the cards' top edge (it would show in the gaps between cards) and leaves room for the moon's glow. */
+.host-figure { clip-path: inset(-120px -120px 14% -120px); --host-ink: color-mix(in oklch, var(--fg-0) 9%, var(--bg-0)); --host-moon: color-mix(in oklch, var(--accent) 38%, var(--bg-0)); }
+.host-figure .host-moon {
+    position: absolute; left: 47%; top: 31%; width: 74%; aspect-ratio: 1; transform: translate(-50%, -50%);
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 32%, color-mix(in oklch, var(--host-moon) 82%, white) 0%, var(--host-moon) 58%, color-mix(in oklch, var(--host-moon) 80%, var(--bg-0)) 100%);
+    box-shadow: 0 0 70px 10px color-mix(in oklch, var(--host-moon) 55%, transparent);
+}
+.host-figure .host-shape {
+    position: absolute; inset: 0; background: var(--host-ink);
+    -webkit-mask: url('/host-silhouette.webp') center / 100% 100% no-repeat;
+    mask: url('/host-silhouette.webp') center / 100% 100% no-repeat;
+}
+.host-figure .host-eye {
+    position: absolute; top: 17.6%; width: 2.6%; height: 0.9%; border-radius: 9999px;
+    background: oklch(80% 0.16 75); box-shadow: 0 0 8px 1px oklch(75% 0.17 70 / 0.8);
+    transform: rotate(14deg);
+}
+.host-figure .host-eye-r { transform: rotate(-14deg); }

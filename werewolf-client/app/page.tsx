@@ -13,6 +13,7 @@ import type { Metadata } from "next";
 import { listStarterGames } from "@/app/api/starter-game-actions";
 import StarterGames from "@/app/games/components/StarterGames";
 import IntroVideo from "@/app/components/IntroVideo";
+import HostFigure from "@/app/components/HostFigure";
 import { isGuestEmail, GUEST_DEFAULT_PLAYER_NAME } from "@/app/utils/guest";
 
 // Title/description come from the root layout; only the canonical is per-route.
@@ -188,13 +189,19 @@ export default async function Home() {
       {/* Ready-made stories: playable right here, with no account */}
       {starterCards.length > 0 && (
         <section id="stories" className="pb-16 sm:pb-[84px] scroll-mt-20">
-          <div className="flex flex-col gap-2 mb-6">
+          <div className="relative z-10 flex flex-col gap-2 mb-6">
+            <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--fg-2)] mb-1">Your host is waiting</div>
             <h2 className="m-0 text-[clamp(26px,3.4vw,34px)] font-bold tracking-[-0.025em] text-[var(--fg-0)]">Play right now</h2>
-            <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] max-w-[62ch]">
+            <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] max-w-[62ch] md:max-w-[52ch]">
               Pick a story and you&apos;re at the table in seconds. No account needed to try them: the cast is waiting, voiced and illustrated.
             </p>
           </div>
-          <StarterGames cards={starterCards} defaultName={GUEST_DEFAULT_PLAYER_NAME} guest />
+          <StarterGames
+            cards={starterCards}
+            defaultName={GUEST_DEFAULT_PLAYER_NAME}
+            guest
+            backdrop={<HostFigure className="absolute right-0 bottom-0 translate-y-[14%] hidden lg:block w-[360px] right-4" />}
+          />
           <IntroVideo className="mt-6" />
         </section>
       )}
