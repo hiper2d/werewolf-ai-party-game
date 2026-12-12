@@ -810,6 +810,25 @@ html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: va
 }
 .stage-banner-scrim { background: linear-gradient(to bottom, rgba(8, 9, 12, 0.72), rgba(8, 9, 12, 0.35) 60%, transparent); }
 
+/* Night on the stage: a cold, dark veil comes down over the scene and the wash (slowly:
+   dusk, not a switch), and the Host's figure fades in on the strip (GameChat). */
+.game-stage-ground::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(14, 22, 58, 0.42), rgba(5, 8, 24, 0.66));
+  opacity: 0; transition: opacity 1.6s ease;
+}
+.stage-night .game-stage-ground::after { opacity: 1; }
+.stage-night-host { animation: stage-host-in 1.6s ease both; }
+/* On the stage the figure is always the dark-ground one, and its glow stays inside the frame. */
+.game-stage .host-figure { --host-ink: color-mix(in oklch, var(--fg-0) 6%, black); --host-moon: color-mix(in oklch, var(--accent) 62%, var(--bg-0)); }
+.host-figure.stage-night-host { clip-path: inset(-48px -48px 14% -48px); }
+.host-figure.stage-night-host .host-moon { box-shadow: 0 0 34px 6px color-mix(in oklch, var(--host-moon) 60%, transparent), 0 0 12px 1px color-mix(in oklch, var(--host-moon) 85%, transparent); }
+@keyframes stage-host-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .game-stage-ground::after { transition: none; }
+  .stage-night-host { animation: none; }
+}
+
 /* ── Ambient phase-reactive fog (design handoff "Option D") ──────────
    Two drifting radial-gradient blobs over the scene backdrop; palette is
    bound to the game phase (cold blue at night, warm amber by day) via the

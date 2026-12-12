@@ -46,6 +46,7 @@ import Link from "next/link";
 import { useUIControls } from '../context/UIControlsContext';
 import { SEND_COOLDOWN_MS } from "@/app/utils/cast";
 import { useTurnAlert } from '../use-turn-alert';
+import HostFigure from "@/app/components/HostFigure";
 
 interface GameChatProps {
     gameId: string;
@@ -2230,6 +2231,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         voteOpen: discussionProgress(game).canVote,
     };
 
+    // The same three states GamePage darkens the stage for.
+    const stageNight = game.gameState === GAME_STATES.NIGHT
+        || game.gameState === GAME_STATES.NIGHT_RESULTS
+        || game.gameState === GAME_STATES.NIGHT_IMPRESSION;
+
     return (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
             <div className="flex items-center justify-between mb-3 pt-2 flex-shrink-0 px-1 lg:px-7 max-[720px]:gap-2 max-[720px]:px-3 max-[720px]:py-[10px]">
@@ -2363,7 +2369,13 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             </div>
             {/* Room for the scene's sharp strip at the top of the stage (GamePage draws it
                 behind the chat; `.stage-banner` in globals.css): the messages start under it. */}
-            {getSceneUrl(game, 'welcome') && <div aria-hidden className="flex-shrink-0 h-[48px] lg:h-[96px]" />}
+            {getSceneUrl(game, 'welcome') && (
+                <div aria-hidden className="relative flex-shrink-0 h-[48px] lg:h-[96px]">
+                    {/* At night the Host sits in at the end of the strip, his moon behind him
+                        (the same figure as the lobby's; the strip's bottom edge hides his foot). */}
+                    {stageNight && <HostFigure className="stage-night-host absolute hidden lg:block w-[112px] right-16 bottom-0 translate-y-[14%]" />}
+                </div>
+            )}
             {!isCurrentDaySelected && (
                 <div className="mb-3 text-xs text-[var(--fg-2)] italic lg:px-7">
                     Viewing Day {selectedDay} history (read-only)

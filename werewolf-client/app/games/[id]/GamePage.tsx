@@ -1761,7 +1761,7 @@ function GamePageContent({
             {/* Center - Chat */}
             {/* No horizontal padding here: GameChat pads its sections itself so
                 the composer strip can span the full column width. */}
-            <div className="game-stage relative isolate flex-1 min-w-0 min-h-0 flex flex-col">
+            <div className={`game-stage ${isNightPhase ? 'stage-night' : ''} relative isolate flex-1 min-w-0 min-h-0 flex flex-col`}>
                 {/* Thematic backdrop behind the CHAT ONLY: the game's welcome
                     scene (when generated) with phase-reactive drifting fog on
                     top; side panels keep the plain background. `isolate` keeps
