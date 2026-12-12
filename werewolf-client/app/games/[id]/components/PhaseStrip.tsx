@@ -102,7 +102,7 @@ function ArcSpinner({ color, size = 13 }: { color: string; size?: number }) {
 // ── Strip chrome ───────────────────────────────────────────────────────────
 
 /** The translucent footer chrome shared by the composer, the rail and the phase bar. */
-export const stripChromeClass = 'flex-shrink-0 z-10 mt-1 border-t border-[var(--line-1)] backdrop-blur-[10px]';
+export const stripChromeClass = 'game-strip flex-shrink-0 z-10 mt-1 border-t border-[var(--line-1)] backdrop-blur-[10px]';
 export const stripChromeStyle: React.CSSProperties = { background: 'color-mix(in oklch, var(--bg-0) 78%, transparent)' };
 
 // ── Loading rail ───────────────────────────────────────────────────────────

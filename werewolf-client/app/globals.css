@@ -10,7 +10,9 @@ html {
 }
 
 /* ── Dark base (full token set; dark-family themes override below) ── */
-[data-base='dark'] {
+/* Also the game's stage on a light theme (`.game-stage`, below the theme blocks). */
+[data-base='dark'],
+[data-base='light'] .game-stage {
   /* Backgrounds */
   --bg-0: #0b0c0f;
   --bg-1: #111317;
@@ -187,7 +189,8 @@ html {
 }
 
 /* ── Chat-Specific Colors ───────────────────────────────────────── */
-[data-base='dark'] {
+[data-base='dark'],
+[data-base='light'] .game-stage {
   --gm-fg: oklch(82% 0.10 155);
   --gm-rail: oklch(60% 0.14 155);
   --gm-bg: color-mix(in oklch, oklch(60% 0.14 155) 8%, var(--bg-2));
@@ -757,6 +760,55 @@ html {
   opacity: 0.4;
   filter: blur(5px) brightness(1.85) saturate(1.2);
 }
+
+/* ── The game's stage (GamePage, the chat column) ────────────────────
+   On a light theme the chat is a DARK stage inside the light page, like a video player:
+   the scenes are dark, moody art, and lifting them to sit on a light page turned them to
+   a grey smudge. The element takes the whole dark token set (the selectors on the two dark
+   base blocks above), so everything inside is the dark design with no code of its own.
+   The accent keeps the page theme's hue, lifted for the dark ground; `--page-accent` is
+   read on <html>, where the theme's own accent is still the one in force. */
+html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: var(--line-2); --page-fg-0: var(--fg-0); --page-fg-2: var(--fg-2); }
+[data-base='light'] .game-stage {
+  color: var(--fg-0);
+  --accent: color-mix(in oklch, var(--page-accent) 62%, white);
+  --accent-soft: color-mix(in oklch, var(--accent) 14%, transparent);
+  --accent-line: color-mix(in oklch, var(--accent) 45%, transparent);
+  --accent-strong: color-mix(in oklch, var(--page-accent) 85%, white);
+  --accent-text: color-mix(in oklch, var(--page-accent) 12%, white);
+  --you-fg: color-mix(in oklch, var(--page-accent) 55%, white);
+}
+[data-base='light'] .game-stage .game-stage-ground { background: var(--bg-0); }
+/* The footer strip spans the whole column (wider than the framed ground on desktop):
+   cut it to the ground's width and round it into the ground's bottom corners. A clip,
+   not a margin, so the composer stays in line with the messages; open upwards for
+   anything that pops up out of the strip. */
+@media (min-width: 1024px) {
+  [data-base='light'] .game-stage .game-strip { clip-path: inset(-100vh 1rem 0 1rem round 0 0 var(--radius-xl) var(--radius-xl)); }
+}
+/* Inside the stage's markup but drawn over the light page (the fixed scroll button). */
+[data-base='light'] .game-stage .stage-outside { --bg-1: var(--page-bg-1); --line-2: var(--page-line-2); --line-3: var(--page-fg-2); --fg-2: var(--page-fg-2); --fg-0: var(--page-fg-0); }
+[data-base='light'] .game-stage .phase-tag-day {
+  background: oklch(80% 0.10 85 / 0.10);
+  border-color: oklch(80% 0.10 85 / 0.35);
+  color: oklch(82% 0.10 85);
+}
+[data-base='light'] .game-stage .game-backdrop-img {
+  opacity: 0.5;
+  filter: blur(5px) brightness(1.25) saturate(1.05);
+}
+[data-base='light'] .game-stage .fogfield .fog,
+[data-base='light'] .game-stage .fogfield .fog + .fog { opacity: 1; }
+[data-base='light'] .game-stage .fogfield .fog + .fog { opacity: 0.7; }
+
+/* The scene's sharp strip at the top of the stage (GamePage): it fades out downwards, and
+   a scrim under the chat header keeps the header's text readable over the picture. */
+.stage-banner {
+  object-position: center 42%;
+  -webkit-mask-image: linear-gradient(to bottom, black 52%, transparent);
+  mask-image: linear-gradient(to bottom, black 52%, transparent);
+}
+.stage-banner-scrim { background: linear-gradient(to bottom, rgba(8, 9, 12, 0.72), rgba(8, 9, 12, 0.35) 60%, transparent); }
 
 /* ── Ambient phase-reactive fog (design handoff "Option D") ──────────
    Two drifting radial-gradient blobs over the scene backdrop; palette is
@@ -1505,27 +1557,40 @@ html {
   .rail-pulse { animation: none; }
 }
 
-/* The Host's silhouette behind the landing page's story cards (HostFigure.tsx). The
-   shape is darker than the moon and a shade off the page in every theme: ink on the
-   light bases, a lifted shadow on the dark ones. */
-/* The clip cuts the torso's straight foot at the cards' top edge (it would show in the gaps between cards) and leaves room for the moon's glow. */
-.host-figure { clip-path: inset(-120px -120px 14% -120px); --host-ink: color-mix(in oklch, var(--fg-0) 86%, var(--bg-0)); --host-moon: color-mix(in oklch, var(--accent) 26%, var(--bg-0)); }
-[data-base='dark'] /* The clip cuts the torso's straight foot at the cards' top edge (it would show in the gaps between cards) and leaves room for the moon's glow. */
-.host-figure { clip-path: inset(-120px -120px 14% -120px); --host-ink: color-mix(in oklch, var(--fg-0) 9%, var(--bg-0)); --host-moon: color-mix(in oklch, var(--accent) 38%, var(--bg-0)); }
+/* The Host's silhouette (HostFigure.tsx): behind the landing page's story cards and in
+   the lobby. The shape is darker than the moon and a shade off the page in every theme:
+   ink on the light bases, a lifted shadow on the dark ones. A pose sets the mask and
+   where the moon and the eyes sit on it. */
+.host-figure { --host-ink: color-mix(in oklch, var(--fg-0) 86%, var(--bg-0)); --host-moon: color-mix(in oklch, var(--accent) 42%, var(--bg-0)); }
+[data-base='dark'] .host-figure { --host-ink: color-mix(in oklch, var(--fg-0) 6%, black); --host-moon: color-mix(in oklch, var(--accent) 62%, var(--bg-0)); }
+/* Seated: the clip cuts the torso's straight foot (the bottom 14%) where the figure meets
+   the edge it sits behind, and leaves room for the moon's glow. */
+.host-seated {
+    aspect-ratio: 1100 / 1042; clip-path: inset(-120px -120px 14% -120px);
+    --host-mask: url('/host-silhouette.webp');
+    --moon-x: 47%; --moon-y: 31%; --moon-w: 74%;
+    --eye-y: 17.6%; --eye-w: 2.6%; --eye-l: 42.3%; --eye-r: 51.5%;
+}
+.host-standing {
+    aspect-ratio: 337 / 1100;
+    --host-mask: url('/host-silhouette-standing.webp');
+    --moon-x: 51%; --moon-y: 13%; --moon-w: 150%;
+    --eye-y: 6.4%; --eye-w: 3.2%; --eye-l: 44.3%; --eye-r: 54.9%;
+}
 .host-figure .host-moon {
-    position: absolute; left: 47%; top: 31%; width: 74%; aspect-ratio: 1; transform: translate(-50%, -50%);
+    position: absolute; left: var(--moon-x); top: var(--moon-y); width: var(--moon-w); aspect-ratio: 1; transform: translate(-50%, -50%);
     border-radius: 9999px;
     background: radial-gradient(circle at 38% 32%, color-mix(in oklch, var(--host-moon) 82%, white) 0%, var(--host-moon) 58%, color-mix(in oklch, var(--host-moon) 80%, var(--bg-0)) 100%);
-    box-shadow: 0 0 70px 10px color-mix(in oklch, var(--host-moon) 55%, transparent);
+    box-shadow: 0 0 120px 28px color-mix(in oklch, var(--host-moon) 60%, transparent), 0 0 28px 2px color-mix(in oklch, var(--host-moon) 85%, transparent);
 }
 .host-figure .host-shape {
     position: absolute; inset: 0; background: var(--host-ink);
-    -webkit-mask: url('/host-silhouette.webp') center / 100% 100% no-repeat;
-    mask: url('/host-silhouette.webp') center / 100% 100% no-repeat;
+    -webkit-mask: var(--host-mask) center / 100% 100% no-repeat;
+    mask: var(--host-mask) center / 100% 100% no-repeat;
 }
 .host-figure .host-eye {
-    position: absolute; top: 17.6%; width: 2.6%; height: 0.9%; border-radius: 9999px;
-    background: oklch(80% 0.16 75); box-shadow: 0 0 8px 1px oklch(75% 0.17 70 / 0.8);
+    position: absolute; top: var(--eye-y); left: var(--eye-l); width: var(--eye-w); aspect-ratio: 3 / 1; border-radius: 9999px;
+    background: oklch(86% 0.17 80); box-shadow: 0 0 10px 3px oklch(76% 0.19 65 / 0.95), 0 0 26px 6px oklch(70% 0.19 55 / 0.45);
     transform: rotate(14deg);
 }
-.host-figure .host-eye-r { transform: rotate(-14deg); }
+.host-figure .host-eye-r { left: var(--eye-r); transform: rotate(-14deg); }

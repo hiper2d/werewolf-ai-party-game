@@ -2361,6 +2361,9 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                     )}
                 </div>
             </div>
+            {/* Room for the scene's sharp strip at the top of the stage (GamePage draws it
+                behind the chat; `.stage-banner` in globals.css): the messages start under it. */}
+            {getSceneUrl(game, 'welcome') && <div aria-hidden className="flex-shrink-0 h-[48px] lg:h-[96px]" />}
             {!isCurrentDaySelected && (
                 <div className="mb-3 text-xs text-[var(--fg-2)] italic lg:px-7">
                     Viewing Day {selectedDay} history (read-only)
@@ -2832,7 +2835,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 <button
                     type="button"
                     onClick={() => messagesContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-                    className="fixed bottom-20 right-6 w-7 h-7 flex items-center justify-center rounded-full bg-[var(--bg-1)] border border-[var(--line-2)] text-[var(--fg-2)] hover:text-[var(--fg-0)] hover:border-[var(--line-3)] shadow-subtle transition-all duration-[120ms] z-20"
+                    className="stage-outside fixed bottom-20 right-6 w-7 h-7 flex items-center justify-center rounded-full bg-[var(--bg-1)] border border-[var(--line-2)] text-[var(--fg-2)] hover:text-[var(--fg-0)] hover:border-[var(--line-3)] shadow-subtle transition-all duration-[120ms] z-20"
                     title="Scroll to top"
                 >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

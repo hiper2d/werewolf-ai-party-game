@@ -1761,7 +1761,7 @@ function GamePageContent({
             {/* Center - Chat */}
             {/* No horizontal padding here: GameChat pads its sections itself so
                 the composer strip can span the full column width. */}
-            <div className="relative isolate flex-1 min-w-0 min-h-0 flex flex-col">
+            <div className="game-stage relative isolate flex-1 min-w-0 min-h-0 flex flex-col">
                 {/* Thematic backdrop behind the CHAT ONLY: the game's welcome
                     scene (when generated) with phase-reactive drifting fog on
                     top; side panels keep the plain background. `isolate` keeps
@@ -1769,7 +1769,7 @@ function GamePageContent({
                     background but below the chat content. */}
                 {/* Inset horizontally on desktop so the image doesn't touch the
                     side panels; rounded to read as a framed stage. */}
-                <div aria-hidden className="absolute inset-y-0 inset-x-0 lg:inset-x-4 -z-10 pointer-events-none overflow-hidden lg:rounded-[var(--radius-xl)]">
+                <div aria-hidden className="game-stage-ground absolute inset-y-0 inset-x-0 lg:inset-x-4 -z-10 pointer-events-none overflow-hidden lg:rounded-[var(--radius-xl)]">
                     {pageBackdropUrl && (
                         <>
                             {/* eslint-disable-next-line @next/next/no-img-element -- authed dynamic route */}
@@ -1782,6 +1782,22 @@ function GamePageContent({
                                 className="absolute inset-0"
                                 style={{background: 'linear-gradient(to bottom, color-mix(in srgb, var(--bg-0) 45%, transparent), transparent 30%, transparent 65%, color-mix(in srgb, var(--bg-0) 55%, transparent))'}}
                             />
+                        </>
+                    )}
+                    {/* The scene itself, sharp, as a strip across the top of the stage (the place
+                        by day, its night view at night), fading down into the blurred wash.
+                        GameChat leaves the room under its header. */}
+                    {pageBackdropUrl && (
+                        <>
+                            {/* eslint-disable-next-line @next/next/no-img-element -- authed dynamic route */}
+                            <img
+                                key={isNightPhase ? 'night' : 'day'}
+                                src={(isNightPhase && getSceneUrl(game, 'night')) || pageBackdropUrl}
+                                alt=""
+                                className="stage-banner absolute top-0 inset-x-0 w-full h-[132px] lg:h-[196px] object-cover"
+                                onError={event => { event.currentTarget.style.display = 'none'; }}
+                            />
+                            <div className="stage-banner-scrim absolute top-0 inset-x-0 h-[72px]" />
                         </>
                     )}
                     <div className={`fogfield ${isNightPhase ? '' : 'fog-day'}`}>

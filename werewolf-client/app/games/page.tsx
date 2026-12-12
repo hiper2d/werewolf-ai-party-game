@@ -16,6 +16,7 @@ import { listPreviewDrafts } from "@/app/api/preview-draft-actions";
 import { PreviewDraftSummary } from "@/app/utils/preview-drafts";
 import RemoveDraft from "@/app/games/components/RemoveDraft";
 import { seatFor } from "@/app/api/game-seats";
+import HostFigure from "@/app/components/HostFigure";
 
 function formatCreationDate(timestamp?: number): string {
     if (!timestamp) return '';
@@ -62,10 +63,23 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
     const resolvedSearchParams = await searchParams;
     const errorCode = resolvedSearchParams?.error;
     const blockedGameId = resolvedSearchParams?.blocked;
+    // The Host (app/components/HostFigure.tsx) is the lobby's backdrop, once per screen:
+    // behind the story cards for a beginner, standing by when there is nothing yet,
+    // otherwise in the header, seated on the top edge of the list.
+    const listOnly = starterCards.length === 0 && (games.length > 0 || drafts.length > 0);
+    const counts = [
+        games.length > 0 ? `${games.length} ${games.length === 1 ? 'game' : 'games'}` : '',
+        drafts.length > 0 ? `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'}` : '',
+    ].filter(Boolean).join(' · ');
     return (
         <div className="flex flex-col h-full overflow-hidden max-w-[1040px] mx-auto w-full">
-            <div className="flex justify-between items-center mb-6 pt-4">
-                <h1 className="text-[20px] font-semibold text-[var(--fg-0)] tracking-[-0.01em]">Game List</h1>
+            <div className={`relative isolate flex justify-between mb-6 pt-4 ${listOnly ? 'items-center sm:items-end sm:min-h-[204px]' : 'items-center'}`}>
+                {/* He stands on the list's top edge (the header's bottom margin below), which hides his foot. */}
+                {listOnly && <HostFigure className="absolute -z-10 hidden sm:block w-[250px] right-[140px] -bottom-[57px]" />}
+                <div className="flex flex-col gap-1">
+                    <h1 className={`m-0 font-semibold text-[var(--fg-0)] tracking-[-0.01em] ${listOnly ? 'text-[20px] sm:text-[24px]' : 'text-[20px]'}`}>Game List</h1>
+                    {listOnly && <span className="hidden sm:block text-[12.5px] text-[var(--fg-2)]">{counts}</span>}
+                </div>
                 <div className="flex items-center gap-3">
                     <Link
                         href="/games/newgame"
@@ -104,7 +118,11 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
                         <Link href="/games/newgame" className="underline underline-offset-2 text-[var(--fg-1)] hover:text-[var(--fg-0)]">create your own game</Link>
                         {' '}with any theme and cast.
                     </p>
-                    <StarterGames cards={starterCards} defaultName={starterDefaultName(session.user?.name)} />
+                    <StarterGames
+                        cards={starterCards}
+                        defaultName={starterDefaultName(session.user?.name)}
+                        backdrop={<HostFigure className="absolute bottom-0 translate-y-[14%] hidden lg:block w-[300px] right-4" />}
+                    />
                     {drafts.length > 0 && (
                         <>
                             <h2 className="m-0 mt-8 mb-3 text-[18px] font-semibold text-[var(--fg-0)]">Drafts</h2>
@@ -119,12 +137,11 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
                     )}
                 </div>
             ) : games.length === 0 && drafts.length === 0 ? (
-                <div className="flex-grow flex items-start justify-center pt-[16vh]">
+                <div className="flex-grow flex items-start justify-center pt-[8vh]">
                     <div className="text-center max-w-[420px] mx-auto px-6">
-                        <div className="mx-auto w-14 h-14 rounded-full grid place-items-center border border-[var(--line-2)] bg-[var(--bg-2)] shadow-[var(--shadow-1)] mb-5">
-                            <svg className="w-6 h-6 text-[var(--fg-1)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
-                            </svg>
+                        {/* The Host waiting, on his feet (the header has him seated): the line is the floor. */}
+                        <div className="relative isolate mx-auto w-[320px] h-[352px] mb-6 border-b border-[var(--line-3)]">
+                            <HostFigure pose="standing" className="absolute -z-10 h-[340px] left-1/2 -translate-x-1/2 bottom-0" />
                         </div>
                         <h2 className="text-[18px] font-semibold text-[var(--fg-0)] mb-2">No games yet</h2>
                         <p className="text-[13.5px] text-[var(--fg-2)] leading-[1.55] mb-6">
@@ -155,6 +172,7 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
                     </div>
                 )}
                 <GameList games={games} userTier={userTier} userEmail={userEmail} />
+                <ListFoot />
             </div>
             )}
         </div>
@@ -162,6 +180,21 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
 }
 
 export default GamePages;
+
+/** Under the last row of the list: the Host on his feet (the header has him seated), and the way to a new game. */
+function ListFoot() {
+    return (
+        <div className="flex flex-col items-center pt-20 pb-10">
+            <div className="relative isolate w-[360px] h-[352px] border-b border-[var(--line-3)]">
+                <HostFigure pose="standing" className="absolute -z-10 h-[340px] left-1/2 -translate-x-1/2 bottom-0" />
+            </div>
+            <p className="m-0 mt-4 text-[12.5px] text-[var(--fg-2)]">
+                That&apos;s every table.{' '}
+                <Link href="/games/newgame" className="underline underline-offset-2 text-[var(--fg-1)] hover:text-[var(--fg-0)]">Create a new game</Link>
+            </p>
+        </div>
+    );
+}
 
 /** Saved previews: a row opens the form with the cast and the story as they were left. */
 function DraftList({drafts}: {drafts: PreviewDraftSummary[]}) {
