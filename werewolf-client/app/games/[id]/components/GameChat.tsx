@@ -7,6 +7,7 @@ import { clampUserText, INPUT_LIMITS, MAX_STT_RECORDING_MS } from "@/app/utils/i
 import { humanPlayerTalkWerewolves } from "@/app/api/night-actions";
 import { GAME_STATES, MessageType, RECIPIENT_ALL, RECIPIENT_WEREWOLVES, RECIPIENT_DOCTOR, RECIPIENT_DETECTIVE, RECIPIENT_MANIAC, GameMessage, Game, GameActionResponse, SystemErrorMessage, BotResponseError, GAME_MASTER, ROLE_CONFIGS, GAME_ROLES, LlmRetryNotice } from "@/app/api/game-models";
 import PlayerAvatar from "@/app/components/PlayerAvatar";
+import { getAvatarGradient } from "@/app/utils/color-utils";
 import ImageLightbox from "@/app/components/ImageLightbox";
 import type { VoiceSelection } from "./CharacterVoicePanel";
 import { clearGameErrorState } from "@/app/api/game-actions";
@@ -395,6 +396,12 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
         );
     }
 
+    // A character's own colour (the one behind their portrait): on their name, as a rail
+    // on their bubble, and as a glow while their line is being read aloud. The Game Master,
+    // the player's own messages and votes keep the colours they already have.
+    const speakerColor = !isGameMaster && !isUserMessage && !isVoteMessage ? getAvatarGradient(message.authorName)[0] : undefined;
+    const isBeingRead = !!message.id && speakingMessageId === message.id;
+
     return (
         <div className={`${isGameMaster ? 'py-1.5' : 'mb-2'} group`}>
             <div className="flex gap-2.5">
@@ -413,10 +420,13 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
             <div className="flex items-center justify-between mb-1">
                 {/* pl-2 clears the avatar's 6px overflow into this column */}
                 <div className="flex items-center gap-2 pl-2">
-                    <span className={`text-[12px] font-semibold ${
-                        isGameMaster ? 'text-[var(--gm-fg)]' :
-                        isUserMessage ? 'text-[var(--you-fg)]' : 'text-[var(--fg-0)]'
-                    }`}>
+                    <span
+                        className={`text-[12px] font-semibold ${
+                            isGameMaster ? 'text-[var(--gm-fg)]' :
+                            isUserMessage ? 'text-[var(--you-fg)]' : 'text-[var(--fg-0)]'
+                        }`}
+                        style={speakerColor ? {color: `color-mix(in oklch, ${speakerColor} 62%, var(--fg-0))`} : undefined}
+                    >
                         {message.authorName}
                     </span>
                     {message.cost !== undefined && message.cost > 0 && (
@@ -514,8 +524,13 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
             <span className={`inline-block px-3.5 py-2.5 text-[13.5px] leading-[1.55] rounded-[var(--radius-lg)] border transition-colors duration-[120ms] ${
                 isGameMaster ? 'bg-[var(--gm-bg)] border-[var(--gm-border)] pl-4 border-l-[3px] border-l-[var(--gm-rail)]' :
                 isVoteMessage ? 'bg-[var(--bg-2)] border-[var(--line-1)] pl-4 border-l-[3px] border-l-[var(--werewolf-fg)]' :
-                isUserMessage ? 'bg-[var(--accent-soft)] border-[var(--accent-line)] pl-4 border-l-[3px] border-l-[var(--accent)]' : 'bg-[var(--bg-2)] border-[var(--line-1)] hover:border-[var(--line-2)]'
-            } ${suspect ? 'outline outline-2 outline-[var(--danger)]' : ''} text-[var(--fg-0)]`}>
+                isUserMessage ? 'bg-[var(--accent-soft)] border-[var(--accent-line)] pl-4 border-l-[3px] border-l-[var(--accent)]' : 'bg-[var(--bg-2)] border-[var(--line-1)] hover:border-[var(--line-2)] pl-4 border-l-[3px]'
+            } ${suspect ? 'outline outline-2 outline-[var(--danger)]' : ''} text-[var(--fg-0)] transition-shadow duration-300`}
+                style={{
+                    ...(speakerColor ? {borderLeftColor: speakerColor} : {}),
+                    ...(isBeingRead ? {boxShadow: `0 0 0 1px ${speakerColor ?? 'var(--accent)'}, 0 0 22px -4px ${speakerColor ?? 'var(--accent)'}`} : {}),
+                }}
+            >
                 {(() => {
                     // Day-elimination memorial: the dead player's avatar greyed out
                     // above the GM's text. Keyed on the stable template from
