@@ -112,15 +112,18 @@ export default async function Home() {
   // visitor, and shows the ready-made stories either of them can play without signing in.
   const hasAccount = !!session?.user?.email && !isGuestEmail(session.user.email);
   const starterCards = hasAccount ? [] : await listStarterGames().catch(() => []);
+  // A visitor who can play right here gets a shorter hero, so the stories (and the Host
+  // behind them) start on the first screen instead of a full screen down.
+  const compact = !hasAccount && starterCards.length > 0;
   const limits = await getFreeTierLimits();
   const tiers = tiersFor(limits);
 
   return (
     <div className="w-full max-w-[1040px] mx-auto px-4 sm:px-7 flex flex-col">
       {/* Hero */}
-      <section className="pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]">
-        <div className="flex flex-col items-center text-center gap-[30px]">
-          <div className="logo-backdrop relative w-[200px] h-[200px] rounded-full flex-shrink-0">
+      <section className={compact ? 'pt-8 pb-12 sm:pt-9 sm:pb-[84px]' : 'pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]'}>
+        <div className={`flex flex-col items-center text-center ${compact ? 'gap-5' : 'gap-[30px]'}`}>
+          <div className={`logo-backdrop relative rounded-full flex-shrink-0 ${compact ? 'w-[104px] h-[104px]' : 'w-[200px] h-[200px]'}`}>
             <Image
               src="/werewolf-ai-logo-2.png"
               alt="Werewolf AI"
@@ -130,21 +133,21 @@ export default async function Home() {
             />
           </div>
 
-          <div className="flex flex-col items-center gap-[22px]">
+          <div className={`flex flex-col items-center ${compact ? 'gap-4' : 'gap-[22px]'}`}>
             <span className="font-mono text-[11px] tracking-[0.16em] uppercase text-[var(--fg-2)] inline-flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent-line)]" />
               Social deduction · vs. AI
             </span>
 
-            <h1 className="m-0 font-bold tracking-[-0.035em] leading-none text-[clamp(52px,8vw,92px)] text-[var(--fg-0)]">
+            <h1 className={`m-0 font-bold tracking-[-0.035em] leading-none text-[var(--fg-0)] ${compact ? 'text-[clamp(44px,6vw,64px)]' : 'text-[clamp(52px,8vw,92px)]'}`}>
               Werewolf <span className="text-[var(--fg-3)]">AI</span>
             </h1>
 
-            <p className="m-0 text-[clamp(19px,2.4vw,24px)] font-normal text-[var(--fg-1)] leading-[1.4] tracking-[-0.01em] max-w-[30ch] [text-wrap:balance]">
+            <p className={`m-0 font-normal text-[var(--fg-1)] leading-[1.4] tracking-[-0.01em] [text-wrap:balance] ${compact ? 'text-[clamp(17px,2vw,20px)] max-w-[30ch] md:max-w-none' : 'text-[clamp(19px,2.4vw,24px)] max-w-[30ch]'}`}>
               The ultimate social deduction game where you play against the world&apos;s best AI models.
             </p>
 
-            <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.65] max-w-[62ch] [text-wrap:pretty]">
+            <p className={`m-0 text-[var(--fg-2)] [text-wrap:pretty] ${compact ? 'text-[14px] leading-[1.6] max-w-[92ch]' : 'text-[15px] leading-[1.65] max-w-[62ch]'}`}>
               Put <strong className="text-[var(--fg-1)] font-medium">Claude</strong>, <strong className="text-[var(--fg-1)] font-medium">GPT</strong>, <strong className="text-[var(--fg-1)] font-medium">Gemini</strong>, <strong className="text-[var(--fg-1)] font-medium">Meta Muse</strong>, <strong className="text-[var(--fg-1)] font-medium">Grok</strong>, <strong className="text-[var(--fg-1)] font-medium">DeepSeek</strong>, <strong className="text-[var(--fg-1)] font-medium">GLM</strong>, <strong className="text-[var(--fg-1)] font-medium">MiniMax</strong>, <strong className="text-[var(--fg-1)] font-medium">Qwen</strong>, <strong className="text-[var(--fg-1)] font-medium">Mistral</strong>, <strong className="text-[var(--fg-1)] font-medium">Kimi</strong>, and <strong className="text-[var(--fg-1)] font-medium">Fugu</strong> at the same table. Each bot has its own personality, goals, and strategy. You&apos;re the only human — can you outsmart them all?
             </p>
 
