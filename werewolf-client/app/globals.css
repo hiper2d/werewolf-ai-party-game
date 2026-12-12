@@ -822,6 +822,8 @@ html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: va
 /* On the stage the figure is always the dark-ground one, and its glow stays inside the frame. */
 .game-stage .host-figure { --host-ink: color-mix(in oklch, var(--fg-0) 6%, black); --host-moon: color-mix(in oklch, var(--accent) 62%, var(--bg-0)); }
 .host-figure.stage-night-host { clip-path: inset(-48px -48px 14% -48px); }
+/* `host-glow-sm`: the same short glow for a figure in a narrow panel (the queue panel). */
+.host-figure.host-glow-sm .host-moon,
 .host-figure.stage-night-host .host-moon { box-shadow: 0 0 34px 6px color-mix(in oklch, var(--host-moon) 60%, transparent), 0 0 12px 1px color-mix(in oklch, var(--host-moon) 85%, transparent); }
 @keyframes stage-host-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
@@ -1596,6 +1598,14 @@ html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: va
     --moon-x: 51%; --moon-y: 13%; --moon-w: 150%;
     --eye-y: 6.4%; --eye-w: 3.2%; --eye-l: 44.3%; --eye-r: 54.9%;
 }
+.host-side {
+    aspect-ratio: 418 / 1100;
+    --host-mask: url('/host-silhouette-side.webp');
+    --moon-x: 54%; --moon-y: 10.5%; --moon-w: 118%;
+    --eye-y: 8.2%; --eye-w: 2.8%; --eye-l: 44.6%;
+}
+.host-side .host-eye { transform: rotate(-16deg); }
+.host-side .host-eye-r { display: none; }
 .host-figure .host-moon {
     position: absolute; left: var(--moon-x); top: var(--moon-y); width: var(--moon-w); aspect-ratio: 1; transform: translate(-50%, -50%);
     border-radius: 9999px;

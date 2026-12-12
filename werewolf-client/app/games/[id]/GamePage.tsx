@@ -1,5 +1,6 @@
 'use client';
 
+import HostFigure, { pickStandingPose } from "@/app/components/HostFigure";
 import { providerDisplayName } from "@/app/api/provider-blocks";
 import { isGuestEmail } from "@/app/utils/guest";
 import { useLoginDialog } from "@/app/providers/LoginDialogProvider";
@@ -1567,6 +1568,14 @@ function GamePageContent({
         </>
     );
 
+    // The Host stands by in the queue panel (the lobby's figure; the line is the floor): one
+    // of his two standing pictures, the same one for a whole day of a game.
+    const queueHost = (
+        <div aria-hidden className="relative isolate mx-auto mb-4 w-[190px] h-[236px] border-b border-[var(--line-2)]">
+            <HostFigure pose={pickStandingPose(`${game.id}:${game.currentDay}`)} className="host-glow-sm absolute -z-10 h-[224px] left-1/2 -translate-x-1/2 bottom-0" />
+        </div>
+    );
+
     // Right panel content (queue info only, no game controls since those moved to chat)
     const rightPanelContent = (
         // Design: queue body scrolls, action buttons live in a footer pinned to
@@ -1609,11 +1618,7 @@ function GamePageContent({
                 </ul>
             ) : (
                 <div className="text-center py-8">
-                    <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-[var(--bg-2)] border border-[var(--line-2)] flex items-center justify-center text-[var(--fg-3)]">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="3"/><path d="M7 11V8a5 5 0 0 1 10 0v3"/>
-                        </svg>
-                    </div>
+                    {queueHost}
                     <p className="text-[13px] font-medium text-[var(--fg-1)] mb-1">Auto-discussion paused</p>
                     <p className="text-[12px] italic text-[var(--fg-2)]">Bots respond after you speak</p>
                 </div>
@@ -1640,6 +1645,9 @@ function GamePageContent({
                     </div>
                 );
             })()}
+
+            {/* With speakers queued he stays, under the list, unless the list needs the room. */}
+            {queueInfo.items.length > 0 && queueInfo.items.length <= 5 && <div className="pt-10">{queueHost}</div>}
 
             </div>{/* end scrollable queue body */}
 
