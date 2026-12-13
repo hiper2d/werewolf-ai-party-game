@@ -97,7 +97,8 @@ html {
    the neutral-cool light look turned down — page at ~91% lightness, cards at
    ~95%, no pure white anywhere, borders a step darker so panels still
    separate. It replaced the original glare-white Light. */
-[data-base='light'] {
+[data-base='light'],
+[data-base='light'] .game-stage .stage-paper {
   background-color: #e7e9ec;
 
   /* Backgrounds */
@@ -219,7 +220,8 @@ html {
   --cine-panel-shadow: 0 30px 70px -30px rgba(0,0,0,0.85);
 }
 
-[data-base='light'] {
+[data-base='light'],
+[data-base='light'] .game-stage .stage-paper {
   --gm-fg: oklch(40% 0.12 155);
   --gm-rail: oklch(50% 0.14 155);
   --gm-bg: #dfe6e1;
@@ -351,7 +353,8 @@ html {
 
 /* Candlelight — light · warm. Parchment alternative to the clinical Light
    theme: folk-tale, storybook, daytime village. */
-[data-theme='candlelight'] {
+[data-theme='candlelight'],
+[data-theme='candlelight'] .game-stage .stage-paper {
   background-color: #f2ece0;
   --bg-0: #f2ece0;
   --bg-1: #fbf7ef;
@@ -402,7 +405,8 @@ html {
 /* Linen — light · neutral-warm. Same luminance as Overcast but with a slight
    warm cast: the greys carry a little yellow, so the screen reads as paper
    rather than a dimmed monitor. Keeps the blue accent. */
-[data-theme='linen'] {
+[data-theme='linen'],
+[data-theme='linen'] .game-stage .stage-paper {
   background-color: #e9e4da;
   --bg-0: #e9e4da;
   --bg-1: #f4f0e8;
@@ -453,7 +457,8 @@ html {
 /* Dusk — light · cool, the furthest step: a true mid-grey light theme at
    ~85% lightness with deeper ink and a stronger accent. Comfortable in a dim
    room, but visibly "grey UI" rather than white. */
-[data-theme='dusk'] {
+[data-theme='dusk'],
+[data-theme='dusk'] .game-stage .stage-paper {
   background-color: #d3d6dc;
   --bg-0: #d3d6dc;
   --bg-1: #dfe2e7;
@@ -787,6 +792,9 @@ html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: va
   [data-base='light'] .game-stage .game-strip { clip-path: inset(-100vh 1rem 0 1rem round 0 0 var(--radius-xl) var(--radius-xl)); }
 }
 /* Inside the stage's markup but drawn over the light page (the fixed scroll button). */
+/* `stage-paper`: a message bubble on the dark stage of a light theme takes the page's own
+   LIGHT token set back (the light base blocks and the three light theme blocks also select
+   it), so messages read as light cards on the dark stage. */
 [data-base='light'] .game-stage .stage-outside { --bg-1: var(--page-bg-1); --line-2: var(--page-line-2); --line-3: var(--page-fg-2); --fg-2: var(--page-fg-2); --fg-0: var(--page-fg-0); }
 [data-base='light'] .game-stage .phase-tag-day {
   background: oklch(80% 0.10 85 / 0.10);
