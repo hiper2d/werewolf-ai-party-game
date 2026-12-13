@@ -193,8 +193,13 @@ export default async function Home() {
       {starterCards.length > 0 && (
         <section id="stories" className="pb-16 sm:pb-[84px] scroll-mt-20">
           <div className="relative z-10 flex flex-col gap-2 mb-6">
-            <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--fg-2)] mb-1">Your host is waiting</div>
-            <h2 className="m-0 text-[clamp(26px,3.4vw,34px)] font-bold tracking-[-0.025em] text-[var(--fg-0)]">Play right now</h2>
+            {/* Below wide screens the Host sits here, behind the heading's rule (behind the cards he
+                would cover the name and language fields). */}
+            <div className="relative isolate flex flex-col gap-2 pb-3 border-b border-[var(--line-2)] lg:pb-0 lg:border-0">
+              <HostFigure className="host-glow-sm absolute -z-10 lg:hidden w-[136px] sm:w-[168px] right-2 bottom-0 translate-y-[14%]" />
+              <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--fg-2)] mb-1">Your host is waiting</div>
+              <h2 className="m-0 text-[clamp(26px,3.4vw,34px)] font-bold tracking-[-0.025em] text-[var(--fg-0)]">Play right now</h2>
+            </div>
             <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] max-w-[62ch] md:max-w-[52ch]">
               Pick a story and you&apos;re at the table in seconds. No account needed to try them: the cast is waiting, voiced and illustrated.
             </p>
