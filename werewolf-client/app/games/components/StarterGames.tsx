@@ -1,6 +1,7 @@
 'use client';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {useRouter} from 'next/navigation';
 import {useSession} from 'next-auth/react';
 import {useLoginDialog} from '@/app/providers/LoginDialogProvider';
@@ -266,7 +267,8 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                 </div>
             )}
 
-            {intro && introCard && (
+            {/* On the body, not here: a parent that clips or fades (the lobby's sliding section) would cut this full-screen card to its own box. */}
+            {intro && introCard && typeof document !== 'undefined' && createPortal(
                 <RoleCard
                     role={GAME_ROLES.VILLAGER}
                     own
@@ -276,7 +278,8 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     actionLabel={!intro.begun ? 'Begin' : intro.gameId ? 'Opening…' : 'Setting the table…'}
                     actionDisabled={intro.begun === true}
                     onClose={() => setIntro(current => current ? {...current, begun: true} : current)}
-                />
+                />,
+                document.body,
             )}
 
             {startingId && !intro && (
