@@ -215,10 +215,11 @@ export default async function Home() {
         </section>
       )}
 
-      {/* With no story cards (a signed-in account) the Host sits behind the next panel's top edge. */}
+      {/* With no story cards (a signed-in account) the Host sits behind the next panel's top edge:
+          right of the buttons on wide screens, centred under them where there is no room. */}
       {starterCards.length === 0 && (
         <div className="relative h-0">
-          <HostFigure className="host-glow-sm absolute w-[132px] right-3 sm:w-[180px] sm:right-6 lg:w-[200px] lg:right-0 bottom-0 translate-y-[14%]" />
+          <HostFigure className="host-glow-sm absolute w-[132px] sm:w-[180px] lg:w-[200px] left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-0 bottom-0 translate-y-[14%]" />
         </div>
       )}
 
