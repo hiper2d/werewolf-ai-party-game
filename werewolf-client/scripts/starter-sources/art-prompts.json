@@ -1,0 +1,43 @@
+{
+  "readme": [
+    "Story pictures for the six story templates of the Werewolf game: ONE image per story, six in all.",
+    "Each is the picture on the story's card in the lobby and the backdrop of games made from that story.",
+    "Prompt = the story's `subject` + ' Style: ' + `style`. One shared style so the six cards read as a set; change `style` once to change them all.",
+    "Aspect 3:2, horizontal, at least 1536 px wide. The card crops it to 16:9 and the game shows a wide band of it, so keep what matters in the middle band, nothing important at the very top or bottom.",
+    "No text, letters, signs with readable words, borders, frames or watermarks. No single close-up hero figure: people are small, in groups, part of the place.",
+    "Save as PNG or JPEG named <id>.png, for example fog-harbor.png."
+  ],
+  "style": "cinematic painterly concept art, dramatic moody lighting, rich atmosphere, fine detail, slightly desaturated palette with one warm light source",
+  "stories": [
+    {
+      "id": "tavern",
+      "title": "The Last Lantern",
+      "subject": "Inside a medieval fantasy roadside tavern at night while a violent storm rages outside: heavy timber beams, a stone hearth with a low fire, rain lashing the leaded windows, the door barred from inside, one lantern hanging over long wooden tables where a dozen travellers (humans, a dwarf, an elf) sit in wary groups watching one another. Wide interior shot."
+    },
+    {
+      "id": "starship",
+      "title": "Meridian Is Off Course",
+      "subject": "The common deck of a deep-space colony ship, crew woken early from cryosleep: a wide viewport showing unfamiliar stars, cold blue emergency lighting, banks of worn consoles with warning lights, open cryo pods venting mist, a small crew in grey jumpsuits standing apart in tense groups. Wide interior shot."
+    },
+    {
+      "id": "ninja-academy",
+      "title": "Night at Moonshade Academy",
+      "subject": "A hidden mountain ninja academy in feudal Japan on the night before graduation trials: tiered pagoda halls and a lantern-lit training courtyard behind a great sealed gate, pine forest and misty peaks all around, a huge full moon, small figures of students gathered in the courtyard. Wide establishing shot from above the gate."
+    },
+    {
+      "id": "frontier-town",
+      "title": "Dry Creek Is Cut Off",
+      "subject": "Main street of a small 1870s American frontier town at dusk after a spring flood: wooden false-front buildings, a saloon with lit lamps, a sheriff's office, a muddy rutted street, a broken telegraph pole with its wire trailing, a washed-out bridge and brown floodwater at the edge of town, a lone dead hanging tree on the rise beyond, a few townsfolk talking in small wary groups. Wide establishing shot."
+    },
+    {
+      "id": "becalmed-ship",
+      "title": "The Marigold Lies Becalmed",
+      "subject": "The deck of an early 1700s pirate brig becalmed on a glassy, perfectly flat sea under a merciless sun: slack sails hanging dead from the yards, nearly empty water casks, coiled ropes, a cannon, the ship's wheel, an open cabin door, the crew gathered in tense knots on deck. Wide shot from the quarterdeck looking forward."
+    },
+    {
+      "id": "fog-harbor",
+      "title": "Fog over Graywater",
+      "subject": "A small New England fishing town in 1926 on a grey evening of thick fog: a weathered shingled tavern on the pier with lit windows, fishing boats lashed to the dock, lobster traps and nets, wet planks, a dark unlit lighthouse on the rocky point fading into the fog, a few townsfolk in oilskins and flat caps talking in low voices. Wide establishing shot."
+    }
+  ]
+}
