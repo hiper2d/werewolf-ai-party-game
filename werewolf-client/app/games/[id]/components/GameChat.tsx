@@ -396,7 +396,7 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
         );
     }
 
-    // A character's own colour (the one behind their portrait): on their name, as a rail
+    // A character's own colour (the one behind their portrait): as a rail
     // on their bubble, and as a glow while their line is being read aloud. The Game Master,
     // the player's own messages and votes keep the colours they already have.
     const speakerColor = !isGameMaster && !isUserMessage && !isVoteMessage ? getAvatarGradient(message.authorName)[0] : undefined;
@@ -420,12 +420,13 @@ function GameMessageItem({ message, gameId, onDeleteAfter, onDeleteAfterExcludin
             <div className="flex items-center justify-between mb-1">
                 {/* pl-2 clears the avatar's 6px overflow into this column */}
                 <div className="flex items-center gap-2 pl-2">
+                    {/* Names sit on the scene picture: one light colour with a dark edge, readable on
+                        any picture. A character's own colour is on the bubble's rail, not the name. */}
                     <span
-                        className={`text-[12px] font-semibold ${
+                        className={`text-[12px] font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.85),0_0_6px_rgb(0_0_0/0.6)] ${
                             isGameMaster ? 'text-[var(--gm-fg)]' :
                             isUserMessage ? 'text-[var(--you-fg)]' : 'text-[var(--fg-0)]'
                         }`}
-                        style={speakerColor ? {color: `color-mix(in oklch, ${speakerColor} 62%, var(--fg-0))`} : undefined}
                     >
                         {message.authorName}
                     </span>
