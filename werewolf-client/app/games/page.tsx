@@ -4,12 +4,14 @@ import RemoveGame from "@/app/games/components/RemoveGame";
 import { SceneThumbnail } from "@/app/games/components/GameThumbnail";
 import { getSceneUrl } from "@/app/utils/avatar-utils";
 import {redirect} from "next/navigation";
+import {cookies} from "next/headers";
 import {Game} from "@/app/api/game-models";
 import { auth } from "@/auth";
-import { getUser, getUserTier } from "@/app/api/user-actions";
+import { getUserTier } from "@/app/api/user-actions";
 import { listStarterGames } from "@/app/api/starter-game-actions";
 import StarterGames from "@/app/games/components/StarterGames";
-import { starterDefaultName } from "@/app/utils/starter-games";
+import { LOBBY_STORIES_COOKIE, starterDefaultName } from "@/app/utils/starter-games";
+import StoriesToggle from "@/app/games/components/StoriesToggle";
 import { isGuestEmail } from "@/app/utils/guest";
 import { canOpenGameOnTier } from "@/app/utils/tier-access";
 import { listPreviewDrafts } from "@/app/api/preview-draft-actions";
@@ -50,14 +52,13 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
 
     const userTier = await getUserTier(userEmail);
     const games: Game[] = await getAllGames(userEmail);
-    // Ready-made first games (app/utils/starter-games.ts) are for beginners: once the player
-    // has created a game with the form they are gone from the lobby, and the games started
-    // from them stay in the list like any other. The mark is on the account (`madeOwnGame`,
-    // set by createGame); a form game still in the list counts too, for accounts older than
-    // the mark. A failed read must not take the list down.
-    const madeOwnGame = games.some(game => !game.starterTemplateId && game.ownerEmail === userEmail)
-        || await getUser(userEmail).then(user => user.madeOwnGame === true).catch(() => false);
-    const starterCards = madeOwnGame ? [] : await listStarterGames().catch(() => []);
+    // The ready-made stories (app/utils/starter-games.ts) sit above the list for every
+    // account, until the player hides them (a cookie, StoriesToggle): then the header
+    // carries the button that brings them back. Until 2026-12-13 they left the lobby for
+    // good once the player had created a game with the form. A failed read must not take
+    // the list down.
+    const storiesHidden = (await cookies()).get(LOBBY_STORIES_COOKIE)?.value === 'hidden';
+    const starterCards = storiesHidden ? [] : await listStarterGames().catch(() => []);
     // Previews generated on the form and not yet made into games (app/utils/preview-drafts.ts).
     const drafts = await listPreviewDrafts().catch(() => []);
     const resolvedSearchParams = await searchParams;
@@ -81,6 +82,12 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
                     {listOnly && <span className="hidden sm:block text-[12.5px] text-[var(--fg-2)]">{counts}</span>}
                 </div>
                 <div className="flex items-center gap-3">
+                    {storiesHidden && (
+                        <StoriesToggle
+                            hidden
+                            className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-1)] border border-[var(--line-2)] hover:border-[var(--line-3)] hover:text-[var(--fg-0)] disabled:opacity-60 transition-all duration-[120ms]"
+                        />
+                    )}
                     <Link
                         href="/games/newgame"
                         className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 transition-all duration-[120ms]"
@@ -108,9 +115,15 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
             {starterCards.length > 0 ? (
                 <div className="flex-grow overflow-auto">
                     {/* A card opens the player's unfinished game from that story, or deals a new one. */}
-                    <h2 className="m-0 text-[18px] font-semibold text-[var(--fg-0)] mb-1">
-                        {games.length === 0 ? 'Play your first game' : 'Ready-made stories'}
-                    </h2>
+                    <div className="flex items-baseline justify-between gap-4 mb-1">
+                        <h2 className="m-0 text-[18px] font-semibold text-[var(--fg-0)]">
+                            {games.length === 0 ? 'Play your first game' : 'Ready-made stories'}
+                        </h2>
+                        <StoriesToggle
+                            hidden={false}
+                            className="text-[12px] text-[var(--fg-2)] underline underline-offset-2 hover:text-[var(--fg-0)] disabled:opacity-60 transition-colors duration-[120ms]"
+                        />
+                    </div>
                     <p className="m-0 text-[13.5px] text-[var(--fg-2)] leading-[1.55] mb-5 max-w-[620px]">
                         {games.length === 0
                             ? <>Pick a story and you&apos;re at the table in seconds, with AI players who think they&apos;re human. Can you spot the werewolves before they get you? Or{' '}</>

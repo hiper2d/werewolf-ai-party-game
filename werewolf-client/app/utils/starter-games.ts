@@ -224,6 +224,9 @@ export function starterCardLanguages(template: Pick<StarterTemplate, 'language' 
  * template must not depend on the size: no count of wolves in the opening story, no Maniac,
  * and none of the first 7 (or 9) characters naming a later one (the snapshot script checks).
  */
+/** The lobby's stories row is hidden while this cookie says `hidden` (StoriesToggle; read by app/games/page.tsx). */
+export const LOBBY_STORIES_COOKIE = 'lobbyStories';
+
 export const STARTER_SIZES = [8, 10, 12] as const;
 export const GUEST_STARTER_SIZE = 8;
 
