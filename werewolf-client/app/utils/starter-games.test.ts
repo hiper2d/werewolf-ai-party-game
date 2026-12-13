@@ -16,6 +16,8 @@ import {
     STARTER_STORY_CLIP,
     parseStarterSceneDocId,
     pickStarterPortraitRound,
+    pickStarterPicture,
+    starterPictureDocId,
     pruneStyleSets,
     starterSceneDocId,
     renameHumanAvatarKey,
@@ -174,6 +176,25 @@ describe('starter limits', () => {
     it('refuse rewinds and redraws in a starter game', () => {
         expect(() => assertNoStarterRewind(starter)).toThrow(/starter game/);
         expect(() => assertNoStarterRedraw(starter)).toThrow(/starter game/);
+    });
+});
+
+describe('story pictures', () => {
+    it('deals one of the pictures, numbered from 1', () => {
+        expect(pickStarterPicture(4, () => 0)).toBe(1);
+        expect(pickStarterPicture(4, () => 0.5)).toBe(3);
+        expect(pickStarterPicture(4, () => 0.999)).toBe(4);
+        expect(pickStarterPicture(1, () => 0.7)).toBe(1);
+    });
+
+    it('deals none when the template has none', () => {
+        expect(pickStarterPicture(undefined)).toBeUndefined();
+        expect(pickStarterPicture(0)).toBeUndefined();
+    });
+
+    it('keeps its docs apart from the style scenes', () => {
+        expect(starterPictureDocId('scene-welcome', 2)).toBe('story-scene-welcome__2');
+        expect(parseStarterSceneDocId(starterPictureDocId('scene-night', 2))).toBeNull();
     });
 });
 

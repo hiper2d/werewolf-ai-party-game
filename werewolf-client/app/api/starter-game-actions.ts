@@ -43,6 +43,8 @@ import {
     starterTextFor,
     starterAvatarDocId,
     starterSceneDocId,
+    starterPictureDocId,
+    pickStarterPicture,
     starterSizeFor,
     starterSizes,
     starterTable,
@@ -404,12 +406,18 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
     const readImages = async (refs: firestore.DocumentReference[]) =>
         refs.length === 0 ? [] : (await db!.getAll(...refs)).map(snap => (snap.data()?.data ? snap.data()! : undefined));
 
-    // First choice: the picked round's candidate and the picked style's scenes.
+    // A template with story pictures deals ONE of them as the game's welcome and night scene,
+    // whatever the portrait style.
+    const storyPicture = pickStarterPicture(template.storyPictures);
+    // First choice: the picked round's candidate and the story picture (else the picked
+    // style's scenes).
     const firstChoice = await readImages([
         ...portraitKeys.map(key => portraitRound !== undefined && template.avatarVariants?.[key]
             ? candidatesCol.doc(avatarVariantKey(key, portraitRound))
             : avatarsCol.doc(key)),
-        ...sceneKeys.map(key => styleSet ? avatarsCol.doc(starterSceneDocId(key, portraitRound!)) : avatarsCol.doc(key)),
+        ...sceneKeys.map(key => storyPicture !== undefined
+            ? avatarsCol.doc(starterPictureDocId(key, storyPicture))
+            : styleSet ? avatarsCol.doc(starterSceneDocId(key, portraitRound!)) : avatarsCol.doc(key)),
     ]);
     // Fallback for anything missing: what the template itself shows under the plain key.
     const allKeys = [...portraitKeys, ...sceneKeys];

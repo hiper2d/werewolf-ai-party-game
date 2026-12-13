@@ -87,6 +87,15 @@ export interface StarterTemplate {
      */
     styleSets?: Record<string, StarterStyleSet>;
     /**
+     * How many STORY PICTURES the template has: establishing shots made outside the app and
+     * brought in by scripts/import-starter-pictures.ts, numbered from 1
+     * (`story-scene-welcome__{n}`, with a night version `story-scene-night__{n}`). A new game
+     * gets ONE at random as its welcome and night scene, whatever portrait style it is dealt;
+     * picture 1 is also the card picture (`scene-welcome`). Absent or 0: the scenes come
+     * from the dealt art style, as before.
+     */
+    storyPictures?: number;
+    /**
      * Pre-recorded voice clips, by clip key (STARTER_STORY_CLIP for the opening story, a
      * bot's name for its introduction): the audio is in `starterGames/{id}/audio/{key}`,
      * recorded once by scripts/record-starter-voices.ts. A game plays the clip instead of
@@ -443,6 +452,17 @@ export function pickStarterPortraitRound(
 /** A style's scene doc in a template: `scene-welcome__2`. Games hold plain `scene-welcome`. */
 export function starterSceneDocId(sceneKey: string, round: number): string {
     return `${sceneKey}__${round}`;
+}
+
+/** A story picture's doc in a template: `story-scene-welcome__2`. Numbered from 1. */
+export function starterPictureDocId(sceneKey: string, picture: number): string {
+    return `story-${sceneKey}__${picture}`;
+}
+
+/** Which story picture a new game gets (1..count), or undefined when the template has none. */
+export function pickStarterPicture(count: number | undefined, rng: () => number = Math.random): number | undefined {
+    if (!count || count < 1) return undefined;
+    return Math.min(count, Math.floor(rng() * count) + 1);
 }
 
 /** Parses a per-style scene doc id; null for anything else. */
