@@ -1089,9 +1089,25 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [game.gameState, isProcessing, isExternalLoading]);
 
+    // The hints' walkthrough is on the step about the input's icons: the input is opened for
+    // it and stays open while the player presses Back / Next (clicks outside the input).
+    const [tourOnComposeTools, setTourOnComposeTools] = useState(false);
+    const onHintTourTarget = useCallback((target: string | null) => setTourOnComposeTools(target === 'compose-tools'), []);
+    const composerOpenedByTourRef = useRef(false);
+    useEffect(() => {
+        if (tourOnComposeTools && isInputEnabled()) {
+            // An input the player had open already is left as it is afterwards.
+            setComposerExpanded(open => { composerOpenedByTourRef.current = !open; return true; });
+        } else if (!tourOnComposeTools && composerOpenedByTourRef.current) {
+            composerOpenedByTourRef.current = false;
+            setComposerExpanded(false);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tourOnComposeTools]);
+
     // Composer outside-click collapse
     useEffect(() => {
-        if (!composerExpanded) return;
+        if (!composerExpanded || tourOnComposeTools) return;
         const handleOutsideClick = (e: MouseEvent) => {
             if (composerRef.current && !composerRef.current.contains(e.target as Node)) {
                 setComposerExpanded(false);
@@ -1099,7 +1115,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         };
         document.addEventListener('mousedown', handleOutsideClick);
         return () => document.removeEventListener('mousedown', handleOutsideClick);
-    }, [composerExpanded]);
+    }, [composerExpanded, tourOnComposeTools]);
 
     // Auto-process queue when not empty
     useEffect(() => {
@@ -2900,6 +2916,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                 tourOpen={hintTourOpen && !cinematicOpen}
                 tourReplay={!!game.helperMode}
                 onTourClose={closeHintTour}
+                voiceMuted={voiceMuted}
+                voiceBusy={!!speakingMessageId || !!loadingMessageId}
+                onTourTarget={onHintTourTarget}
+                language={game.language}
             />
             {/* A waiting flow action while the composer is still open (after-game
                 discussion's Exit Game) sits above the composer. */}
@@ -2937,7 +2957,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                     // stay clickable then: with pointer-events-none on this wrapper the mic
                     // button inside it could not be clicked to stop, and the recording ran
                     // until the cap with the microphone held open (2026-09-16).
-                    className={`relative rounded-[var(--radius-lg)] bg-[var(--bg-1)] border transition-[border-color,box-shadow,opacity] duration-200 ${isRecording || isTranscribing ? 'border-[var(--line-2)]' : !isInputEnabled() ? 'opacity-50 border-[var(--line-2)] pointer-events-none' : composerExpanded ? 'border-[var(--accent-line)] shadow-[0_0_0_3px_var(--accent-soft)]' : 'border-[var(--line-2)] cursor-text'}`}
+                    className={`stage-paper relative rounded-[var(--radius-lg)] bg-[var(--bg-1)] border transition-[border-color,box-shadow,opacity] duration-200 ${isRecording || isTranscribing ? 'border-[var(--line-2)]' : !isInputEnabled() ? 'opacity-50 border-[var(--line-2)] pointer-events-none' : composerExpanded ? 'border-[var(--accent-line)] shadow-[0_0_0_3px_var(--accent-soft)]' : 'border-[var(--line-2)] cursor-text'}`}
                     onClick={() => { if (isInputEnabled() && !composerExpanded) { setComposerExpanded(true); textareaRef.current?.focus(); } }}
                 >
                     {isInputEnabled() && (

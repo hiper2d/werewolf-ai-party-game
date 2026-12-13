@@ -53,6 +53,13 @@ export interface HelperHint {
     target: HelperHintTarget;
     /** Shown in the tour when the element is not on screen: the moment the hint belongs to. */
     when: string;
+    /**
+     * Said by the Host as the player plays (HostHint): his line, in character, and the file
+     * of it in his voice under `public/host-voice/` (recorded once: ElevenLabs George,
+     * pitched down 15% with a hall echo, the voice of the videos). The tour keeps `text`.
+     * Every hint of the catalog has one since 2026-12-13; they show ONE AT A TIME, in catalog order.
+     */
+    host?: {line: string; audio: string};
 }
 
 /** The input's icons are explained the third time the player opens it. */
@@ -66,12 +73,18 @@ export const HINT_TALK_WITHOUT_TYPING = 'talk_without_typing';
 
 /** The catalog, in the order the tour plays it (the order a first game meets them). */
 export const HELPER_HINTS: readonly HelperHint[] = [
-    {id: 'voices', target: 'mute', when: 'Any time', text: 'This mutes and unmutes the voices for the whole game.'},
-    {id: 'introduce', target: 'composer', when: 'During the day discussion', text: 'Introduce yourself to the other players.'},
-    {id: 'player_card', target: 'player', when: 'Any time', text: 'Click on a player to see their card or change their model.'},
-    {id: HINT_TALK_WITHOUT_TYPING, target: 'talk', when: 'During the day discussion, when nobody is answering', text: 'You can keep the conversation going without typing: these buttons let the others talk.'},
-    {id: 'compose_tools', target: 'compose-tools', when: 'When the message box is open', text: 'Auto-generate your answer or use your own voice.'},
-    {id: 'vote_open', target: 'vote', when: 'During the day discussion, once it is half done', text: 'You can end the day’s discussion and begin the vote. At 100% the vote begins automatically.'},
+    {id: 'voices', target: 'mute', when: 'Any time', text: 'This mutes and unmutes the voices for the whole game.',
+        host: {line: 'I am your Host, and I will guide you through your first game. If you prefer reading, just mute me.', audio: '/host-voice/voices.mp3?v=2'}},
+    {id: 'introduce', target: 'composer', when: 'During the day discussion', text: 'Introduce yourself to the other players.',
+        host: {line: 'They are waiting on you. Tell them who you are. Some of them are already lying.', audio: '/host-voice/introduce.mp3'}},
+    {id: 'player_card', target: 'player', when: 'Any time', text: 'Click on a player to see their card or change their model.',
+        host: {line: 'Curious about someone? Click them. You will see who they are, and which mind is behind the mask.', audio: '/host-voice/player_card.mp3'}},
+    {id: HINT_TALK_WITHOUT_TYPING, target: 'talk', when: 'During the day discussion, when nobody is answering', text: 'You can keep the conversation going without typing: these buttons let the others talk.',
+        host: {line: 'You need not do all the talking. These let the others carry on without you.', audio: '/host-voice/talk_without_typing.mp3'}},
+    {id: 'compose_tools', target: 'compose-tools', when: 'When the message box is open', text: 'Auto-generate your answer or use your own voice.',
+        host: {line: 'Lost for words? Let me suggest an answer, or simply say it aloud.', audio: '/host-voice/compose_tools.mp3'}},
+    {id: 'vote_open', target: 'vote', when: 'During the day discussion, once it is half done', text: 'You can end the day’s discussion and begin the vote. At 100% the vote begins automatically.',
+        host: {line: 'You have heard enough to accuse someone. Call the vote now, or wait. At one hundred percent, I call it myself.', audio: '/host-voice/vote_open.mp3'}},
 ];
 
 /**

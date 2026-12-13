@@ -1631,3 +1631,38 @@ html { --page-accent: var(--accent); --page-bg-1: var(--bg-1); --page-line-2: va
     transform: rotate(14deg);
 }
 .host-figure .host-eye-r { left: var(--eye-r); transform: rotate(-14deg); }
+
+/* ── The Host says a hint (HostHint) ───────────────────────────────────────────────────
+   He stands over the interface, so his colours do not follow the page's theme: black ink,
+   the accent's moon, a dark bubble with light text, on every theme. */
+.host-hint-light {
+  box-shadow: 0 0 0 9999px rgb(4 6 10 / 0.62), 0 0 0 2px var(--page-accent, var(--accent)), 0 0 26px 4px color-mix(in oklch, var(--page-accent, var(--accent)) 55%, transparent);
+  animation: host-hint-fade 420ms ease-out both;
+}
+.host-figure.host-hint-figure {
+  --host-ink: #141a24;
+  --host-moon: color-mix(in oklch, var(--page-accent, var(--accent)) 70%, #0b1220);
+}
+.host-figure.host-hint-figure .host-moon { box-shadow: 0 0 60px 10px color-mix(in oklch, var(--host-moon) 45%, transparent), 0 0 16px 1px color-mix(in oklch, var(--host-moon) 60%, transparent); }
+/* A thin rim of the moon's light, so the black figure reads on the dimmed screen. */
+.host-figure.host-hint-figure .host-shape { filter: drop-shadow(0 0 1.5px color-mix(in oklch, var(--host-moon) 60%, white)) drop-shadow(0 0 14px color-mix(in oklch, var(--host-moon) 70%, transparent)); }
+.host-hint-bubble {
+  background: #12161d;
+  color: #eef0f3;
+  border: 1px solid color-mix(in oklch, var(--page-accent, var(--accent)) 45%, #2a313c);
+}
+.host-hint-ok { background: var(--page-accent, var(--accent)); color: #fff; }
+.host-hint-ok:hover { filter: brightness(1.12); }
+.host-hint-enter { animation: host-hint-step-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.host-hint-enter-right { animation: host-hint-step-in-right 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.host-hint-dim { background: rgb(4 6 10 / 0.62); animation: host-hint-fade 420ms ease-out both; }
+.host-hint-bubble { animation: host-hint-fade 380ms ease-out 260ms both; }
+/* While his line plays his eyes pulse. */
+.host-figure.host-speaking .host-eye { animation: host-eye-pulse 900ms ease-in-out infinite; }
+@keyframes host-hint-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes host-hint-step-in { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+@keyframes host-hint-step-in-right { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+@keyframes host-eye-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.7); } }
+@media (prefers-reduced-motion: reduce) {
+  .host-hint-light, .host-hint-dim, .host-hint-enter, .host-hint-enter-right, .host-hint-bubble, .host-figure.host-speaking .host-eye { animation: none; }
+}

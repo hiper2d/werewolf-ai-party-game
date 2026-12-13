@@ -2,7 +2,9 @@
 
 import {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {HELPER_HINTS, HINTS_OFF_HINT, HelperHint, HelperHintState, helperHintsFor, replayHelperHints, visibleHelperHints} from '@/app/games/[id]/helper-hints';
+import HostHint from './HostHint';
+import {hintLine, hintUi, hintWhen} from '@/app/games/[id]/helper-hints-locales';
+import {HELPER_HINTS, HINTS_OFF_HINT, HelperHint, HelperHintState, HelperHintTarget, helperHintsFor, replayHelperHints, visibleHelperHints} from '@/app/games/[id]/helper-hints';
 import {
     addReachedHints, onRetiredHintsChange, readHintsOff, readReachedHints, readRetiredHints, retireHelperHint, retireHelperHints, writeHintsOffTold,
 } from '@/app/games/[id]/helper-hint-storage';
@@ -117,9 +119,22 @@ interface HelperHintsProps {
     /** The tour replays the hints reached so far (the hints were just turned back on), not the whole catalog. */
     tourReplay: boolean;
     onTourClose: () => void;
+    /** The game's voices are muted: the Host's hints are shown without his voice. */
+    voiceMuted?: boolean;
+    /** A character's line is being read aloud: the Host waits for it before he speaks. */
+    voiceBusy?: boolean;
+    /**
+     * The walkthrough's current step points at this element (null: none, or the walkthrough
+     * is closed). The chat opens the message input for the hint about its icons, which are
+     * not on screen while the input is collapsed.
+     */
+    onTourTarget?: (target: HelperHintTarget | null) => void;
+    /** The game's language: the hints' words are shown in it. */
+    language?: string;
 }
 
-export default function HelperHints({gameId, state, auto, off, onHide, tourOpen, tourReplay, onTourClose}: HelperHintsProps) {
+export default function HelperHints({gameId, state, auto, off, onHide, tourOpen, tourReplay, onTourClose, voiceMuted = false, voiceBusy = false, onTourTarget, language}: HelperHintsProps) {
+    const ui = hintUi(language);
     const [retired, setRetired] = useState<string[]>([]);
     const [offTold, setOffTold] = useState(true);
     // Storage is read after mount: the server render and the first paint show no hint.
@@ -174,6 +189,8 @@ export default function HelperHints({gameId, state, auto, off, onHide, tourOpen,
         return visibleHelperHints(state, new Set(retired));
     }, [tourOpen, tourHints, step, auto, off, offTold, state, retired]);
     const shownKey = shown.map(hint => hint.id).join(',');
+    const tourTarget = tourOpen && shown.length > 0 ? shown[0].target : null;
+    useEffect(() => { onTourTarget?.(tourTarget); }, [tourTarget, onTourTarget]);
 
     // The targets move (the input grows, the window resizes, a panel scrolls): measure now,
     // on resize and scroll, and on a slow timer for everything else.
@@ -205,21 +222,36 @@ export default function HelperHints({gameId, state, auto, off, onHide, tourOpen,
         const index = Math.min(step, tourHints.length - 1);
         const last = index === tourHints.length - 1;
         const placement = placements[hint.id] ?? null;
+        // The Host says it, here as when it pops up in play.
+        if (hint.host) {
+            return createPortal(
+                <HostHint
+                    key={hint.id}
+                    hint={hint}
+                    muted={voiceMuted}
+                    hold={voiceBusy} language={language}
+                    onGotIt={closeTour}
+                    onHide={closeTour}
+                    tour={{index, total: tourHints.length, onBack: () => setStep(index - 1), onNext: () => (last ? closeTour() : setStep(index + 1)), onClose: closeTour}}
+                />,
+                document.body,
+            );
+        }
         return createPortal(
             <Bubble placement={placement} width={TOUR_WIDTH}>
                 <div data-helper-hint={hint.id} data-helper-tour="1">
                     <div className="flex items-center justify-between text-[11px] font-mono tracking-[0.1em] uppercase opacity-70">
-                        <span>Hint {index + 1} of {tourHints.length}</span>
-                        <button type="button" onClick={closeTour} aria-label="Close the hints" className="w-5 h-5 grid place-items-center rounded-full hover:bg-black/15">
+                        <span>{ui.of.replace('{n}', String(index + 1)).replace('{total}', String(tourHints.length))}</span>
+                        <button type="button" onClick={closeTour} aria-label={ui.closeLabel} className="w-5 h-5 grid place-items-center rounded-full hover:bg-black/15">
                             <svg width="9" height="9" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M2 2l10 10M12 2L2 12" /></svg>
                         </button>
                     </div>
-                    <p className="m-0 mt-1.5 text-[13px] leading-[1.45] font-medium">{hint.text}</p>
+                    <p className="m-0 mt-1.5 text-[13px] leading-[1.45] font-medium">{hintLine(hint, language)}</p>
                     {/* Nothing to point at right now: say when the player will meet it. */}
-                    {!placement && <p className="m-0 mt-1.5 text-[12px] leading-[1.4] opacity-75">{hint.when}.</p>}
+                    {!placement && <p className="m-0 mt-1.5 text-[12px] leading-[1.4] opacity-75">{hintWhen(hint, language)}.</p>}
                     <div className="mt-2.5 flex items-center justify-between text-[12px]">
-                        <button type="button" onClick={() => setStep(index - 1)} disabled={index === 0} className={quietButton}>Back</button>
-                        <button type="button" onClick={() => (last ? closeTour() : setStep(index + 1))} className={solidButton}>{last ? 'Done' : 'Next'}</button>
+                        <button type="button" onClick={() => setStep(index - 1)} disabled={index === 0} className={quietButton}>{ui.back}</button>
+                        <button type="button" onClick={() => (last ? closeTour() : setStep(index + 1))} className={solidButton}>{last ? ui.done : ui.next}</button>
                     </div>
                 </div>
             </Bubble>,
@@ -237,16 +269,36 @@ export default function HelperHints({gameId, state, auto, off, onHide, tourOpen,
         retireHelperHint(gameId, id);
     };
 
+    // A hint the Host says himself takes the screen alone, one at a time in catalog order
+    // (the next one steps in when this one is retired); the callouts wait for him. A hint
+    // whose element is not on screen waits too, unless nothing else can be shown.
+    const onScreen = (hint: HelperHint) => {
+        const el = document.querySelector<HTMLElement>(`[data-hint="${hint.target}"]`);
+        const box = el?.getBoundingClientRect();
+        if (!el || !box || box.width === 0 || box.height === 0) return false;
+        for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+            if (getComputedStyle(node).opacity === '0') return false;
+        }
+        return true;
+    };
+    const hostHint = shown.find(hint => hint.host && onScreen(hint));
+    if (hostHint) {
+        return createPortal(
+            <HostHint key={hostHint.id} hint={hostHint} muted={voiceMuted} hold={voiceBusy} language={language} onGotIt={() => retire(hostHint.id)} onHide={onHide} />,
+            document.body,
+        );
+    }
+
     const callouts = shown.filter(hint => placements[hint.id]);
     if (callouts.length === 0) return null;
     return createPortal(
         callouts.map(hint => (
             <Bubble key={hint.id} placement={placements[hint.id]} width={CALLOUT_WIDTH}>
                 <div data-helper-hint={hint.id}>
-                    <p className="m-0 text-[13px] leading-[1.45] font-medium">{hint.text}</p>
+                    <p className="m-0 text-[13px] leading-[1.45] font-medium">{hintLine(hint, language)}</p>
                     <div className="mt-2 flex items-center justify-between text-[12px]">
-                        {hint.id === HINTS_OFF_HINT.id ? <span /> : <button type="button" onClick={onHide} className={quietButton}>Hide hints</button>}
-                        <button type="button" onClick={() => retire(hint.id)} className={solidButton}>Got it</button>
+                        {hint.id === HINTS_OFF_HINT.id ? <span /> : <button type="button" onClick={onHide} className={quietButton}>{ui.hideHints}</button>}
+                        <button type="button" onClick={() => retire(hint.id)} className={solidButton}>{ui.gotIt}</button>
                     </div>
                 </div>
             </Bubble>
