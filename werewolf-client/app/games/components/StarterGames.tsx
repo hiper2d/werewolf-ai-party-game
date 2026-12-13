@@ -218,14 +218,20 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             </label>
             {offered.length > 1 && <label className="flex items-center gap-3">
                 <span className="text-[13px] font-medium text-[var(--fg-1)]">Language</span>
-                <select
-                    value={language}
-                    onChange={e => chooseLanguage(e.target.value)}
-                    aria-label="The language the game is played in"
-                    className="px-3 py-2 text-[14px] rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-0)] border border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none transition-colors duration-[120ms]"
-                >
-                    {offered.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}
-                </select>
+                {/* The browser's own arrow sits on the border: ours, with room on its right. */}
+                <span className="relative">
+                    <select
+                        value={language}
+                        onChange={e => chooseLanguage(e.target.value)}
+                        aria-label="The language the game is played in"
+                        className="appearance-none pl-3 pr-9 py-2 text-[14px] rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-0)] border border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none transition-colors duration-[120ms]"
+                    >
+                        {offered.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}
+                    </select>
+                    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--fg-2)]">
+                        <path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                </span>
             </label>}
             {sizes.length > 1 && <div role="group" aria-label="How many players sit at the table" className="flex items-center gap-3">
                 <span className="text-[13px] font-medium text-[var(--fg-1)]">Table</span>

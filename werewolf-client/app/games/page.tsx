@@ -11,7 +11,7 @@ import { getUserTier } from "@/app/api/user-actions";
 import { listStarterGames } from "@/app/api/starter-game-actions";
 import StarterGames from "@/app/games/components/StarterGames";
 import { LOBBY_STORIES_COOKIE, starterDefaultName } from "@/app/utils/starter-games";
-import StoriesToggle, { StoriesGate, StoriesProvider } from "@/app/games/components/StoriesToggle";
+import StoriesToggle, { StoriesBody, StoriesGate, StoriesProvider } from "@/app/games/components/StoriesToggle";
 import { isGuestEmail } from "@/app/utils/guest";
 import { canOpenGameOnTier } from "@/app/utils/tier-access";
 import { listPreviewDrafts } from "@/app/api/preview-draft-actions";
@@ -52,12 +52,10 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
 
     const userTier = await getUserTier(userEmail);
     const games: Game[] = await getAllGames(userEmail);
-    // The ready-made stories (app/utils/starter-games.ts) sit above the list for every
-    // account, until the player hides them: then the header carries the button that brings
-    // them back. Both layouts are rendered here and the gates pick one in the browser, so
-    // the switch is instant (StoriesToggle; the cookie only says which one to start with).
-    // Until 2026-12-13 the stories left the lobby for good once the player had created a
-    // game with the form. A failed read must not take the list down.
+    // The ready-made stories (app/utils/starter-games.ts) are a section above the list for
+    // every account, which collapses to its heading line (StoriesToggle; the cookie only
+    // says how a visit starts). Until 2026-12-13 they left the lobby for good once the
+    // player had created a game with the form. A failed read must not take the list down.
     const storiesHidden = (await cookies()).get(LOBBY_STORIES_COOKIE)?.value === 'hidden';
     const starterCards = await listStarterGames().catch(() => []);
     const hasStories = starterCards.length > 0;
@@ -110,48 +108,7 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
         </div>
     );
 
-    const storiesTitle = games.length === 0 ? 'Play your first game' : 'Ready-made stories';
-    // The lobby with the stories: ONE scrolling column, header included, so the Host behind
-    // the cards has the header's height to rise into (a scroll box under the header cut his head off).
-    const withStories = (
-        <div className="flex-grow overflow-y-auto overflow-x-hidden">
-            {header(false)}
-            {tierWarning}
-            {/* A card opens the player's unfinished game from that story, or deals a new one. */}
-            <StoriesToggle title={storiesTitle} />
-            <p className="relative z-10 m-0 text-[13.5px] text-[var(--fg-2)] leading-[1.55] mb-5 max-w-[560px]">
-                {games.length === 0
-                    ? <>Pick a story and you&apos;re at the table in seconds, with AI players who think they&apos;re human. Can you spot the werewolves before they get you? Or{' '}</>
-                    : <>Pick a story and you&apos;re at the table in seconds. Or{' '}</>}
-                <Link href="/games/newgame" className="underline underline-offset-2 text-[var(--fg-1)] hover:text-[var(--fg-0)]">create your own game</Link>.
-            </p>
-            <StarterGames
-                cards={starterCards}
-                defaultName={starterDefaultName(session.user?.name)}
-                backdrop={<HostFigure className="absolute bottom-0 translate-y-[14%] hidden lg:block w-[210px] right-[150px]" />}
-            />
-            {drafts.length > 0 && (
-                <>
-                    <h2 className="m-0 mt-8 mb-3 text-[18px] font-semibold text-[var(--fg-0)]">Drafts</h2>
-                    <DraftList drafts={drafts} />
-                </>
-            )}
-            {games.length > 0 && (
-                <>
-                    <h2 className="m-0 mt-8 mb-3 text-[18px] font-semibold text-[var(--fg-0)]">Your games</h2>
-                    <GameList games={games} userTier={userTier} userEmail={userEmail} />
-                </>
-            )}
-        </div>
-    );
-
-    const withoutStories = (
-        <>
-            {header(hasList)}
-            {tierWarning}
-            {/* The stories, collapsed to their heading line: the Host in the header sits on its top edge. */}
-            {hasStories && <StoriesToggle title={storiesTitle} />}
-            {!hasList ? (
+    const emptyState = (
                 <div className="flex-grow flex items-start justify-center pt-[8vh]">
                     <div className="text-center max-w-[420px] mx-auto px-6">
                         {/* The Host waiting, on his feet (the header has him seated): the line is the floor. */}
@@ -179,7 +136,57 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
                         </div>
                     </div>
                 </div>
-            ) : (
+    );
+
+    // The lobby with the stories: ONE scrolling column, header included, so the Host behind
+    // the cards has the header's height to rise into (a scroll box under the header cut his
+    // head off). The stories slide shut under their heading; nothing else on the page moves
+    // house, so the switch is smooth. The standing Host under the list shows only while the
+    // stories (and the Host behind them) are shut: he is on a screen once.
+    const withStories = (
+        <StoriesProvider initialHidden={storiesHidden}>
+            <div className="flex-grow overflow-y-auto overflow-x-hidden">
+                {header(false)}
+                {tierWarning}
+                <StoriesToggle title={games.length === 0 ? 'Play your first game' : 'Ready-made stories'} />
+                <StoriesBody>
+                    {/* A card opens the player's unfinished game from that story, or deals a new one. */}
+                    <p className="relative z-10 m-0 pt-1 text-[13.5px] text-[var(--fg-2)] leading-[1.55] mb-5 max-w-[560px]">
+                        {games.length === 0
+                            ? <>Pick a story and you&apos;re at the table in seconds, with AI players who think they&apos;re human. Can you spot the werewolves before they get you? Or{' '}</>
+                            : <>Pick a story and you&apos;re at the table in seconds. Or{' '}</>}
+                        <Link href="/games/newgame" className="underline underline-offset-2 text-[var(--fg-1)] hover:text-[var(--fg-0)]">create your own game</Link>.
+                    </p>
+                    <StarterGames
+                        cards={starterCards}
+                        defaultName={starterDefaultName(session.user?.name)}
+                        backdrop={<HostFigure className="absolute bottom-0 translate-y-[14%] hidden lg:block w-[210px] right-[150px]" />}
+                    />
+                    <div className="h-2" />
+                </StoriesBody>
+                {drafts.length > 0 && (
+                    <>
+                        <h2 className="m-0 mt-6 mb-3 text-[18px] font-semibold text-[var(--fg-0)]">Drafts</h2>
+                        <DraftList drafts={drafts} />
+                    </>
+                )}
+                {games.length > 0 && (
+                    <>
+                        <h2 className="m-0 mt-6 mb-3 text-[18px] font-semibold text-[var(--fg-0)]">Your games</h2>
+                        <GameList games={games} userTier={userTier} userEmail={userEmail} />
+                    </>
+                )}
+                <StoriesGate when="hidden">{hasList ? <ListFoot /> : emptyState}</StoriesGate>
+            </div>
+        </StoriesProvider>
+    );
+
+    // No story is live: the lobby as it was before the stories.
+    const withoutStories = (
+        <>
+            {header(hasList)}
+            {tierWarning}
+            {!hasList ? emptyState : (
                 <div className="flex-grow overflow-auto">
                     {drafts.length > 0 && (
                         <div className="mb-3">
@@ -195,12 +202,7 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
 
     return (
         <div className="flex flex-col h-full overflow-hidden max-w-[1040px] mx-auto w-full">
-            {hasStories ? (
-                <StoriesProvider initialHidden={storiesHidden}>
-                    <StoriesGate when="shown">{withStories}</StoriesGate>
-                    <StoriesGate when="hidden">{withoutStories}</StoriesGate>
-                </StoriesProvider>
-            ) : withoutStories}
+            {hasStories ? withStories : withoutStories}
         </div>
     );
 }
