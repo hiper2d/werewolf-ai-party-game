@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useSession} from 'next-auth/react';
 import {useLoginDialog} from '@/app/providers/LoginDialogProvider';
@@ -140,6 +140,46 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
     }, [introGameId, introBegun, router]);
     const introCard = intro ? cards.find(card => card.id === intro.templateId) : undefined;
 
+    // The stories are ONE row that scrolls sideways: three cards on a wide screen, two on a
+    // medium one, one on a phone with the edge of the next showing. `shown` is which cards
+    // are in view (the dots), and the arrows appear only when there is more to either side.
+    const trackRef = useRef<HTMLUListElement>(null);
+    const [shown, setShown] = useState<boolean[]>([]);
+    const [more, setMore] = useState({before: false, after: false});
+    const measure = useCallback(() => {
+        const track = trackRef.current;
+        if (!track) return;
+        const left = track.scrollLeft, right = left + track.clientWidth;
+        setShown(Array.from(track.children).map(child => {
+            const el = child as HTMLElement;
+            const middle = el.offsetLeft + el.offsetWidth / 2;
+            return middle > left && middle < right;
+        }));
+        setMore({before: left > 4, after: right < track.scrollWidth - 4});
+    }, []);
+    useEffect(() => {
+        measure();
+        const track = trackRef.current;
+        if (!track || typeof ResizeObserver === 'undefined') return;
+        // The track's own size, not the window's: a breakpoint changes the cards' width
+        // after the window's resize event has fired.
+        const observer = new ResizeObserver(measure);
+        observer.observe(track);
+        Array.from(track.children).forEach(child => observer.observe(child));
+        return () => observer.disconnect();
+    }, [measure, cards.length]);
+    const slide = (direction: 1 | -1) => {
+        const track = trackRef.current;
+        if (track) track.scrollBy({left: direction * track.clientWidth, behavior: 'smooth'});
+    };
+    const slideTo = (index: number) => {
+        const track = trackRef.current;
+        const card = track?.children[index] as HTMLElement | undefined;
+        if (track && card) track.scrollTo({left: card.offsetLeft, behavior: 'smooth'});
+    };
+    const slides = more.before || more.after;
+    const arrowClass = 'hidden sm:flex absolute top-1/2 -translate-y-1/2 z-10 w-9 h-9 items-center justify-center rounded-full bg-[var(--bg-1)] text-[var(--fg-0)] border border-[var(--line-2)] shadow-subtle hover:border-[var(--line-3)] transition-colors duration-[120ms]';
+
     return (
         <div className={`w-full ${backdrop ? 'relative isolate' : ''}`}>
             {!(guest && cards.every(card => card.resumeGameId)) && <div className={`flex flex-col items-start gap-3 mb-5 md:flex-row md:items-center md:gap-6 ${backdrop ? '' : 'md:justify-between'}`}>
@@ -197,11 +237,14 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             {/* The picture behind the cards: it stands on their top edge, which hides its foot. */}
             {backdrop && <div className="relative h-0 -z-10">{backdrop}</div>}
 
-            <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative">
+            {more.before && <button type="button" onClick={() => slide(-1)} aria-label="Earlier stories" className={`${arrowClass} -left-3`}>‹</button>}
+            {more.after && <button type="button" onClick={() => slide(1)} aria-label="More stories" className={`${arrowClass} -right-3`}>›</button>}
+            <ul ref={trackRef} onScroll={measure} className="m-0 p-0 list-none flex gap-4 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {cards.map(card => {
                     const starting = startingId === card.id;
                     return (
-                        <li key={card.id} className="flex flex-col overflow-hidden bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] shadow-subtle hover:border-[var(--line-3)] transition-all duration-[120ms]">
+                        <li key={card.id} className="shrink-0 snap-start basis-[86%] sm:basis-[calc((100%-1rem)/2)] lg:basis-[calc((100%-2rem)/3)] flex flex-col overflow-hidden bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] shadow-subtle hover:border-[var(--line-3)] transition-all duration-[120ms]">
                             <div className="aspect-[16/9] bg-[var(--bg-2)] overflow-hidden">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={`/api/starter-games/${card.id}/scene`} alt="" className="w-full h-full object-cover" loading="lazy" />
@@ -240,6 +283,20 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     );
                 })}
             </ul>
+            </div>
+            {slides && (
+                <div className="flex justify-center gap-2 mt-3">
+                    {cards.map((card, index) => (
+                        <button
+                            key={card.id}
+                            type="button"
+                            onClick={() => slideTo(index)}
+                            aria-label={`Show ${card.title}`}
+                            className={`w-2 h-2 rounded-full transition-colors duration-[120ms] ${shown[index] ? 'bg-[var(--accent)]' : 'bg-[var(--line-3)] hover:bg-[var(--fg-2)]'}`}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }
