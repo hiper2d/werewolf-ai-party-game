@@ -121,7 +121,7 @@ export default async function Home() {
   return (
     <div className="w-full max-w-[1040px] mx-auto px-4 sm:px-7 flex flex-col">
       {/* Hero */}
-      <section className={compact ? 'pt-8 pb-16 sm:pt-9 sm:pb-[84px]' : 'pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]'}>
+      <section className={compact ? 'pt-8 pb-16 sm:pt-9 sm:pb-[84px]' : starterCards.length === 0 ? 'pt-14 pb-[140px] sm:pt-[92px] sm:pb-[190px] lg:pb-[84px]' : 'pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]'}>
         <div className={`flex flex-col items-center text-center ${compact ? 'gap-5' : 'gap-[30px]'}`}>
           <div className={`logo-backdrop relative rounded-full flex-shrink-0 ${compact ? 'w-[104px] h-[104px]' : 'w-[200px] h-[200px]'}`}>
             <Image
@@ -156,7 +156,7 @@ export default async function Home() {
               {hasAccount ? (
                 <Link
                   href="/games"
-                  className="inline-flex items-center justify-center font-semibold text-[15px] px-6 py-[13px] rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] border border-transparent shadow-[var(--shadow-1)] hover:bg-[var(--accent-strong)] transition-all duration-[120ms]"
+                  className="inline-flex items-center justify-center whitespace-nowrap font-semibold text-[15px] px-3 sm:px-6 py-[13px] rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] border border-transparent shadow-[var(--shadow-1)] hover:bg-[var(--accent-strong)] transition-all duration-[120ms]"
                 >
                   Go to Game Lobby
                 </Link>
@@ -215,8 +215,15 @@ export default async function Home() {
         </section>
       )}
 
+      {/* With no story cards (a signed-in account) the Host sits behind the next panel's top edge. */}
+      {starterCards.length === 0 && (
+        <div className="relative h-0">
+          <HostFigure className="host-glow-sm absolute w-[132px] right-3 sm:w-[180px] sm:right-6 lg:w-[200px] lg:right-0 bottom-0 translate-y-[14%]" />
+        </div>
+      )}
+
       {/* Why Play */}
-      <section className="bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-2xl)] pt-10 px-5 pb-10 sm:pt-16 sm:px-12 sm:pb-14 mb-14 sm:mb-[72px]">
+      <section className="relative bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-2xl)] pt-10 px-5 pb-10 sm:pt-16 sm:px-12 sm:pb-14 mb-14 sm:mb-[72px]">
         <div className="text-center max-w-[56ch] mx-auto mb-8 sm:mb-11">
           <div className="font-mono text-[11px] tracking-[0.14em] uppercase text-[var(--fg-2)] mb-3">Why play</div>
           <h2 className="m-0 text-[clamp(28px,4vw,38px)] font-bold tracking-[-0.025em] text-[var(--fg-0)]">
