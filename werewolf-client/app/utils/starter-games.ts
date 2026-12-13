@@ -283,8 +283,10 @@ export interface StarterCard {
     id: string;
     /** A draft, shown outside production only (see isStarterTemplateVisible). */
     draft?: boolean;
-    /** The viewer's own unfinished game from this template, newest first: Play continues it. */
+    /** The viewer's own game from this template (one per story): the card opens it. */
     resumeGameId?: string;
+    /** That game is over (an account's card): it opens to be read, and deleting it frees the story. */
+    finished?: boolean;
     /** The guest's game has reached day 2: continuing it needs a sign-in. */
     walled?: boolean;
     /** A guest who has used up their stories: this one needs a sign-in. */
@@ -494,26 +496,12 @@ export function starterClipUrl(
 }
 
 /**
- * The game a player would continue for each template: their newest game from it that is not
- * over. Going back to the start screen and pressing the card again must not deal a second
- * game while the first is still on the table.
+ * A player's games, one per story: the newest they own from each template, whatever its
+ * state. A story is on a player's list ONCE (since 2026-12-13 for accounts too, Alex's
+ * rule): its card opens that game, and an account deals the story again only after deleting
+ * the game from the list. A guest has no list, so a finished or walled game uses the story up.
  */
-export function resumableStarterGames(games: {id: string; starterTemplateId?: string; gameState?: string; createdAt?: number}[]): Record<string, string> {
-    const newest: Record<string, {id: string; createdAt: number}> = {};
-    for (const game of games) {
-        if (!game.starterTemplateId || game.gameState === 'GAME_OVER') continue;
-        const createdAt = game.createdAt ?? 0;
-        const current = newest[game.starterTemplateId];
-        if (!current || createdAt > current.createdAt) newest[game.starterTemplateId] = {id: game.id, createdAt};
-    }
-    return Object.fromEntries(Object.entries(newest).map(([templateId, game]) => [templateId, game.id]));
-}
-
-/**
- * A guest's games, one per story: the newest they own from each template, whatever its state
- * (a finished or walled game still uses up that story: a guest has no second deal of it).
- */
-export function guestStarterGames<T extends {id: string; starterTemplateId?: string; createdAt?: number}>(games: T[]): Record<string, T> {
+export function starterGamesByStory<T extends {id: string; starterTemplateId?: string; createdAt?: number}>(games: T[]): Record<string, T> {
     const newest: Record<string, T> = {};
     for (const game of games) {
         if (!game.starterTemplateId) continue;

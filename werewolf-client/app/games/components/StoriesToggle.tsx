@@ -72,12 +72,12 @@ export function StoriesBody({children}: {children: React.ReactNode}) {
     const {hidden, shut} = useContext(StoriesContext);
     return (
         <div
-            className="grid transition-[grid-template-rows] ease-out motion-reduce:transition-none"
+            className="grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows] ease-out motion-reduce:transition-none"
             style={{gridTemplateRows: hidden ? '0fr' : '1fr', transitionDuration: `${COLLAPSE_MS}ms`, clipPath: 'inset(-360px -24px 0 -24px)'}}
         >
             <div
                 inert={hidden}
-                className={`min-h-0 transition-opacity motion-reduce:transition-none ${hidden ? 'opacity-0' : 'opacity-100'} ${shut ? 'overflow-hidden' : ''}`}
+                className={`min-h-0 min-w-0 transition-opacity motion-reduce:transition-none ${hidden ? 'opacity-0' : 'opacity-100'} ${shut ? 'overflow-hidden' : ''}`}
                 style={{transitionDuration: `${COLLAPSE_MS}ms`}}
             >
                 {children}

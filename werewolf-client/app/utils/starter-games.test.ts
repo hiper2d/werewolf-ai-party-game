@@ -19,7 +19,6 @@ import {
     pruneStyleSets,
     starterSceneDocId,
     renameHumanAvatarKey,
-    resumableStarterGames,
     replacePlaceholderName,
     starterAvatarDocId,
     namesStarterPlayer,
@@ -278,23 +277,6 @@ describe('voice clips', () => {
     });
 });
 
-describe('resumableStarterGames', () => {
-    it("gives each template the player's newest unfinished game", () => {
-        expect(resumableStarterGames([
-            {id: 'tavern-1', starterTemplateId: 'tavern', gameState: 'DAY_DISCUSSION', createdAt: 1},
-            {id: 'tavern-3', starterTemplateId: 'tavern', gameState: 'GAME_OVER', createdAt: 3},
-            {id: 'tavern-2', starterTemplateId: 'tavern', gameState: 'NIGHT', createdAt: 2},
-            {id: 'ship-1', starterTemplateId: 'starship', gameState: 'VOTE', createdAt: 5},
-            {id: 'own-1', gameState: 'DAY_DISCUSSION', createdAt: 9},
-        ])).toEqual({tavern: 'tavern-2', starship: 'ship-1'});
-    });
-
-    it('is empty when every starter game is over or there are none', () => {
-        expect(resumableStarterGames([{id: 'a', starterTemplateId: 'tavern', gameState: 'GAME_OVER', createdAt: 1}])).toEqual({});
-        expect(resumableStarterGames([])).toEqual({});
-    });
-});
-
 describe('starter translations', () => {
     const template = {
         language: 'en',
@@ -371,8 +353,8 @@ describe('starterTableLine', () => {
     });
 });
 
-describe('guestStarterGames', () => {
-    const {guestStarterGames} = require('./starter-games');
+describe('starterGamesByStory', () => {
+    const {starterGamesByStory} = require('./starter-games');
 
     it('gives the newest game of each story, finished or not, and skips form games', () => {
         const games = [
@@ -381,14 +363,14 @@ describe('guestStarterGames', () => {
             {id: 'b1', starterTemplateId: 'space', createdAt: 3, gameState: 'GAME_OVER'},
             {id: 'c1', createdAt: 9},
         ];
-        const byStory = guestStarterGames(games);
+        const byStory = starterGamesByStory(games);
         expect(Object.keys(byStory).sort()).toEqual(['space', 'tavern']);
         expect(byStory.tavern.id).toBe('a2');
         expect(byStory.space.id).toBe('b1');
     });
 
     it('is empty for a guest who has not started', () => {
-        expect(guestStarterGames([])).toEqual({});
+        expect(starterGamesByStory([])).toEqual({});
     });
 });
 

@@ -33,8 +33,7 @@ import {
     pickStarterGameMaster,
     pickStarterPortraitRound,
     renameHumanAvatarKey,
-    guestStarterGames,
-    resumableStarterGames,
+    starterGamesByStory,
     withStarterPlayerName,
     STARTER_GAMES_COLLECTION,
     STARTER_LOCALES_COLLECTION,
@@ -67,7 +66,7 @@ import {isGameLanguage, normalizeGameLanguage} from "@/app/ai/game-language";
 import {DEFAULT_GAME_MODE} from "@/app/api/game-models";
 import {logger} from "@/app/utils/logger";
 
-/** `existing`: the player's unfinished game from this story was opened, nothing was created. */
+/** `existing`: the game the player already has from this story was opened, nothing was created. */
 export type StarterGameResult = { ok: true; gameId: string; existing?: true } | { ok: false; error: string };
 
 /**
@@ -103,15 +102,14 @@ async function viewerEmail(): Promise<string | undefined> {
 
 /**
  * The cards on the start screen: the live templates, in order, with what this viewer can do
- * on each. An account continues its unfinished game from a story or starts a new one. A
- * guest plays each story once: a story's card continues the guest's game from it (or asks
- * for a sign-in once it reached day 2), and there is no second deal of a story.
+ * on each. A story is on a player's list once: its card opens the game they have from it,
+ * whatever its state, and deals a new one only when they have none (an account frees a
+ * story by deleting its game; a guest's card asks for a sign-in once the game reached day 2).
  */
 export async function listStarterGames(): Promise<StarterCard[]> {
     const templates = await loadVisibleTemplates();
     // Best effort: a failed read just offers a new game.
-    let resumable: Record<string, string> = {};
-    let guestGames: Record<string, {id: string; currentDay?: number}> = {};
+    let ownGames: Record<string, {id: string; currentDay?: number; gameState?: string}> = {};
     let isGuest = false;
     try {
         const email = await viewerEmail();
@@ -119,27 +117,24 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             const games = (await db.collection('games').where('ownerEmail', '==', email).select('starterTemplateId', 'gameState', 'createdAt', 'currentDay').get())
                 .docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number; currentDay?: number})}));
             isGuest = isGuestEmail(email);
-            if (isGuest) {
-                guestGames = guestStarterGames(games);
-            } else {
-                resumable = resumableStarterGames(games);
-            }
+            ownGames = starterGamesByStory(games);
         }
     } catch { /* offer a new game */ }
     // A guest may start GUEST_STORY_LIMIT of the stories: once that many are on their list,
     // the other cards ask for a sign-in.
-    const guestFull = isGuest && Object.keys(guestGames).length >= GUEST_STORY_LIMIT;
+    const guestFull = isGuest && Object.keys(ownGames).length >= GUEST_STORY_LIMIT;
     return templates.map(t => {
-        const guestGame = guestGames[t.id];
+        const ownGame = ownGames[t.id];
         const tables = starterSizes(t.bots.length).map(players => ({players, ...starterTable(players, t)}));
         return {
             id: t.id,
-            ...(resumable[t.id] ? {resumeGameId: resumable[t.id]} : {}),
-            ...(guestGame ? {resumeGameId: guestGame.id, ...(guestWallReached(guestGame) ? {walled: true} : {})} : {}),
+            ...(ownGame ? {resumeGameId: ownGame.id} : {}),
+            ...(ownGame && isGuest && guestWallReached(ownGame) ? {walled: true} : {}),
+            ...(ownGame && !isGuest && ownGame.gameState === 'GAME_OVER' ? {finished: true} : {}),
             ...(t.status === 'live' ? {} : {draft: true}),
             title: t.title,
             hook: t.hook,
-            ...(guestFull && !guestGame ? {locked: true} : {}),
+            ...(guestFull && !ownGame ? {locked: true} : {}),
             playerCount: tables[0].players,
             tables,
             language: t.language,
@@ -150,7 +145,7 @@ export async function listStarterGames(): Promise<StarterCard[]> {
 
 /**
  * Creates a game from a starter template for the signed-in player and returns its id — or
- * the id of the unfinished game they already have from that template, unless `forceNew`.
+ * the id of the game they already have from that template (one per story).
  *
  * No model and no image is called: the cast, the opening story, the introductions and the
  * portraits are copied from the template, and the game opens in day 1's discussion. What is
@@ -160,9 +155,9 @@ export async function listStarterGames(): Promise<StarterCard[]> {
  * Returns a result union instead of throwing: production masks the message of an error
  * thrown from a server action (see previewGameAction).
  */
-export async function createStarterGame(templateId: string, playerName: string, options: { forceNew?: boolean; language?: string; players?: number; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
+export async function createStarterGame(templateId: string, playerName: string, options: { language?: string; players?: number; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
     try {
-        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.forceNew === true, options.language, options.browser, options.players)) };
+        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.language, options.browser, options.players)) };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message) || isGuestRefusal(message);
@@ -206,7 +201,7 @@ async function resolveStarterOwner(browser?: StarterBrowser): Promise<string> {
     return guest.email;
 }
 
-async function createStarterGameImpl(templateId: string, playerName: string, forceNew: boolean, requestedLanguage?: string, browser?: StarterBrowser, requestedPlayers?: number): Promise<{gameId: string; existing?: true}> {
+async function createStarterGameImpl(templateId: string, playerName: string, requestedLanguage?: string, browser?: StarterBrowser, requestedPlayers?: number): Promise<{gameId: string; existing?: true}> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -226,33 +221,22 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     const ownerEmail = await resolveStarterOwner(browser);
     const isGuest = isGuestEmail(ownerEmail);
 
-    // A guest plays each story ONCE. Pressing a story's card again (or a card restored by
-    // the Back button) opens the guest's game from it, whatever its state; there is no
-    // second deal of a story for a guest.
+    // A story is on a player's list ONCE. Pressing its card again (or a card restored by the
+    // Back button, which still says "Create") opens the game they have from it, whatever
+    // its state. An account deals the story again after deleting that game; a guest never.
+    const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'createdAt').get();
+    const played = starterGamesByStory(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number})})));
+    const existing = played[templateId];
+    if (existing) {
+        return {gameId: existing.id, existing: true};
+    }
     if (isGuest) {
-        const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'createdAt').get();
-        const played = guestStarterGames(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number})})));
-        const existing = played[templateId];
-        if (existing) {
-            return {gameId: existing.id, existing: true};
-        }
         // Any GUEST_STORY_LIMIT of the stories, not all of them.
         if (Object.keys(played).length >= GUEST_STORY_LIMIT) {
             throw new Error(GUEST_STORY_LIMIT_MESSAGE);
         }
         // A returning guest starting another story (or one refused on an earlier, full day).
         await assertGuestGamesOpenToday();
-    }
-
-    // A player who already has this story on the table gets that game back, whatever the
-    // page they clicked on believed (a card restored by the Back button still says "Play").
-    // Only an explicit "new game" deals a second one.
-    if (!forceNew && !isGuest) {
-        const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'gameState', 'createdAt').get();
-        const existing = resumableStarterGames(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number})})))[templateId];
-        if (existing) {
-            return {gameId: existing, existing: true};
-        }
     }
 
     // The player's name: the only text typed for a starter game.

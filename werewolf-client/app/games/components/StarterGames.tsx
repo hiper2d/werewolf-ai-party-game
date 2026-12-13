@@ -98,12 +98,12 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
 
     const nameError = validatePlayerName(name);
 
-    // Play opens the player's unfinished game from this story when there is one (the server
-    // decides, so a stale card behaves the same); `forceNew` deals a fresh one.
-    const play = async (templateId: string, forceNew = false) => {
+    // The card opens the game the player already has from this story (the server decides,
+    // so a stale card behaves the same) or deals one: a story is on a list once.
+    const play = async (templateId: string) => {
         if (startingId) return;
         // An existing game already has its name; only a new one needs a valid name here.
-        const resuming = !forceNew && cards.some(card => card.id === templateId && card.resumeGameId);
+        const resuming = cards.some(card => card.id === templateId && card.resumeGameId);
         if (nameError && !resuming) {
             setError(nameError);
             return;
@@ -119,7 +119,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             const browser = guest && !resuming && !cards.some(card => card.resumeGameId)
                 ? {deviceId: readLocalDeviceId(), signals: (await collectBrowserSignals().catch(() => null)) ?? undefined}
                 : undefined;
-            const result = await createStarterGame(templateId, name, {forceNew, language, browser, ...(players ? {players} : {})});
+            const result = await createStarterGame(templateId, name, {language, browser, ...(players ? {players} : {})});
             if (result.ok) {
                 // A visitor became a guest inside that call: tell the session hooks (navbar,
                 // device record) before the game page opens. Best effort.
@@ -307,25 +307,15 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                                 </h3>
                                 <p className="m-0 text-[13px] leading-[1.55] text-[var(--fg-2)] flex-grow">{card.hook}</p>
                                 <div className="flex items-center justify-between gap-3 pt-2">
-                                    <span className="text-[11.5px] text-[var(--fg-2)] whitespace-nowrap">{card.locked ? 'Free with an account' : card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'In progress' : <>{tableOf(card).players} players · you&apos;re a villager</>}</span>
+                                    <span className="text-[11.5px] text-[var(--fg-2)] whitespace-nowrap">{card.locked ? 'Free with an account' : card.walled ? 'Day 2 is waiting for you' : card.finished ? 'Finished · delete it to play again' : card.resumeGameId ? 'In progress' : <>{tableOf(card).players} players · you&apos;re a villager</>}</span>
                                     <div className="flex items-center gap-3">
-                                        {card.resumeGameId && !guest && (
-                                            <button
-                                                type="button"
-                                                onClick={() => play(card.id, true)}
-                                                disabled={!!startingId}
-                                                className="text-[12px] whitespace-nowrap text-[var(--fg-2)] underline underline-offset-2 hover:text-[var(--fg-0)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-[120ms]"
-                                            >
-                                                Start over
-                                            </button>
-                                        )}
                                         <button
                                             type="button"
                                             onClick={() => card.locked ? openLoginDialog('/games/start') : card.walled ? openLoginDialog(`/games/${card.resumeGameId}`) : play(card.id)}
                                             disabled={!!startingId}
                                             className="px-4 py-2 text-[13px] font-semibold rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-[120ms]"
                                         >
-                                            {starting ? 'Opening…' : card.locked ? 'Sign in to play' : card.walled ? 'Sign in to continue' : card.resumeGameId ? 'Continue' : 'Play'}
+                                            {starting ? 'Opening…' : card.locked ? 'Sign in to play' : card.walled ? 'Sign in to continue' : card.finished ? 'Open' : card.resumeGameId ? 'Continue' : guest ? 'Play' : 'Create'}
                                         </button>
                                     </div>
                                 </div>
