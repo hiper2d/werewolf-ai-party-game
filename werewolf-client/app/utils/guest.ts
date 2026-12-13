@@ -38,6 +38,9 @@ export const GUEST_LAST_DAY = 1;
 export const GUEST_WALL_MESSAGE = 'Sign in to play day 2. Your game is saved and continues from here.';
 export const GUEST_ONLY_STARTER_MESSAGE = 'Sign in to create your own games.';
 export const GUEST_DEVICE_LIMIT_MESSAGE = 'This device already has an account or has used its free games. Sign in to keep playing: it is free.';
+/** How many of the stories a guest may start (any of them; each once). */
+export const GUEST_STORY_LIMIT = 3;
+export const GUEST_STORY_LIMIT_MESSAGE = 'You have played your three free stories. Sign in to play the others: it is free.';
 export const GUEST_BUDGET_MESSAGE = 'Your free trial of AI is used up. Sign in to keep playing: your game is saved.';
 export const GUEST_PAUSED_MESSAGE = 'Free trial play is paused for today. Sign in to keep playing (your game is saved), or come back tomorrow.';
 /**
@@ -52,7 +55,7 @@ export const GUEST_FULL_TODAY_MESSAGE = 'Today\u2019s free guest games are all t
  */
 const GUEST_REFUSALS = () => [
     GUEST_WALL_MESSAGE, GUEST_ONLY_STARTER_MESSAGE, GUEST_DEVICE_LIMIT_MESSAGE,
-    GUEST_BUDGET_MESSAGE, GUEST_PAUSED_MESSAGE, GUEST_FULL_TODAY_MESSAGE,
+    GUEST_BUDGET_MESSAGE, GUEST_PAUSED_MESSAGE, GUEST_FULL_TODAY_MESSAGE, GUEST_STORY_LIMIT_MESSAGE,
 ];
 export function isGuestRefusal(text: string | undefined | null): boolean {
     return !!text && GUEST_REFUSALS().some(message => text.includes(message));

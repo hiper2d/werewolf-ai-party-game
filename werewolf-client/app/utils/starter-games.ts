@@ -215,6 +215,66 @@ export function starterCardLanguages(template: Pick<StarterTemplate, 'language' 
     return [...new Set([template.language || 'en', ...(template.languages ?? [])])];
 }
 
+/**
+ * TABLE SIZES (since 2026-12-13, Alex's rule). A story with a big enough cast can be dealt at
+ * 8, 10 or 12 players: a game of N players takes the template's FIRST N-1 characters (they
+ * are in introduction order), and the hidden roles follow the size, not the template:
+ * 8 = 2 werewolves, Doctor, Detective; 10 = 3 werewolves, Doctor, Detective; 12 = 3
+ * werewolves, Doctor, Detective, Maniac. A guest always plays at 8. So the text of a
+ * template must not depend on the size: no count of wolves in the opening story, no Maniac,
+ * and none of the first 7 (or 9) characters naming a later one (the snapshot script checks).
+ */
+export const STARTER_SIZES = [8, 10, 12] as const;
+export const GUEST_STARTER_SIZE = 8;
+
+const STARTER_TABLES: Record<number, {werewolfCount: number; specialRoles: string[]}> = {
+    8: {werewolfCount: 2, specialRoles: [GAME_ROLES.DOCTOR, GAME_ROLES.DETECTIVE]},
+    10: {werewolfCount: 3, specialRoles: [GAME_ROLES.DOCTOR, GAME_ROLES.DETECTIVE]},
+    12: {werewolfCount: 3, specialRoles: [GAME_ROLES.DOCTOR, GAME_ROLES.DETECTIVE, GAME_ROLES.MANIAC]},
+};
+
+/** The sizes a template of `botCount` characters can be dealt at, ascending; its own size when it fits none. */
+export function starterSizes(botCount: number): number[] {
+    const sizes = STARTER_SIZES.filter(size => size - 1 <= botCount);
+    return sizes.length > 0 ? [...sizes] : [botCount + 1];
+}
+
+/** The size a game is dealt at: the one asked for when the template has it, else its smallest. A guest gets the smallest. */
+export function starterSizeFor(requested: unknown, botCount: number, guest: boolean): number {
+    const sizes = starterSizes(botCount);
+    if (guest) return sizes[0];
+    const wanted = Number(requested);
+    return sizes.includes(wanted) ? wanted : sizes[0];
+}
+
+/** The hidden roles of a game of `size` players; a template too small for the fixed sizes keeps its own. */
+export function starterTable(size: number, template: {werewolfCount: number; specialRoles?: string[]}): {werewolfCount: number; specialRoles: string[]} {
+    const table = STARTER_TABLES[size];
+    return table
+        ? {werewolfCount: table.werewolfCount, specialRoles: [...table.specialRoles]}
+        : {werewolfCount: template.werewolfCount, specialRoles: [...(template.specialRoles ?? [])]};
+}
+
+/**
+ * Where a template's text would name somebody who is not at a smaller table: the opening
+ * story or one of the first characters (story, introduction) naming a later one, whole
+ * words. Empty when the template can be dealt at every one of its sizes as written.
+ */
+export function starterSizeLeaks(template: {story: string; bots: Pick<StarterBot, 'name' | 'story' | 'intro'>[]}): string[] {
+    const leaks: string[] = [];
+    const names = (text: string, who: string[]) => who.filter(name => new RegExp(`(?<!${NAME_CHAR})${escapeRegExp(name)}(?!${NAME_CHAR})`, 'u').test(text));
+    for (const size of starterSizes(template.bots.length)) {
+        const absent = template.bots.slice(size - 1).map(bot => bot.name);
+        if (absent.length === 0) continue;
+        for (const name of names(template.story, absent)) leaks.push(`${size} players: the opening story names ${name}`);
+        for (const bot of template.bots.slice(0, size - 1)) {
+            for (const name of names(bot.story, absent)) leaks.push(`${size} players: ${bot.name}'s story names ${name}`);
+            for (const name of names(bot.intro, absent)) leaks.push(`${size} players: ${bot.name}'s introduction names ${name}`);
+        }
+    }
+    return leaks;
+}
+
 /** What the start screen needs to draw a card. Nothing here is secret. */
 export interface StarterCard {
     id: string;
@@ -224,12 +284,14 @@ export interface StarterCard {
     resumeGameId?: string;
     /** The guest's game has reached day 2: continuing it needs a sign-in. */
     walled?: boolean;
+    /** A guest who has used up their stories: this one needs a sign-in. */
+    locked?: boolean;
     title: string;
     hook: string;
+    /** The smallest table (what a guest plays). */
     playerCount: number;
-    /** The table, for the role card shown while the game is created. */
-    werewolfCount: number;
-    specialRoles: string[];
+    /** Every size the story can be dealt at, ascending, with its hidden roles (for the role card). */
+    tables: {players: number; werewolfCount: number; specialRoles: string[]}[];
     language: string;
     /** Every language the story can be started in, the template's own first. */
     languages: string[];

@@ -9,7 +9,8 @@
  *     npx jest --watchman=false --runInBand --testMatch '**​/scripts/make-starter-source.jest.ts'
  *
  * The JSON holds the form's fields: {theme, description, name, artStyle?, gameMasterAiType?}.
- * The table is fixed: 8 players, 2 werewolves, Doctor + Detective, roleplay, Google voices.
+ * The table: STARTER_PLAYERS (or `players` in the JSON) of 8, 10 or 12, default 8; 2 werewolves
+ * (3 from 10 players), Doctor + Detective, roleplay, Google voices.
  * It prints the game id; then snapshot-starter-game.ts <gameId> --id … turns it into a template.
  */
 import {readFileSync} from 'fs';
@@ -34,14 +35,18 @@ it('creates the source game', async () => {
     const file = process.env.STARTER_SOURCE;
     if (!file || !process.env.STARTER_OWNER) throw new Error('Set STARTER_SOURCE (a JSON file) and STARTER_OWNER (the account)');
     const source = JSON.parse(readFileSync(file, 'utf8'));
+    const players = Number(process.env.STARTER_PLAYERS ?? source.players ?? 8);
+    if (![8, 10, 12].includes(players)) throw new Error('STARTER_PLAYERS must be 8, 10 or 12');
     const form: GamePreview = {
         name: source.name ?? 'Kai',
         theme: source.theme,
         description: source.description,
         ...(source.artStyle ? {artStyle: source.artStyle} : {}),
         voiceProvider: 'google',
-        playerCount: 8,
-        werewolfCount: 2,
+        // A cast of 12 is dealt at 8, 10 or 12 (STARTER_SIZES): the SOURCE game never has a
+        // Maniac, so no text mentions one; the size's own roles are dealt per game.
+        playerCount: players,
+        werewolfCount: players >= 10 ? 3 : 2,
         specialRoles: [GAME_ROLES.DOCTOR, GAME_ROLES.DETECTIVE],
         humanPlayerRole: GAME_ROLES.VILLAGER,
         gameMasterAiType: source.gameMasterAiType ?? LLM_CONSTANTS.CLAUDE_OPUS,

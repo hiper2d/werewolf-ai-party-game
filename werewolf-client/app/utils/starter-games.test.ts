@@ -1,6 +1,10 @@
 import {GAME_ROLES} from "@/app/api/game-models";
 import {
     dealStarterModels,
+    starterSizes,
+    starterSizeFor,
+    starterTable,
+    starterSizeLeaks,
     dealStarterRoles,
     isIllustrationDocId,
     isStarterTemplateVisible,
@@ -385,5 +389,44 @@ describe('guestStarterGames', () => {
 
     it('is empty for a guest who has not started', () => {
         expect(guestStarterGames([])).toEqual({});
+    });
+});
+
+describe('table sizes', () => {
+    const own = {werewolfCount: 1, specialRoles: ['doctor']};
+
+    it('offers the sizes a cast is big enough for', () => {
+        expect(starterSizes(7)).toEqual([8]);
+        expect(starterSizes(9)).toEqual([8, 10]);
+        expect(starterSizes(11)).toEqual([8, 10, 12]);
+        expect(starterSizes(5)).toEqual([6]);
+    });
+
+    it('deals the size asked for, the smallest for a guest or an unknown size', () => {
+        expect(starterSizeFor(12, 11, false)).toBe(12);
+        expect(starterSizeFor(12, 11, true)).toBe(8);
+        expect(starterSizeFor(10, 7, false)).toBe(8);
+        expect(starterSizeFor(undefined, 11, false)).toBe(8);
+        expect(starterSizeFor('11', 11, false)).toBe(8);
+    });
+
+    it('sets the hidden roles by size', () => {
+        expect(starterTable(8, own)).toEqual({werewolfCount: 2, specialRoles: ['doctor', 'detective']});
+        expect(starterTable(10, own)).toEqual({werewolfCount: 3, specialRoles: ['doctor', 'detective']});
+        expect(starterTable(12, own)).toEqual({werewolfCount: 3, specialRoles: ['doctor', 'detective', 'maniac']});
+        expect(starterTable(6, own)).toEqual(own);
+    });
+
+    it('finds text that names a character missing from a smaller table', () => {
+        const bots = Array.from({length: 11}, (_, i) => ({name: `B${i + 1}`, story: '', intro: ''}));
+        expect(starterSizeLeaks({story: 'A quiet town.', bots})).toEqual([]);
+        bots[2].intro = 'I came here with B9.';
+        bots[8].story = 'B11 owes me money, and B110 does not.';
+        expect(starterSizeLeaks({story: 'B10 rings the bell.', bots})).toEqual([
+            '8 players: the opening story names B10',
+            "8 players: B3's introduction names B9",
+            '10 players: the opening story names B10',
+            "10 players: B9's story names B11",
+        ]);
     });
 });

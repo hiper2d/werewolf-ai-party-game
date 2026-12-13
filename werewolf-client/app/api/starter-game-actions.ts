@@ -5,7 +5,7 @@ import {firestore} from "firebase-admin";
 import {after} from "next/server";
 import {auth, signIn} from "@/auth";
 import {findGuest, readGuestCookie, resolveGuestForRequest} from "@/app/api/guest-accounts";
-import {GUEST_FULL_TODAY_MESSAGE, GUEST_PROVIDER_ID, guestWallReached, isGuestEmail, isGuestRefusal} from "@/app/utils/guest";
+import {GUEST_FULL_TODAY_MESSAGE, GUEST_PROVIDER_ID, GUEST_STORY_LIMIT, GUEST_STORY_LIMIT_MESSAGE, guestWallReached, isGuestEmail, isGuestRefusal} from "@/app/utils/guest";
 import {guestGlobalSpendVerdict} from "@/app/utils/spending-utils";
 import {readGuestDailySpend} from "@/app/api/spend-ledgers";
 import {
@@ -44,6 +44,9 @@ import {
     starterTextFor,
     starterAvatarDocId,
     starterSceneDocId,
+    starterSizeFor,
+    starterSizes,
+    starterTable,
     StarterTemplate,
 } from "@/app/utils/starter-games";
 import {getStarterGameMasterModels, getStarterModels} from "@/app/ai/model-limit-utils";
@@ -123,8 +126,12 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             }
         }
     } catch { /* offer a new game */ }
+    // A guest may start GUEST_STORY_LIMIT of the stories: once that many are on their list,
+    // the other cards ask for a sign-in.
+    const guestFull = isGuest && Object.keys(guestGames).length >= GUEST_STORY_LIMIT;
     return templates.map(t => {
         const guestGame = guestGames[t.id];
+        const tables = starterSizes(t.bots.length).map(players => ({players, ...starterTable(players, t)}));
         return {
             id: t.id,
             ...(resumable[t.id] ? {resumeGameId: resumable[t.id]} : {}),
@@ -132,9 +139,9 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             ...(t.status === 'live' ? {} : {draft: true}),
             title: t.title,
             hook: t.hook,
-            playerCount: t.bots.length + 1,
-            werewolfCount: t.werewolfCount,
-            specialRoles: t.specialRoles ?? [],
+            ...(guestFull && !guestGame ? {locked: true} : {}),
+            playerCount: tables[0].players,
+            tables,
             language: t.language,
             languages: starterCardLanguages(t),
         };
@@ -153,9 +160,9 @@ export async function listStarterGames(): Promise<StarterCard[]> {
  * Returns a result union instead of throwing: production masks the message of an error
  * thrown from a server action (see previewGameAction).
  */
-export async function createStarterGame(templateId: string, playerName: string, options: { forceNew?: boolean; language?: string; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
+export async function createStarterGame(templateId: string, playerName: string, options: { forceNew?: boolean; language?: string; players?: number; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
     try {
-        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.forceNew === true, options.language, options.browser)) };
+        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.forceNew === true, options.language, options.browser, options.players)) };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message) || isGuestRefusal(message);
@@ -199,7 +206,7 @@ async function resolveStarterOwner(browser?: StarterBrowser): Promise<string> {
     return guest.email;
 }
 
-async function createStarterGameImpl(templateId: string, playerName: string, forceNew: boolean, requestedLanguage?: string, browser?: StarterBrowser): Promise<{gameId: string; existing?: true}> {
+async function createStarterGameImpl(templateId: string, playerName: string, forceNew: boolean, requestedLanguage?: string, browser?: StarterBrowser, requestedPlayers?: number): Promise<{gameId: string; existing?: true}> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -224,9 +231,14 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     // second deal of a story for a guest.
     if (isGuest) {
         const own = await db.collection('games').where('ownerEmail', '==', ownerEmail).select('starterTemplateId', 'createdAt').get();
-        const existing = guestStarterGames(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number})})))[templateId];
+        const played = guestStarterGames(own.docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; createdAt?: number})})));
+        const existing = played[templateId];
         if (existing) {
             return {gameId: existing.id, existing: true};
+        }
+        // Any GUEST_STORY_LIMIT of the stories, not all of them.
+        if (Object.keys(played).length >= GUEST_STORY_LIMIT) {
+            throw new Error(GUEST_STORY_LIMIT_MESSAGE);
         }
         // A returning guest starting another story (or one refused on an earlier, full day).
         await assertGuestGamesOpenToday();
@@ -250,7 +262,12 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
         throw new Error(nameError);
     }
     const humanPlayerName = sanitizePlayerName(typedName);
-    const duplicates = Object.values(duplicateNameErrors(humanPlayerName, template.bots.map(b => b.name)));
+    // The table: the size asked for (a guest: always the smallest) takes the first
+    // characters of the template, and the hidden roles follow the size (STARTER_SIZES).
+    const players = starterSizeFor(requestedPlayers, template.bots.length, isGuest);
+    const cast = template.bots.slice(0, players - 1);
+    const table = starterTable(players, template);
+    const duplicates = Object.values(duplicateNameErrors(humanPlayerName, cast.map(b => b.name)));
     if (duplicates.length > 0) {
         throw new Error(`That name is taken by a character in this story. Pick another one.`);
     }
@@ -290,8 +307,8 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     screening.catch(() => undefined);
 
     // Dealt per game: roles and models. The template fixes neither.
-    const botRoles = dealStarterRoles(template.bots.length, template.werewolfCount, template.specialRoles);
-    const botModels = dealStarterModels(template.bots.length, getStarterModels());
+    const botRoles = dealStarterRoles(cast.length, table.werewolfCount, table.specialRoles);
+    const botModels = dealStarterModels(cast.length, getStarterModels());
     const gameMasterAiType = pickStarterGameMaster(template.gameMasterAiType, getStarterGameMasterModels());
 
     // The language the player picked next to the name. A story is played in another
@@ -309,7 +326,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
 
     const withName = (value: string) => withStarterPlayerName(value, template.humanPlaceholder, humanPlayerName);
 
-    const bots: Bot[] = template.bots.map((bot, index) => ({
+    const bots: Bot[] = cast.map((bot, index) => ({
         name: bot.name,
         story: withName(text.bots[index].story),
         role: botRoles[index],
@@ -334,8 +351,11 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     // and its own scene pair.
     const styleSet = portraitRound === undefined ? undefined : template.styleSets?.[String(portraitRound)];
     const artStyle = styleSet?.artStyle ?? template.artStyle;
+    // Characters of the template who are not at this table bring no pictures.
+    const absent = new Set(template.bots.slice(cast.length).map(bot => bot.name));
     const shownVariants: Record<string, AvatarVariantEntry> = {};
     for (const [key, entry] of Object.entries(template.avatarVariants ?? {})) {
+        if (absent.has(key)) continue;
         shownVariants[key] = portraitRound === undefined ? entry : {...entry, sel: portraitRound};
     }
 
@@ -353,8 +373,8 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
         description: template.description,
         theme: template.theme,
         ...(artStyle ? {artStyle} : {}),
-        werewolfCount: template.werewolfCount,
-        specialRoles: template.specialRoles,
+        werewolfCount: table.werewolfCount,
+        specialRoles: table.specialRoles,
         longReplies: template.longReplies ?? false,
         gameMode: template.gameMode ?? DEFAULT_GAME_MODE,
         language: normalizeGameLanguage(text.language),
@@ -383,7 +403,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
         avatarsStatus: 'ready',
         avatarsVersion: template.avatarsVersion,
         avatarVariants: renameHumanAvatarKey(shownVariants, template.humanPlaceholder, humanPlayerName),
-        avatarVersions: renameHumanAvatarKey(template.avatarVersions, template.humanPlaceholder, humanPlayerName),
+        avatarVersions: renameHumanAvatarKey(Object.fromEntries(Object.entries(template.avatarVersions ?? {}).filter(([key]) => !absent.has(key))), template.humanPlaceholder, humanPlayerName),
         totalGameCost: 0,
         gameMasterTokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, costUSD: 0 },
     };
@@ -395,7 +415,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
     // after the response. Copying everything up front made Play take twelve seconds.
     const avatarsCol = templateRef.collection('avatars');
     const candidatesCol = templateRef.collection(AVATAR_VARIANTS_COLLECTION);
-    const portraitKeys = [...new Set([...Object.keys(template.avatarVariants ?? {}), ...template.bots.map(b => b.name), template.humanPlaceholder, AVATAR_GM_KEY])];
+    const portraitKeys = [...new Set([...Object.keys(template.avatarVariants ?? {}), ...cast.map(b => b.name), template.humanPlaceholder, AVATAR_GM_KEY])].filter(key => !absent.has(key));
     const sceneKeys = [SCENE_WELCOME_KEY, SCENE_NIGHT_KEY];
     const readImages = async (refs: firestore.DocumentReference[]) =>
         refs.length === 0 ? [] : (await db!.getAll(...refs)).map(snap => (snap.data()?.data ? snap.data()! : undefined));
@@ -424,6 +444,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, for
         const [candidateDocs, shownDocs] = await Promise.all([candidatesCol.get(), avatarsCol.get()]);
         const rest: PendingWrite[] = [];
         for (const doc of candidateDocs.docs) {
+            if ([...absent].some(name => doc.id.startsWith(`${name}__`) || doc.id === name)) continue;
             const targetId = starterAvatarDocId(doc.id, template.humanPlaceholder, humanPlayerName);
             rest.push({ref: gameRef.collection(AVATAR_VARIANTS_COLLECTION).doc(targetId), data: doc.data()});
         }

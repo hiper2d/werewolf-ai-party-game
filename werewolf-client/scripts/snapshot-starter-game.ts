@@ -1,7 +1,7 @@
 import {readFileSync, writeFileSync} from "fs";
 import {db} from "../firebase/server";
 import {AVATAR_VARIANTS_COLLECTION, GAME_ROLES, GAME_STATES, MessageType} from "../app/api/game-models";
-import {isIllustrationDocId, STARTER_GAMES_COLLECTION, STARTER_LOCALES_COLLECTION, StarterBot, StarterTemplate} from "../app/utils/starter-games";
+import {isIllustrationDocId, starterSizeLeaks, starterSizes, STARTER_GAMES_COLLECTION, STARTER_LOCALES_COLLECTION, StarterBot, StarterTemplate} from "../app/utils/starter-games";
 import {isStarterModel} from "../app/ai/model-limit-utils";
 import {isAllowedAsGameMaster} from "../app/ai/ai-models";
 
@@ -178,6 +178,9 @@ async function snapshot(gameId: string) {
     // Where the placeholder name shows up: these are the spots a player's name will land in.
     const mentions = (text: string) => (text.match(new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${template.humanPlaceholder}(?![\\p{L}\\p{N}\\p{M}])`, 'gu')) ?? []).length;
     console.log(`Template "${templateId}" from ${gameId}`);
+    console.log(`  Table sizes: ${starterSizes(bots.length).join(', ')} (a game takes the first N-1 characters; roles by size)`);
+    for (const leak of starterSizeLeaks(template)) console.warn(`  WARNING: ${leak}`);
+    if (/\b(two|three|2|3)\b[^.]{0,40}\b(wolves|werewolves)\b/i.test(story)) console.warn('  WARNING: the opening story counts the werewolves; the count differs by table size.');
     console.log(`  ${bots.length + 1} players, ${template.werewolfCount} werewolves, special: ${template.specialRoles.join(', ') || 'none'}, language ${template.language}, mode ${template.gameMode}`);
     console.log(`  Game Master model: ${gmModel ?? `(dealt per game; ${game.gameMasterAiType} is not a starter model)`}`);
     console.log(`  Human placeholder "${template.humanPlaceholder}": ${mentions(template.story)} mention(s) in the story`);

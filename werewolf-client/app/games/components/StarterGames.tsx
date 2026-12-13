@@ -4,7 +4,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useSession} from 'next-auth/react';
 import {useLoginDialog} from '@/app/providers/LoginDialogProvider';
-import {GUEST_DEVICE_LIMIT_MESSAGE} from '@/app/utils/guest';
+import {GUEST_DEVICE_LIMIT_MESSAGE, GUEST_STORY_LIMIT_MESSAGE} from '@/app/utils/guest';
 import {createStarterGame} from '@/app/api/starter-game-actions';
 import {collectBrowserSignals} from '@/app/utils/collect-browser-signals';
 import {readLocalDeviceId} from '@/app/utils/device-local';
@@ -17,6 +17,7 @@ import {validatePlayerName} from '@/app/utils/name-utils';
 import {DEFAULT_GAME_LANGUAGE, GAME_LANGUAGES} from '@/app/ai/game-language';
 
 const LANGUAGE_STORAGE_KEY = 'starterLanguage';
+const SIZE_STORAGE_KEY = 'starterPlayers';
 
 /**
  * The start screen's cards: pick a ready-made story, type a name, play. One click creates
@@ -59,6 +60,23 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
         try { localStorage.setItem(LANGUAGE_STORAGE_KEY, code); } catch { /* private mode */ }
     };
 
+    // The table size, for an account (a guest always plays the smallest): every size some
+    // story offers. A story without the picked size is dealt at its own smallest.
+    const sizes = guest ? [] : [...new Set(cards.flatMap(card => card.tables.map(table => table.players)))].sort((x, y) => x - y);
+    const sizeList = sizes.join(',');
+    const [players, setPlayers] = useState(0);
+    useEffect(() => {
+        let saved = 0;
+        try { saved = Number(localStorage.getItem(SIZE_STORAGE_KEY)); } catch { /* private mode */ }
+        if (saved && sizeList.split(',').map(Number).includes(saved)) setPlayers(saved);
+    }, [sizeList]);
+    const choosePlayers = (size: number) => {
+        setPlayers(size);
+        try { localStorage.setItem(SIZE_STORAGE_KEY, String(size)); } catch { /* private mode */ }
+    };
+    /** The table a card would deal now: the picked size when the story has it, else its smallest. */
+    const tableOf = (card: StarterCard) => card.tables.find(table => table.players === players) ?? card.tables[0];
+
     // Coming back with the browser's Back button restores this page from the router's
     // cache, which still says "Play" for a story the player has just started. Ask the server
     // again on every mount, so the card offers Continue.
@@ -99,7 +117,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             const browser = guest && !resuming && !cards.some(card => card.resumeGameId)
                 ? {deviceId: readLocalDeviceId(), signals: (await collectBrowserSignals().catch(() => null)) ?? undefined}
                 : undefined;
-            const result = await createStarterGame(templateId, name, {forceNew, language, browser});
+            const result = await createStarterGame(templateId, name, {forceNew, language, browser, ...(players ? {players} : {})});
             if (result.ok) {
                 // A visitor became a guest inside that call: tell the session hooks (navbar,
                 // device record) before the game page opens. Best effort.
@@ -118,6 +136,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             setError(result.error);
             // A known device is asked to sign in, not offered another free game.
             if (result.error === GUEST_DEVICE_LIMIT_MESSAGE) openLoginDialog('/games');
+            if (result.error === GUEST_STORY_LIMIT_MESSAGE) openLoginDialog('/games/start');
         } catch {
             setIntro(null);
             setError('Could not start the game. Please try again.');
@@ -206,6 +225,17 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     {offered.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}
                 </select>
             </label>}
+            {sizes.length > 1 && <label className="flex items-center gap-3">
+                <span className="text-[13px] font-medium text-[var(--fg-1)]">Players</span>
+                <select
+                    value={players || sizes[0]}
+                    onChange={e => choosePlayers(Number(e.target.value))}
+                    aria-label="How many players sit at the table"
+                    className="px-3 py-2 text-[14px] rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-0)] border border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none transition-colors duration-[120ms]"
+                >
+                    {sizes.map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+            </label>}
             </div>}
             {guest && !cards.some(card => card.resumeGameId) && <DeviceCheckNote className="mb-4" />}
 
@@ -221,7 +251,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     own
                     locked
                     backdropSrc={`/api/starter-games/${introCard.id}/scene`}
-                    note={<>{introCard.title}. {starterTableLine(introCard.playerCount, introCard.werewolfCount, introCard.specialRoles)}</>}
+                    note={<>{introCard.title}. {starterTableLine(tableOf(introCard).players, tableOf(introCard).werewolfCount, tableOf(introCard).specialRoles)}</>}
                     actionLabel={!intro.begun ? 'Begin' : intro.gameId ? 'Opening…' : 'Setting the table…'}
                     actionDisabled={intro.begun === true}
                     onClose={() => setIntro(current => current ? {...current, begun: true} : current)}
@@ -256,7 +286,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                                 </h3>
                                 <p className="m-0 text-[13px] leading-[1.55] text-[var(--fg-2)] flex-grow">{card.hook}</p>
                                 <div className="flex items-center justify-between gap-3 pt-2">
-                                    <span className="text-[11.5px] text-[var(--fg-2)]">{card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'Your game is in progress' : <>{card.playerCount} players · you&apos;re a villager</>}</span>
+                                    <span className="text-[11.5px] text-[var(--fg-2)]">{card.locked ? 'Free with an account' : card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'Your game is in progress' : <>{tableOf(card).players} players · you&apos;re a villager</>}</span>
                                     <div className="flex items-center gap-3">
                                         {card.resumeGameId && !guest && (
                                             <button
@@ -270,11 +300,11 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                                         )}
                                         <button
                                             type="button"
-                                            onClick={() => card.walled ? openLoginDialog(`/games/${card.resumeGameId}`) : play(card.id)}
+                                            onClick={() => card.locked ? openLoginDialog('/games/start') : card.walled ? openLoginDialog(`/games/${card.resumeGameId}`) : play(card.id)}
                                             disabled={!!startingId}
                                             className="px-4 py-2 text-[13px] font-semibold rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-[120ms]"
                                         >
-                                            {starting ? 'Opening…' : card.walled ? 'Sign in to continue' : card.resumeGameId ? 'Continue' : 'Play'}
+                                            {starting ? 'Opening…' : card.locked ? 'Sign in to play' : card.walled ? 'Sign in to continue' : card.resumeGameId ? 'Continue' : 'Play'}
                                         </button>
                                     </div>
                                 </div>
