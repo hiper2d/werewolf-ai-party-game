@@ -27,11 +27,29 @@ export function StoriesGate({when, children}: {when: 'shown' | 'hidden'; childre
     return hidden === (when === 'hidden') ? <>{children}</> : null;
 }
 
-export default function StoriesToggle({className}: {className?: string}) {
+/**
+ * The section's heading line, which is also its switch: the title on the left, a chevron on
+ * the right, the whole line clickable. Collapsed, it is a bar above the game list.
+ */
+export default function StoriesToggle({title}: {title: string}) {
     const {hidden, setHidden} = useContext(StoriesContext);
     return (
-        <button type="button" onClick={() => setHidden(!hidden)} className={className}>
-            {hidden ? 'Stories' : 'Hide'}
+        <button
+            type="button"
+            onClick={() => setHidden(!hidden)}
+            aria-expanded={!hidden}
+            className={`group relative z-10 w-full flex items-center justify-between gap-4 text-left ${hidden
+                ? 'mb-3 px-4 py-2.5 rounded-[var(--radius-lg)] bg-[var(--bg-1)] border border-[var(--line-1)] hover:border-[var(--line-3)] transition-colors duration-[120ms]'
+                : 'mb-1'}`}
+        >
+            <span className={`font-semibold text-[var(--fg-0)] ${hidden ? 'text-[14px]' : 'text-[18px]'}`}>{title}</span>
+            <svg
+                viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
+                className={`shrink-0 text-[var(--fg-2)] group-hover:text-[var(--fg-0)] transition-transform duration-[160ms] ${hidden ? '' : 'rotate-180'}`}
+            >
+                <path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="sr-only">{hidden ? 'Show the stories' : 'Hide the stories'}</span>
         </button>
     );
 }

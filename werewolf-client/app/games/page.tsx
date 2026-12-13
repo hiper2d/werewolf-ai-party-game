@@ -75,19 +75,16 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
         drafts.length > 0 ? `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'}` : '',
     ].filter(Boolean).join(' · ');
 
-    /** `seated`: the Host sits in the header (the list-only layout). `stories`: the button that brings the stories back. */
-    const header = (seated: boolean, stories: boolean) => (
-        <div className={`relative isolate z-10 flex justify-between mb-6 pt-4 ${seated ? 'items-center sm:items-end sm:min-h-[204px]' : 'items-center'}`}>
+    /** `seated`: the Host sits in the header (the list-only layout). */
+    const header = (seated: boolean) => (
+        <div className={`relative isolate flex justify-between mb-6 pt-4 ${seated ? 'items-center sm:items-end sm:min-h-[204px]' : 'z-10 items-center'}`}>
             {/* He stands on the list's top edge (the header's bottom margin below), which hides his foot. */}
-            {seated && <HostFigure className="absolute -z-10 hidden sm:block w-[250px] right-[230px] -bottom-[57px]" />}
+            {seated && <HostFigure className="absolute -z-10 hidden sm:block w-[250px] right-[140px] -bottom-[57px]" />}
             <div className="flex flex-col gap-1">
                 <h1 className={`m-0 font-semibold text-[var(--fg-0)] tracking-[-0.01em] ${seated ? 'text-[20px] sm:text-[24px]' : 'text-[20px]'}`}>Game List</h1>
                 {seated && <span className="hidden sm:block text-[12.5px] text-[var(--fg-2)]">{counts}</span>}
             </div>
             <div className="flex items-center gap-3">
-                {stories && (
-                    <StoriesToggle className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-1)] border border-[var(--line-2)] hover:border-[var(--line-3)] hover:text-[var(--fg-0)] transition-all duration-[120ms]" />
-                )}
                 <Link
                     href="/games/newgame"
                     className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 transition-all duration-[120ms]"
@@ -113,19 +110,15 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
         </div>
     );
 
+    const storiesTitle = games.length === 0 ? 'Play your first game' : 'Ready-made stories';
     // The lobby with the stories: ONE scrolling column, header included, so the Host behind
     // the cards has the header's height to rise into (a scroll box under the header cut his head off).
     const withStories = (
         <div className="flex-grow overflow-y-auto overflow-x-hidden">
-            {header(false, false)}
+            {header(false)}
             {tierWarning}
             {/* A card opens the player's unfinished game from that story, or deals a new one. */}
-            <div className="relative z-10 flex items-baseline gap-4 mb-1">
-                <h2 className="m-0 text-[18px] font-semibold text-[var(--fg-0)]">
-                    {games.length === 0 ? 'Play your first game' : 'Ready-made stories'}
-                </h2>
-                <StoriesToggle className="text-[12px] text-[var(--fg-2)] underline underline-offset-2 hover:text-[var(--fg-0)] transition-colors duration-[120ms]" />
-            </div>
+            <StoriesToggle title={storiesTitle} />
             <p className="relative z-10 m-0 text-[13.5px] text-[var(--fg-2)] leading-[1.55] mb-5 max-w-[560px]">
                 {games.length === 0
                     ? <>Pick a story and you&apos;re at the table in seconds, with AI players who think they&apos;re human. Can you spot the werewolves before they get you? Or{' '}</>
@@ -135,7 +128,7 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
             <StarterGames
                 cards={starterCards}
                 defaultName={starterDefaultName(session.user?.name)}
-                backdrop={<HostFigure className="absolute bottom-0 translate-y-[14%] hidden lg:block w-[250px] right-[130px]" />}
+                backdrop={<HostFigure className="absolute bottom-0 translate-y-[14%] hidden lg:block w-[210px] right-[150px]" />}
             />
             {drafts.length > 0 && (
                 <>
@@ -154,8 +147,10 @@ const GamePages = async ({searchParams}: {searchParams?: Promise<{error?: string
 
     const withoutStories = (
         <>
-            {header(hasList, hasStories)}
+            {header(hasList)}
             {tierWarning}
+            {/* The stories, collapsed to their heading line: the Host in the header sits on its top edge. */}
+            {hasStories && <StoriesToggle title={storiesTitle} />}
             {!hasList ? (
                 <div className="flex-grow flex items-start justify-center pt-[8vh]">
                     <div className="text-center max-w-[420px] mx-auto px-6">

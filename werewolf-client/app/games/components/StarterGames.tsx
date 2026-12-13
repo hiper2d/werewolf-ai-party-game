@@ -74,6 +74,8 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
         setPlayers(size);
         try { localStorage.setItem(SIZE_STORAGE_KEY, String(size)); } catch { /* private mode */ }
     };
+    /** What the picked size means (the roles follow the size, the same in every story that has it). */
+    const pickedTable = cards.flatMap(card => card.tables).find(table => table.players === (players || sizes[0]));
     /** The table a card would deal now: the picked size when the story has it, else its smallest. */
     const tableOf = (card: StarterCard) => card.tables.find(table => table.players === players) ?? card.tables[0];
 
@@ -225,18 +227,31 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     {offered.map(l => <option key={l.code} value={l.code}>{l.native}</option>)}
                 </select>
             </label>}
-            {sizes.length > 1 && <label className="flex items-center gap-3">
-                <span className="text-[13px] font-medium text-[var(--fg-1)]">Players</span>
-                <select
-                    value={players || sizes[0]}
-                    onChange={e => choosePlayers(Number(e.target.value))}
-                    aria-label="How many players sit at the table"
-                    className="px-3 py-2 text-[14px] rounded-[var(--radius-md)] bg-[var(--bg-1)] text-[var(--fg-0)] border border-[var(--line-2)] focus:border-[var(--accent)] focus:outline-none transition-colors duration-[120ms]"
-                >
-                    {sizes.map(size => <option key={size} value={size}>{size}</option>)}
-                </select>
-            </label>}
+            {sizes.length > 1 && <div role="group" aria-label="How many players sit at the table" className="flex items-center gap-3">
+                <span className="text-[13px] font-medium text-[var(--fg-1)]">Table</span>
+                <div className="flex rounded-[var(--radius-md)] border border-[var(--line-2)] overflow-hidden bg-[var(--bg-1)]">
+                    {sizes.map(size => {
+                        const picked = size === (players || sizes[0]);
+                        return (
+                            <button
+                                key={size}
+                                type="button"
+                                onClick={() => choosePlayers(size)}
+                                aria-pressed={picked}
+                                className={`px-3 py-2 text-[14px] transition-colors duration-[120ms] ${picked ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-semibold' : 'text-[var(--fg-1)] hover:text-[var(--fg-0)] hover:bg-[var(--bg-2)]'}`}
+                            >
+                                {size}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>}
+            </div>}
+            {pickedTable && sizes.length > 1 && (
+                <p className="relative m-0 -mt-2 mb-5 text-[12.5px] text-[var(--fg-2)]">
+                    {starterTableLine(pickedTable.players, pickedTable.werewolfCount, pickedTable.specialRoles)} You are a villager.
+                </p>
+            )}
             {guest && !cards.some(card => card.resumeGameId) && <DeviceCheckNote className="mb-4" />}
 
             {error && (
