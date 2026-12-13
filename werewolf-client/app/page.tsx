@@ -121,7 +121,7 @@ export default async function Home() {
   return (
     <div className="w-full max-w-[1040px] mx-auto px-4 sm:px-7 flex flex-col">
       {/* Hero */}
-      <section className={compact ? 'pt-8 pb-12 sm:pt-9 sm:pb-[84px]' : 'pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]'}>
+      <section className={compact ? 'pt-8 pb-16 sm:pt-9 sm:pb-[84px]' : 'pt-14 pb-16 sm:pt-[92px] sm:pb-[84px]'}>
         <div className={`flex flex-col items-center text-center ${compact ? 'gap-5' : 'gap-[30px]'}`}>
           <div className={`logo-backdrop relative rounded-full flex-shrink-0 ${compact ? 'w-[104px] h-[104px]' : 'w-[200px] h-[200px]'}`}>
             <Image
@@ -151,7 +151,8 @@ export default async function Home() {
               Put <strong className="text-[var(--fg-1)] font-medium">Claude</strong>, <strong className="text-[var(--fg-1)] font-medium">GPT</strong>, <strong className="text-[var(--fg-1)] font-medium">Gemini</strong>, <strong className="text-[var(--fg-1)] font-medium">Meta Muse</strong>, <strong className="text-[var(--fg-1)] font-medium">Grok</strong>, <strong className="text-[var(--fg-1)] font-medium">DeepSeek</strong>, <strong className="text-[var(--fg-1)] font-medium">GLM</strong>, <strong className="text-[var(--fg-1)] font-medium">MiniMax</strong>, <strong className="text-[var(--fg-1)] font-medium">Qwen</strong>, <strong className="text-[var(--fg-1)] font-medium">Mistral</strong>, <strong className="text-[var(--fg-1)] font-medium">Kimi</strong>, and <strong className="text-[var(--fg-1)] font-medium">Fugu</strong> at the same table. Each bot has its own personality, goals, and strategy. You&apos;re the only human — can you outsmart them all?
             </p>
 
-            <div className="flex gap-3 flex-wrap justify-center">
+            {/* Phones: two buttons side by side and the Discord button under them, as wide as both. */}
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:justify-center">
               {hasAccount ? (
                 <Link
                   href="/games"
@@ -179,7 +180,7 @@ export default async function Home() {
                 href={DISCORD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-[9px] whitespace-nowrap font-semibold text-[15px] px-6 py-[13px] rounded-[var(--radius-md)] bg-transparent text-[var(--fg-1)] border border-[var(--line-2)] hover:bg-[var(--bg-1)] hover:border-[var(--line-3)] hover:text-[var(--fg-0)] transition-all duration-[120ms]"
+                className="col-span-2 inline-flex items-center justify-center gap-[9px] whitespace-nowrap font-semibold text-[15px] px-6 py-[13px] rounded-[var(--radius-md)] bg-transparent text-[var(--fg-1)] border border-[var(--line-2)] hover:bg-[var(--bg-1)] hover:border-[var(--line-3)] hover:text-[var(--fg-0)] transition-all duration-[120ms]"
               >
                 <DiscordIcon className="w-[18px] h-[18px]" />
                 Join the Discord
