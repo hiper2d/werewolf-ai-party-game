@@ -268,8 +268,8 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             {backdrop && <div className="relative h-0 -z-10">{backdrop}</div>}
 
             <div className="relative">
-            {more.before && <button type="button" onClick={() => slide(-1)} aria-label="Earlier stories" className={`${arrowClass} -left-3`}>‹</button>}
-            {more.after && <button type="button" onClick={() => slide(1)} aria-label="More stories" className={`${arrowClass} -right-3`}>›</button>}
+            {more.before && <button type="button" onClick={() => slide(-1)} aria-label="Earlier stories" className={`${arrowClass} left-2`}>‹</button>}
+            {more.after && <button type="button" onClick={() => slide(1)} aria-label="More stories" className={`${arrowClass} right-2`}>›</button>}
             <ul ref={trackRef} onScroll={measure} className="m-0 p-0 list-none flex gap-4 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {cards.map(card => {
                     const starting = startingId === card.id;
@@ -286,14 +286,14 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                                 </h3>
                                 <p className="m-0 text-[13px] leading-[1.55] text-[var(--fg-2)] flex-grow">{card.hook}</p>
                                 <div className="flex items-center justify-between gap-3 pt-2">
-                                    <span className="text-[11.5px] text-[var(--fg-2)]">{card.locked ? 'Free with an account' : card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'Your game is in progress' : <>{tableOf(card).players} players · you&apos;re a villager</>}</span>
+                                    <span className="text-[11.5px] text-[var(--fg-2)] whitespace-nowrap">{card.locked ? 'Free with an account' : card.walled ? 'Day 2 is waiting for you' : card.resumeGameId ? 'In progress' : <>{tableOf(card).players} players · you&apos;re a villager</>}</span>
                                     <div className="flex items-center gap-3">
                                         {card.resumeGameId && !guest && (
                                             <button
                                                 type="button"
                                                 onClick={() => play(card.id, true)}
                                                 disabled={!!startingId}
-                                                className="text-[12px] text-[var(--fg-2)] underline underline-offset-2 hover:text-[var(--fg-0)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-[120ms]"
+                                                className="text-[12px] whitespace-nowrap text-[var(--fg-2)] underline underline-offset-2 hover:text-[var(--fg-0)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-[120ms]"
                                             >
                                                 Start over
                                             </button>
