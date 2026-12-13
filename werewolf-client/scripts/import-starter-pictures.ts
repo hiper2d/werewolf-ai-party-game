@@ -15,7 +15,9 @@ import {STARTER_GAMES_COLLECTION, starterPictureDocId, StarterTemplate} from "..
  *
  * Files, in one folder: `<templateId>.png` (one picture) or `<templateId>-1.png`,
  * `<templateId>-2.png`, ... (png, jpg, jpeg or webp). Each is cut to 3:2 around its centre
- * and stored as a JPEG. An import REPLACES the template's earlier story pictures.
+ * and stored as a JPEG. An import REPLACES the template's earlier story pictures. A night
+ * version made outside the app is the same name with `-night` (`<templateId>-2-night.png`);
+ * a folder with only night files adds them to the stored pictures.
  *
  * Usage (from werewolf-client/, sandbox off):
  *   npx tsx --env-file=.env scripts/import-starter-pictures.ts <templateId> --dir <folder>
@@ -54,15 +56,26 @@ async function loadTemplate(templateId: string) {
     return {ref, template};
 }
 
-/** The template's files in the folder, in picture order. */
-function findFiles(dir: string, templateId: string): string[] {
-    const found: {n: number; file: string}[] = [];
+/** The template's files in the folder: day pictures in order, night versions by picture number. */
+function findFiles(dir: string, templateId: string): {days: string[]; nights: Map<number, string>} {
+    const days: {n: number; file: string}[] = [];
+    const nightFiles: {n: number; file: string}[] = [];
     for (const file of readdirSync(dir)) {
-        const match = file.match(/^(.+?)(?:-(\d+))?\.(png|jpe?g|webp)$/i);
+        const match = file.match(/^(.+?)(?:-(\d+))?(-night)?\.(png|jpe?g|webp)$/i);
         if (!match || match[1] !== templateId) continue;
-        found.push({n: match[2] ? Number(match[2]) : 0, file: join(dir, file)});
+        (match[3] ? nightFiles : days).push({n: match[2] ? Number(match[2]) : 0, file: join(dir, file)});
     }
-    return found.sort((a, b) => a.n - b.n).map(entry => entry.file);
+    days.sort((a, b) => a.n - b.n);
+    // A night file belongs to the day file with the same number; with no day files in the
+    // folder its number is the stored picture's (no number: picture 1).
+    const nights = new Map<number, string>();
+    for (const night of nightFiles) {
+        const index = days.findIndex(day => day.n === night.n);
+        const picture = days.length > 0 ? index + 1 : Math.max(1, night.n);
+        if (picture < 1) throw new Error(`${night.file} has no day picture with the same number`);
+        nights.set(picture, night.file);
+    }
+    return {days: days.map(entry => entry.file), nights};
 }
 
 async function toStored(input: Buffer): Promise<string> {
@@ -77,12 +90,13 @@ async function toStored(input: Buffer): Promise<string> {
 async function importPictures(templateId: string, dir: string) {
     if (!existsSync(dir)) throw new Error(`No folder ${dir}`);
     const {ref, template} = await loadTemplate(templateId);
-    const files = findFiles(dir, templateId);
-    if (files.length === 0) throw new Error(`No ${templateId}.png or ${templateId}-N.png in ${dir}`);
+    const {days: files, nights} = findFiles(dir, templateId);
+    if (files.length === 0 && nights.size === 0) throw new Error(`No ${templateId}.png or ${templateId}-N.png in ${dir}`);
 
     const avatars = ref.collection('avatars');
     const now = Date.now();
     const batch = db!.batch();
+    const count = files.length > 0 ? files.length : (template.storyPictures ?? 0);
     for (let index = 0; index < files.length; index++) {
         const picture = index + 1;
         const meta = await sharp(files[index]).metadata();
@@ -91,17 +105,26 @@ async function importPictures(templateId: string, dir: string) {
         batch.set(avatars.doc(starterPictureDocId(SCENE_WELCOME_KEY, picture)), doc);
         if (picture === 1) batch.set(avatars.doc(SCENE_WELCOME_KEY), doc);
         // A new day picture makes an earlier night version of that number wrong.
-        batch.delete(avatars.doc(starterPictureDocId(SCENE_NIGHT_KEY, picture)));
+        if (!nights.has(picture)) batch.delete(avatars.doc(starterPictureDocId(SCENE_NIGHT_KEY, picture)));
         const ratio = (meta.width ?? 0) / (meta.height || 1);
         console.log(`  picture ${picture}: ${files[index]} (${meta.width}x${meta.height}${Math.abs(ratio - 1.5) > 0.02 ? ', NOT 3:2: cut around the centre' : ''}, stored ${Math.round(data.length / 1024)} KB)`);
     }
-    for (let picture = files.length + 1; picture <= (template.storyPictures ?? 0); picture++) {
-        batch.delete(avatars.doc(starterPictureDocId(SCENE_WELCOME_KEY, picture)));
-        batch.delete(avatars.doc(starterPictureDocId(SCENE_NIGHT_KEY, picture)));
+    for (const [picture, file] of nights) {
+        if (picture > count) throw new Error(`${file}: ${templateId} has no picture ${picture}`);
+        const doc = {data: await toStored(readFileSync(file)), mime: 'image/jpeg', createdAt: now};
+        batch.set(avatars.doc(starterPictureDocId(SCENE_NIGHT_KEY, picture)), doc);
+        if (picture === 1) batch.set(avatars.doc(SCENE_NIGHT_KEY), doc);
+        console.log(`  picture ${picture} night: ${file}`);
     }
-    batch.update(ref, {storyPictures: files.length});
+    if (files.length > 0) {
+        for (let picture = files.length + 1; picture <= (template.storyPictures ?? 0); picture++) {
+            batch.delete(avatars.doc(starterPictureDocId(SCENE_WELCOME_KEY, picture)));
+            batch.delete(avatars.doc(starterPictureDocId(SCENE_NIGHT_KEY, picture)));
+        }
+        batch.update(ref, {storyPictures: files.length});
+    }
     await batch.commit();
-    console.log(`${templateId}: ${files.length} story picture(s) stored; picture 1 is the card. Night versions: run --nights.`);
+    console.log(`${templateId}: ${files.length} story picture(s) and ${nights.size} night version(s) stored${files.length > 0 ? '; picture 1 is the card' : ''}. Missing nights: run --nights.`);
 }
 
 const NIGHT_PROMPT = `Redraw the reference picture as the SAME place at night. Keep the composition, the camera, every building and object, and the art style exactly as they are; change only the time of day and the mood: deep night, cold moonlight, most lights out, long shadows, ominous, something predatory barely hinted in the dark. No people in close-up. No text anywhere in the image.`;
