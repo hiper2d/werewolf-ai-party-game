@@ -410,8 +410,8 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
     // A template with story pictures deals ONE day picture and ONE night picture (two
     // separate sets) as the game's welcome and night scene, whatever the portrait style.
     const storyPictures: Record<string, number | undefined> = {
-        [SCENE_WELCOME_KEY]: pickStarterPicture(template.storyPictures),
-        [SCENE_NIGHT_KEY]: pickStarterPicture(template.storyNights),
+        [SCENE_WELCOME_KEY]: pickStarterPicture(template.storyPictures, Math.random, template.storyPicturesWithStyle),
+        [SCENE_NIGHT_KEY]: pickStarterPicture(template.storyNights, Math.random, template.storyPicturesWithStyle),
     };
     // First choice: the picked round's candidate and the story picture (else the picked
     // style's scenes).

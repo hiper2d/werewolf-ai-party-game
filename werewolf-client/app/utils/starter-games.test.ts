@@ -187,6 +187,13 @@ describe('story pictures', () => {
         expect(pickStarterPicture(1, () => 0.7)).toBe(1);
     });
 
+    it('counts the style scene as one more choice when it stays in the set', () => {
+        expect(pickStarterPicture(3, () => 0, true)).toBe(1);
+        expect(pickStarterPicture(3, () => 0.74, true)).toBe(3);
+        expect(pickStarterPicture(3, () => 0.76, true)).toBeUndefined();
+        expect(pickStarterPicture(0, () => 0.5, true)).toBeUndefined();
+    });
+
     it('deals none when the template has none', () => {
         expect(pickStarterPicture(undefined)).toBeUndefined();
         expect(pickStarterPicture(0)).toBeUndefined();

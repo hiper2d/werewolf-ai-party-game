@@ -98,7 +98,13 @@ export interface StarterTemplate {
      */
     storyPictures?: number;
     storyNights?: number;
-    /** When the story pictures were last imported (the card picture's version). */
+    /**
+     * The scenes drawn with each art style stay in the set: a game gets one of the story
+     * pictures OR its style's own scene, each equally likely, and the card picture is not
+     * replaced (the three first stories, by Alex's call).
+     */
+    storyPicturesWithStyle?: boolean;
+    /** When the story pictures last replaced the card picture (its version). */
     picturesAt?: number;
     /**
      * Pre-recorded voice clips, by clip key (STARTER_STORY_CLIP for the opening story, a
@@ -466,10 +472,16 @@ export function starterPictureDocId(sceneKey: string, picture: number): string {
     return `story-${sceneKey}__${picture}`;
 }
 
-/** Which story picture a new game gets (1..count), or undefined when the template has none. */
-export function pickStarterPicture(count: number | undefined, rng: () => number = Math.random): number | undefined {
+/**
+ * Which story picture a new game gets (1..count), or undefined: the template has none, or
+ * (`withStyleScene`) the draw fell on the dealt art style's own scene, which is one more
+ * choice in the set.
+ */
+export function pickStarterPicture(count: number | undefined, rng: () => number = Math.random, withStyleScene: boolean = false): number | undefined {
     if (!count || count < 1) return undefined;
-    return Math.min(count, Math.floor(rng() * count) + 1);
+    const choices = count + (withStyleScene ? 1 : 0);
+    const pick = Math.min(choices, Math.floor(rng() * choices) + 1);
+    return pick > count ? undefined : pick;
 }
 
 /** Parses a per-style scene doc id; null for anything else. */

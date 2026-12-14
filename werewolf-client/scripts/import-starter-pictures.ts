@@ -21,8 +21,11 @@ import {STARTER_GAMES_COLLECTION, starterPictureDocId, StarterTemplate} from "..
  * it brings (a folder with no night files leaves the stored nights alone, and the reverse).
  *
  * Usage (from werewolf-client/, sandbox off):
- *   npx tsx --env-file=.env scripts/import-starter-pictures.ts <templateId> --dir <folder> [--dry-run]
+ *   npx tsx --env-file=.env scripts/import-starter-pictures.ts <templateId>  --dir <folder> [--add] [--dry-run]
  *   npx tsx --env-file=.env scripts/import-starter-pictures.ts <templateId> --list
+ *
+ * `--add` keeps the scenes drawn with the template's art styles in the set (a game gets a
+ * story picture or its style's scene, equally likely) and leaves the card picture alone.
  *
  * A LIVE template is shown in production the moment this writes: it is refused without
  * `--live`.
@@ -80,6 +83,8 @@ async function toStored(input: Buffer): Promise<string> {
 async function importPictures(templateId: string, dir: string) {
     if (!existsSync(dir)) throw new Error(`No folder ${dir}`);
     const dryRun = flag('dry-run');
+    // --add: the scenes drawn with the art styles stay in the set and the card is not replaced.
+    const add = flag('add');
     const {ref, template} = await loadTemplate(templateId, !dryRun);
     const {days, nights, skipped} = findFiles(dir, templateId);
     if (days.length === 0 && nights.length === 0) throw new Error(`No ${templateId}-N.png or ${templateId}-night-N.png in ${dir}`);
@@ -100,7 +105,7 @@ async function importPictures(templateId: string, dir: string) {
             const meta = await sharp(files[index]).metadata();
             const doc = {data: await toStored(readFileSync(files[index])), mime: 'image/jpeg', createdAt: now};
             writes.push({id: starterPictureDocId(sceneKey, picture), data: doc});
-            if (picture === 1) writes.push({id: sceneKey, data: doc});
+            if (picture === 1 && !add) writes.push({id: sceneKey, data: doc});
             const ratio = (meta.width ?? 0) / (meta.height || 1);
             console.log(`  ${label} ${picture}: ${files[index]} (${meta.width}x${meta.height}${Math.abs(ratio - 1.5) > 0.02 ? ', NOT 3:2: cut around the centre' : ''}, stored ${Math.round(doc.data.length / 1024)} KB)`);
         }
@@ -115,8 +120,8 @@ async function importPictures(templateId: string, dir: string) {
         if (write.data) await avatars.doc(write.id).set(write.data);
         else await avatars.doc(write.id).delete();
     }
-    await ref.update({...update, picturesAt: now});
-    console.log(`${templateId}: ${days.length} day and ${nights.length} night picture(s) stored${days.length > 0 ? '; day 1 is the card' : ''}.`);
+    await ref.update({...update, storyPicturesWithStyle: add, ...(add || days.length === 0 ? {} : {picturesAt: now})});
+    console.log(`${templateId}: ${days.length} day and ${nights.length} night picture(s) stored${add ? '; the style scenes stay in the set, the card is unchanged' : days.length > 0 ? '; day 1 is the card' : ''}.`);
 }
 
 async function list(templateId: string) {
