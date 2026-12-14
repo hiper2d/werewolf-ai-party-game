@@ -45,6 +45,7 @@ import {
     starterSceneDocId,
     starterPictureDocId,
     pickStarterPicture,
+    starterPictureFor,
     starterSizeFor,
     starterSizes,
     starterTable,
@@ -111,13 +112,13 @@ async function viewerEmail(): Promise<string | undefined> {
 export async function listStarterGames(): Promise<StarterCard[]> {
     const templates = await loadVisibleTemplates();
     // Best effort: a failed read just offers a new game.
-    let ownGames: Record<string, {id: string; currentDay?: number; gameState?: string}> = {};
+    let ownGames: Record<string, {id: string; currentDay?: number; gameState?: string; starterPicture?: number}> = {};
     let isGuest = false;
     try {
         const email = await viewerEmail();
         if (email && db && templates.length > 0) {
-            const games = (await db.collection('games').where('ownerEmail', '==', email).select('starterTemplateId', 'gameState', 'createdAt', 'currentDay').get())
-                .docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number; currentDay?: number})}));
+            const games = (await db.collection('games').where('ownerEmail', '==', email).select('starterTemplateId', 'gameState', 'createdAt', 'currentDay', 'starterPicture').get())
+                .docs.map(doc => ({id: doc.id, ...(doc.data() as {starterTemplateId?: string; gameState?: string; createdAt?: number; currentDay?: number; starterPicture?: number})}));
             isGuest = isGuestEmail(email);
             ownGames = starterGamesByStory(games);
         }
@@ -137,6 +138,7 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             title: t.title,
             hook: t.hook,
             pictureVersion: t.picturesAt ?? t.avatarsVersion,
+            picture: ownGame ? (ownGame.starterPicture ?? 0) : (pickStarterPicture(t.storyPictures, Math.random, t.storyPicturesWithStyle) ?? 0),
             ...(guestFull && !ownGame ? {locked: true} : {}),
             playerCount: tables[0].players,
             tables,
@@ -158,9 +160,9 @@ export async function listStarterGames(): Promise<StarterCard[]> {
  * Returns a result union instead of throwing: production masks the message of an error
  * thrown from a server action (see previewGameAction).
  */
-export async function createStarterGame(templateId: string, playerName: string, options: { language?: string; players?: number; browser?: StarterBrowser } = {}): Promise<StarterGameResult> {
+export async function createStarterGame(templateId: string, playerName: string, options: { language?: string; players?: number; browser?: StarterBrowser; picture?: number } = {}): Promise<StarterGameResult> {
     try {
-        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.language, options.browser, options.players)) };
+        return { ok: true, ...(await createStarterGameImpl(templateId, playerName, options.language, options.browser, options.players, options.picture)) };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message) || isGuestRefusal(message);
@@ -204,7 +206,7 @@ async function resolveStarterOwner(browser?: StarterBrowser): Promise<string> {
     return guest.email;
 }
 
-async function createStarterGameImpl(templateId: string, playerName: string, requestedLanguage?: string, browser?: StarterBrowser, requestedPlayers?: number): Promise<{gameId: string; existing?: true}> {
+async function createStarterGameImpl(templateId: string, playerName: string, requestedLanguage?: string, browser?: StarterBrowser, requestedPlayers?: number, requestedPicture?: number): Promise<{gameId: string; existing?: true}> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -326,6 +328,9 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
         ...(bot.visualDescription?.trim() ? {visualDescription: bot.visualDescription.trim()} : {}),
     }));
 
+    // The day picture is the one the card showed, when it showed one of this template's.
+    const dayPicture = starterPictureFor(requestedPicture, template);
+
     const timestamp = Date.now();
     const expireAt = firestore.Timestamp.fromMillis(timestamp + GAME_TTL_MS);
     const gameId = `${templateId}-${timestamp}`;
@@ -385,6 +390,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
         expireAt,
         createdWithTier: tier,
         starterTemplateId: templateId,
+        ...(template.storyPictures ? {starterPicture: dayPicture ?? 0} : {}),
         ...(text.clips && Object.keys(text.clips).length > 0 ? {starterClips: text.clips} : {}),
         helperMode: true,
         avatarsStatus: 'ready',
@@ -410,7 +416,7 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
     // A template with story pictures deals ONE day picture and ONE night picture (two
     // separate sets) as the game's welcome and night scene, whatever the portrait style.
     const storyPictures: Record<string, number | undefined> = {
-        [SCENE_WELCOME_KEY]: pickStarterPicture(template.storyPictures, Math.random, template.storyPicturesWithStyle),
+        [SCENE_WELCOME_KEY]: dayPicture,
         [SCENE_NIGHT_KEY]: pickStarterPicture(template.storyNights, Math.random, template.storyPicturesWithStyle),
     };
     // First choice: the picked round's candidate and the story picture (else the picked

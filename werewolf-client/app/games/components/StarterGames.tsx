@@ -10,7 +10,7 @@ import {createStarterGame} from '@/app/api/starter-game-actions';
 import {collectBrowserSignals} from '@/app/utils/collect-browser-signals';
 import {readLocalDeviceId} from '@/app/utils/device-local';
 import DeviceCheckNote from '@/app/components/DeviceCheckNote';
-import {starterIntroKey, starterTableLine, type StarterCard} from '@/app/utils/starter-games';
+import {starterCardPictureUrl, starterIntroKey, starterTableLine, type StarterCard} from '@/app/utils/starter-games';
 import RoleCard from '@/app/games/[id]/components/RoleCard';
 import {GAME_ROLES} from '@/app/api/game-models';
 import {INPUT_LIMITS} from '@/app/utils/input-limits';
@@ -33,6 +33,10 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
     const {update: refreshSession} = useSession();
     const {openLoginDialog} = useLoginDialog();
     const [name, setName] = useState(defaultName);
+    // Each card's picture is drawn on the server per visit; the first draw is kept, so a
+    // refresh of the list does not swap pictures under the player.
+    const [firstPictures] = useState(() => Object.fromEntries(cards.map(card => [card.id, card.picture ?? 0])));
+    const pictureOf = (card?: StarterCard) => card ? (card.resumeGameId ? card.picture ?? 0 : firstPictures[card.id] ?? card.picture ?? 0) : undefined;
     const [startingId, setStartingId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     // A NEW game takes a few seconds to deal. The player spends them on the card they
@@ -120,7 +124,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
             const browser = guest && !resuming && !cards.some(card => card.resumeGameId)
                 ? {deviceId: readLocalDeviceId(), signals: (await collectBrowserSignals().catch(() => null)) ?? undefined}
                 : undefined;
-            const result = await createStarterGame(templateId, name, {language, browser, ...(players ? {players} : {})});
+            const result = await createStarterGame(templateId, name, {language, browser, ...(players ? {players} : {}), picture: pictureOf(cards.find(card => card.id === templateId))});
             if (result.ok) {
                 // A visitor became a guest inside that call: tell the session hooks (navbar,
                 // device record) before the game page opens. Best effort.
@@ -273,7 +277,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     role={GAME_ROLES.VILLAGER}
                     own
                     locked
-                    backdropSrc={`/api/starter-games/${introCard.id}/scene?v=${introCard.pictureVersion ?? 0}`}
+                    backdropSrc={starterCardPictureUrl(introCard, pictureOf(introCard))}
                     note={<>{introCard.title}. {starterTableLine(tableOf(introCard).players, tableOf(introCard).werewolfCount, tableOf(introCard).specialRoles)}</>}
                     actionLabel={!intro.begun ? 'Begin' : intro.gameId ? 'Opening…' : 'Setting the table…'}
                     actionDisabled={intro.begun === true}
@@ -301,7 +305,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                         <li key={card.id} className="shrink-0 snap-start basis-[86%] sm:basis-[calc((100%-1rem)/2)] lg:basis-[calc((100%-2rem)/3)] flex flex-col overflow-hidden bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] shadow-subtle hover:border-[var(--line-3)] transition-all duration-[120ms]">
                             <div className="aspect-[16/9] bg-[var(--bg-2)] overflow-hidden">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={`/api/starter-games/${card.id}/scene?v=${card.pictureVersion ?? 0}`} alt="" className="w-full h-full object-cover" loading="lazy" />
+                                <img src={starterCardPictureUrl(card, pictureOf(card))} alt="" className="w-full h-full object-cover" loading="lazy" />
                             </div>
                             <div className="flex flex-col gap-2 p-4 flex-grow">
                                 <h3 className="m-0 text-[16px] font-semibold text-[var(--fg-0)] tracking-[-0.01em]">

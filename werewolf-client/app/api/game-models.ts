@@ -413,6 +413,8 @@ export interface Game {
     // pre-built first game. Such a game is held to the cheapest model group, has no rewinds
     // and no portrait redraws (docs/plan-growth-roadmap.md, "Limits in starter games").
     starterTemplateId?: string;
+    /** A starter game's day picture: the template's story picture n, 0 = its art style's own scene. */
+    starterPicture?: number;
     // The template's pre-recorded voice clips this game may play instead of calling the
     // voice model (opening story, introductions): clip key → the voice it was read in.
     starterClips?: Record<string, {voice: string; version: number; lang?: string}>;

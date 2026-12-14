@@ -17,6 +17,8 @@ import {
     parseStarterSceneDocId,
     pickStarterPortraitRound,
     pickStarterPicture,
+    starterPictureFor,
+    starterCardPictureUrl,
     starterPictureDocId,
     pruneStyleSets,
     starterSceneDocId,
@@ -192,6 +194,20 @@ describe('story pictures', () => {
         expect(pickStarterPicture(3, () => 0.74, true)).toBe(3);
         expect(pickStarterPicture(3, () => 0.76, true)).toBeUndefined();
         expect(pickStarterPicture(0, () => 0.5, true)).toBeUndefined();
+    });
+
+    it('gives the game the picture its card showed, when the template has it', () => {
+        expect(starterPictureFor(2, {storyPictures: 3}, () => 0)).toBe(2);
+        expect(starterPictureFor(9, {storyPictures: 3}, () => 0)).toBe(1);
+        expect(starterPictureFor(undefined, {storyPictures: 3}, () => 0.99)).toBe(3);
+        expect(starterPictureFor(0, {storyPictures: 3, storyPicturesWithStyle: true}, () => 0)).toBeUndefined();
+        expect(starterPictureFor(0, {storyPictures: 3}, () => 0)).toBe(1);
+        expect(starterPictureFor(1, {}, () => 0)).toBeUndefined();
+    });
+
+    it('addresses a card picture by version and number', () => {
+        expect(starterCardPictureUrl({id: 'tavern', pictureVersion: 7, picture: 2})).toBe('/api/starter-games/tavern/scene?v=7&p=2');
+        expect(starterCardPictureUrl({id: 'tavern', pictureVersion: 7, picture: 0})).toBe('/api/starter-games/tavern/scene?v=7');
     });
 
     it('deals none when the template has none', () => {

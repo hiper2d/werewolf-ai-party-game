@@ -315,6 +315,12 @@ export interface StarterCard {
     hook: string;
     /** Changes when the card picture does: on the picture's address, so a browser drops its cached copy. */
     pictureVersion?: number;
+    /**
+     * Which story picture the card shows: n = story picture n, 0 or absent = the template's
+     * own card picture. Drawn at random per visit; the game created from the card gets the
+     * same picture, and a card with a game shows that game's.
+     */
+    picture?: number;
     /** The smallest table (what a guest plays). */
     playerCount: number;
     /** Every size the story can be dealt at, ascending, with its hidden roles (for the role card). */
@@ -482,6 +488,28 @@ export function pickStarterPicture(count: number | undefined, rng: () => number 
     const choices = count + (withStyleScene ? 1 : 0);
     const pick = Math.min(choices, Math.floor(rng() * choices) + 1);
     return pick > count ? undefined : pick;
+}
+
+/**
+ * The day picture of a new game: the one its card showed when that is a picture the
+ * template has (0 = the style's own scene, where the template keeps it), else a random one.
+ */
+export function starterPictureFor(
+    requested: number | undefined,
+    template: {storyPictures?: number; storyPicturesWithStyle?: boolean},
+    rng: () => number = Math.random,
+): number | undefined {
+    const count = template.storyPictures ?? 0;
+    if (Number.isInteger(requested)) {
+        if (requested! >= 1 && requested! <= count) return requested;
+        if (requested === 0 && template.storyPicturesWithStyle) return undefined;
+    }
+    return pickStarterPicture(count, rng, template.storyPicturesWithStyle);
+}
+
+/** The address of a card's picture. */
+export function starterCardPictureUrl(card: {id: string; picture?: number; pictureVersion?: number}, picture: number | undefined = card.picture): string {
+    return `/api/starter-games/${card.id}/scene?v=${card.pictureVersion ?? 0}${picture ? `&p=${picture}` : ''}`;
 }
 
 /** Parses a per-style scene doc id; null for anything else. */
