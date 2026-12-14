@@ -98,6 +98,8 @@ export interface StarterTemplate {
      */
     storyPictures?: number;
     storyNights?: number;
+    /** When the story pictures were last imported (the card picture's version). */
+    picturesAt?: number;
     /**
      * Pre-recorded voice clips, by clip key (STARTER_STORY_CLIP for the opening story, a
      * bot's name for its introduction): the audio is in `starterGames/{id}/audio/{key}`,
@@ -305,6 +307,8 @@ export interface StarterCard {
     locked?: boolean;
     title: string;
     hook: string;
+    /** Changes when the card picture does: on the picture's address, so a browser drops its cached copy. */
+    pictureVersion?: number;
     /** The smallest table (what a guest plays). */
     playerCount: number;
     /** Every size the story can be dealt at, ascending, with its hidden roles (for the role card). */

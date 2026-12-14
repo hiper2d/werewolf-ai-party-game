@@ -115,7 +115,7 @@ async function importPictures(templateId: string, dir: string) {
         if (write.data) await avatars.doc(write.id).set(write.data);
         else await avatars.doc(write.id).delete();
     }
-    await ref.update(update);
+    await ref.update({...update, picturesAt: now});
     console.log(`${templateId}: ${days.length} day and ${nights.length} night picture(s) stored${days.length > 0 ? '; day 1 is the card' : ''}.`);
 }
 

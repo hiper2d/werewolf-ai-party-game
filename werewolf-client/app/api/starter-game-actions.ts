@@ -136,6 +136,7 @@ export async function listStarterGames(): Promise<StarterCard[]> {
             ...(t.status === 'live' ? {} : {draft: true}),
             title: t.title,
             hook: t.hook,
+            pictureVersion: t.picturesAt ?? t.avatarsVersion,
             ...(guestFull && !ownGame ? {locked: true} : {}),
             playerCount: tables[0].players,
             tables,

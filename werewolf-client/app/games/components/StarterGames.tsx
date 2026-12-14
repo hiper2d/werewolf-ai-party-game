@@ -273,7 +273,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     role={GAME_ROLES.VILLAGER}
                     own
                     locked
-                    backdropSrc={`/api/starter-games/${introCard.id}/scene`}
+                    backdropSrc={`/api/starter-games/${introCard.id}/scene?v=${introCard.pictureVersion ?? 0}`}
                     note={<>{introCard.title}. {starterTableLine(tableOf(introCard).players, tableOf(introCard).werewolfCount, tableOf(introCard).specialRoles)}</>}
                     actionLabel={!intro.begun ? 'Begin' : intro.gameId ? 'Opening…' : 'Setting the table…'}
                     actionDisabled={intro.begun === true}
@@ -301,7 +301,7 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                         <li key={card.id} className="shrink-0 snap-start basis-[86%] sm:basis-[calc((100%-1rem)/2)] lg:basis-[calc((100%-2rem)/3)] flex flex-col overflow-hidden bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-lg)] shadow-subtle hover:border-[var(--line-3)] transition-all duration-[120ms]">
                             <div className="aspect-[16/9] bg-[var(--bg-2)] overflow-hidden">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={`/api/starter-games/${card.id}/scene`} alt="" className="w-full h-full object-cover" loading="lazy" />
+                                <img src={`/api/starter-games/${card.id}/scene?v=${card.pictureVersion ?? 0}`} alt="" className="w-full h-full object-cover" loading="lazy" />
                             </div>
                             <div className="flex flex-col gap-2 p-4 flex-grow">
                                 <h3 className="m-0 text-[16px] font-semibold text-[var(--fg-0)] tracking-[-0.01em]">
