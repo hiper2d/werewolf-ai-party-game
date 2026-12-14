@@ -88,13 +88,16 @@ export interface StarterTemplate {
     styleSets?: Record<string, StarterStyleSet>;
     /**
      * How many STORY PICTURES the template has: establishing shots made outside the app and
-     * brought in by scripts/import-starter-pictures.ts, numbered from 1
-     * (`story-scene-welcome__{n}`, with a night version `story-scene-night__{n}`). A new game
-     * gets ONE at random as its welcome and night scene, whatever portrait style it is dealt;
-     * picture 1 is also the card picture (`scene-welcome`). Absent or 0: the scenes come
-     * from the dealt art style, as before.
+     * brought in by scripts/import-starter-pictures.ts, numbered from 1. Day pictures
+     * (`story-scene-welcome__{n}`, `storyPictures` of them) and night pictures
+     * (`story-scene-night__{n}`, `storyNights` of them) are two separate sets: a night picture
+     * is not a version of a day picture, and the counts may differ. A new game gets ONE of
+     * each at random as its welcome and night scene, whatever portrait style it is dealt;
+     * day picture 1 is also the card picture (`scene-welcome`). Absent or 0: that scene
+     * comes from the dealt art style, as before.
      */
     storyPictures?: number;
+    storyNights?: number;
     /**
      * Pre-recorded voice clips, by clip key (STARTER_STORY_CLIP for the opening story, a
      * bot's name for its introduction): the audio is in `starterGames/{id}/audio/{key}`,

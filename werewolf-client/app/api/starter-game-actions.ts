@@ -406,17 +406,20 @@ async function createStarterGameImpl(templateId: string, playerName: string, req
     const readImages = async (refs: firestore.DocumentReference[]) =>
         refs.length === 0 ? [] : (await db!.getAll(...refs)).map(snap => (snap.data()?.data ? snap.data()! : undefined));
 
-    // A template with story pictures deals ONE of them as the game's welcome and night scene,
-    // whatever the portrait style.
-    const storyPicture = pickStarterPicture(template.storyPictures);
+    // A template with story pictures deals ONE day picture and ONE night picture (two
+    // separate sets) as the game's welcome and night scene, whatever the portrait style.
+    const storyPictures: Record<string, number | undefined> = {
+        [SCENE_WELCOME_KEY]: pickStarterPicture(template.storyPictures),
+        [SCENE_NIGHT_KEY]: pickStarterPicture(template.storyNights),
+    };
     // First choice: the picked round's candidate and the story picture (else the picked
     // style's scenes).
     const firstChoice = await readImages([
         ...portraitKeys.map(key => portraitRound !== undefined && template.avatarVariants?.[key]
             ? candidatesCol.doc(avatarVariantKey(key, portraitRound))
             : avatarsCol.doc(key)),
-        ...sceneKeys.map(key => storyPicture !== undefined
-            ? avatarsCol.doc(starterPictureDocId(key, storyPicture))
+        ...sceneKeys.map(key => storyPictures[key] !== undefined
+            ? avatarsCol.doc(starterPictureDocId(key, storyPictures[key]!))
             : styleSet ? avatarsCol.doc(starterSceneDocId(key, portraitRound!)) : avatarsCol.doc(key)),
     ]);
     // Fallback for anything missing: what the template itself shows under the plain key.
