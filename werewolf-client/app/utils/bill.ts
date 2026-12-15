@@ -15,11 +15,17 @@ import {PRESENCE_STALE_MS} from "@/app/games/[id]/presence";
  * screening of their own message, a spoken line they are first to play. Pictures and the
  * preview stay the owner's.
  *
- * WHO PAYS: a seat whose `payer` is checked (everybody is on joining; the host unchecks in
- * the "who splits the bill" list) and whose character is alive: the dead watch and do not
- * pay. THE HOST IS THE EXCEPTION: always a payer, alive or dead, checked or not, so there
- * is always one. Each payer is charged at their own account's terms: a Paid account from
- * its balance with the markup, a Free account against its own daily and monthly limits.
+ * WHO PAYS: a seat whose `payer` is checked (the host checks and unchecks in the "who splits
+ * the bill" list) and whose character is alive: the dead watch and do not pay. THE HOST IS THE
+ * EXCEPTION: always a payer, alive or dead, checked or not, so there is always one.
+ *
+ * A SHARED GAME RUNS ON REAL MONEY ONLY (since 2026-12-15, Alex's decisions of 2026-12-13 and
+ * 2026-12-15): playing with friends is a Paid feature. The HOST must be a Paid account (to make
+ * an invitation, to share a preview, to take a table over), and only Paid accounts share the
+ * bill, each from its own balance with the markup. A FREE friend may join and play: they are
+ * never on the bill (`payer` is off for them on joining and the host cannot check them), and
+ * the Paid payers carry the table. No free daily allowance, anybody's, is spent on the table.
+ * From 2026-12-05 until then a Free account could host and pay its share from its allowance.
  *
  * WHO HOLDS THE GAME UP: a payer who cannot pay (`assertTableCanPay`), and a payer who has
  * been away from their screen for `PAYER_AWAY_AFTER_MS`: nobody is charged for a game they
@@ -105,11 +111,38 @@ const BLOCK_PREFIX = 'The game is waiting for';
 export function billBlockMessage(character: string, reason: BillBlockReason): string {
     return reason === 'away'
         ? `${BLOCK_PREFIX} ${character}: they share the bill and have been away from the game. It goes on when they come back, or when the host takes them off the bill.`
-        : `${BLOCK_PREFIX} ${character}: they share the bill and have no free play or balance left. It goes on when they add funds, or when the host takes them off the bill.`;
+        : `${BLOCK_PREFIX} ${character}: they share the bill and have no balance left. It goes on when they add funds, or when the host takes them off the bill.`;
 }
 
 export function isBillBlockError(text: string | undefined | null): boolean {
     return !!text && text.includes(BLOCK_PREFIX) && text.includes('share the bill');
+}
+
+/** A Free account asked for something only a Paid host may do: an invitation, a shared preview. */
+export const SHARED_GAME_PAID_MESSAGE =
+    'Playing with friends is part of Paid. Add a balance on your profile page to invite players.';
+
+/** A Free player pressed "Take over as host". */
+export const HOST_TAKEOVER_PAID_MESSAGE =
+    'Only a Paid account can run a game with friends. Add a balance on your profile page to take it over.';
+
+/** The host tried to put a Free player on the bill. */
+export function freePayerMessage(character: string): string {
+    return `${character} plays on a Free account. Only Paid accounts share the bill.`;
+}
+
+/**
+ * What the caller reads when THEIR OWN account is on the bill of a shared game and is not Paid
+ * (a host who switched back to Free, a game from before the rule). It starts like every empty
+ * balance refusal, so the page shows the same "add funds" popup.
+ */
+export const SHARED_GAME_NEEDS_BALANCE_MESSAGE =
+    'Insufficient balance: a game with friends runs on a Paid account with a balance, so nothing was charged. '
+    + 'Add funds on your profile page to go on.';
+
+/** Whether an account's stored tier lets it host a shared game or share its bill. */
+export function mayShareBill(tier: string | undefined | null): boolean {
+    return tier === 'paid';
 }
 
 /** The line the chat gets when the host changes who shares the bill. */

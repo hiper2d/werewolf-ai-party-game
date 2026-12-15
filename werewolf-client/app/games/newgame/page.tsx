@@ -1393,10 +1393,12 @@ export default function CreateNewGamePage() {
                                     ? claimed.length > 0
                                         ? `${claimed.length} ${claimed.length === 1 ? 'friend has' : 'friends have'} joined. They get their seats when you create the game.`
                                         : 'Send the link. A friend who opens it takes a free place in the cast and writes their own character.'
-                                    : 'Optional. Friends with an account take places in the cast before the game starts.'}
+                                    : userTier === USER_TIERS.PAID
+                                        ? 'Optional. Friends with an account take places in the cast before the game starts. A Free friend plays without paying.'
+                                        : 'Part of Paid. Add a balance on your profile page to invite friends into your games.'}
                             </span>
                             <span className="flex-1" />
-                            {!shareToken && (
+                            {!shareToken && userTier === USER_TIERS.PAID && (
                                 <button type="button" className={secondaryButton} onClick={() => handleShare()} disabled={shareBusy || isLoading}>
                                     {shareBusy ? 'Making the link…' : 'Invite friends'}
                                 </button>

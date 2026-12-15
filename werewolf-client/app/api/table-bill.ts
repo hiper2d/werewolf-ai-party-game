@@ -1,9 +1,8 @@
 import {db} from '@/firebase/server';
 import type {Game} from '@/app/api/game-models';
-import {USER_TIERS} from '@/app/api/game-models';
 import {GAME_PRESENCE_COLLECTION} from '@/app/api/game-live';
 import {assertFreeSpendWithinLimit} from '@/app/api/user-actions';
-import {awayPayer, billBlockMessage, payersOf} from '@/app/utils/bill';
+import {awayPayer, billBlockMessage, mayShareBill, payersOf, SHARED_GAME_NEEDS_BALANCE_MESSAGE} from '@/app/utils/bill';
 import {presenceFromStored} from '@/app/games/[id]/presence';
 import type {PresenceDoc} from '@/app/games/[id]/presence';
 import {isFreeSpendLimitError} from '@/app/api/errors';
@@ -17,8 +16,9 @@ import {logger} from '@/app/utils/logger';
  * payer must be at the table and able to pay their share:
  *   - a payer away from their screen too long holds the game up (nobody pays for a game
  *     they are not at);
- *   - a Free payer must be inside their own daily and monthly limits, a Paid payer must
- *     have a balance.
+ *   - a payer must be a Paid account with a balance. A shared game runs on real money only
+ *     (since 2026-12-15): a payer whose account is Free, the host included, holds the game
+ *     up like an empty balance does. Nobody's free allowance is checked or spent here.
  * The host's own refusal is thrown as it is (their screen shows the usual popup). Another
  * payer's becomes a line that names the character, which every seat may read.
  */
@@ -58,12 +58,9 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
         const own = payer.email.trim().toLowerCase() === callerEmail.trim().toLowerCase();
         try {
             const user = (await db.collection('users').doc(payer.email).get()).data();
-            if (user?.tier === USER_TIERS.PAID) {
-                // The paid guard is the charge itself; here only the empty balance is caught.
-                if (!((Number(user.balance) || 0) > 0)) throw new Error('Insufficient balance');
-                continue;
-            }
-            await assertFreeSpendWithinLimit(payer.email);
+            if (!mayShareBill(user?.tier)) throw new Error(SHARED_GAME_NEEDS_BALANCE_MESSAGE);
+            // The paid guard is the charge itself; here only the empty balance is caught.
+            if (!((Number(user?.balance) || 0) > 0)) throw new Error('Insufficient balance');
         } catch (error: any) {
             if (own) throw error;
             const funds = isFreeSpendLimitError(error?.message) || /insufficient balance/i.test(error?.message ?? '');

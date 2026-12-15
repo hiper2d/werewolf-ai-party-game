@@ -16,6 +16,7 @@ import { db } from '@/firebase/server';
 import { auth } from '@/auth';
 import { getUserTierAndApiKeys } from '@/app/utils/tier-utils';
 import {
+    getUserTier,
     getUserBalance,
     getVoiceProvider,
     updateUserMonthlySpending,
@@ -396,6 +397,37 @@ describe('createGame human role assignment', () => {
 describe('createGame from a shared preview', () => {
     const FRIEND = 'friend@example.com';
     const DRAFT = 'draft0000000001';
+
+    beforeEach(() => {
+        (getUserTier as jest.Mock).mockResolvedValue(USER_TIERS.PAID);
+    });
+
+    it('a Free friend gets a seat off the bill', async () => {
+        const { setGame } = setupDbForCreate();
+        (getUserTier as jest.Mock).mockResolvedValue(USER_TIERS.FREE);
+        (claimsForCreate as jest.Mock).mockResolvedValueOnce({
+            [firebaseUidForEmail(FRIEND)]: { email: FRIEND, slot: 1, joinedAt: 1, name: 'Zed', story: 'Zed forges.', voice: 'f-voice' },
+        });
+
+        await createGame(makeGeneratedPreview({ playerCount: 6, werewolfCount: 2 }), DRAFT);
+
+        const game = setGame.mock.calls[0][0];
+        expect(game.seats[firebaseUidForEmail(USER_EMAIL)].payer).toBe(true);
+        expect(game.seats[firebaseUidForEmail(FRIEND)].payer).toBe(false);
+    });
+
+    it('a Free account cannot create a game with friends in it', async () => {
+        const { setGame } = setupDbForCreate();
+        mockTier(USER_TIERS.FREE);
+        (claimsForCreate as jest.Mock).mockResolvedValueOnce({
+            [firebaseUidForEmail(FRIEND)]: { email: FRIEND, slot: 1, joinedAt: 1, name: 'Zed', story: 'Zed forges.', voice: 'f-voice' },
+        });
+
+        await expect(createGame(makeGeneratedPreview({ playerCount: 6, werewolfCount: 2 }), DRAFT))
+            .rejects.toThrow('Playing with friends is part of Paid');
+        expect(setGame).not.toHaveBeenCalled();
+        mockTier(USER_TIERS.PAID);
+    });
 
     it('writes the friend\'s character, gives every person a seat and keeps the friend out of the introductions', async () => {
         const { setGame } = setupDbForCreate();

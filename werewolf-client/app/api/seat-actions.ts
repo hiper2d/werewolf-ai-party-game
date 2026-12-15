@@ -14,6 +14,7 @@ import {getUserTier} from '@/app/api/user-actions';
 import {canOpenGameOnTier} from '@/app/utils/tier-access';
 import {hostCharacterOf, humanCastNames} from '@/app/utils/cast';
 import {isGuestEmail} from '@/app/utils/guest';
+import {freePayerMessage, HOST_TAKEOVER_PAID_MESSAGE, mayShareBill, SHARED_GAME_PAID_MESSAGE} from '@/app/utils/bill';
 import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
 import {logger} from '@/app/utils/logger';
 
@@ -53,6 +54,8 @@ export async function createSeatInvite(gameId: string, character: string): Promi
         const email = await signedInEmail();
         if (!email || !db || typeof gameId !== 'string' || typeof character !== 'string') return {ok: false, error: 'Not authenticated'};
         if (isGuestEmail(email)) return {ok: false, error: 'Sign in to invite a friend into your game.'};
+        // Playing with friends is a Paid feature: the host's account carries the table.
+        if (!mayShareBill(await getUserTier(email))) return {ok: false, error: SHARED_GAME_PAID_MESSAGE};
         const gameRef = db.collection('games').doc(gameId);
         const outcome = await db.runTransaction(async tx => {
             const snap = await tx.get(gameRef);
@@ -122,6 +125,8 @@ export async function joinGameSeat(gameId: string, token: string): Promise<{ ok:
         const email = await signedInEmail();
         if (!email || !db || typeof gameId !== 'string' || typeof token !== 'string') return {ok: false, error: 'Sign in to join this game.'};
         if (isGuestEmail(email)) return {ok: false, error: 'Sign in to join this game.'};
+        // A Paid friend shares the bill from the start; a Free friend plays without paying.
+        const payer = mayShareBill(await getUserTier(email));
         const gameRef = db.collection('games').doc(gameId);
         const outcome = await db.runTransaction(async tx => {
             const snap = await tx.get(gameRef);
@@ -137,7 +142,7 @@ export async function joinGameSeat(gameId: string, token: string): Promise<{ ok:
             // stored seats is read from them alone (app/api/game-seats.ts).
             const seats: Record<string, GameSeat> = {};
             for (const {uid, host, ...seat} of seatsOfGame(game)) { void host; seats[uid] = seat; }
-            seats[firebaseUidForEmail(email)] = {email, character: invite.character, payer: true, joinedAt: Date.now()};
+            seats[firebaseUidForEmail(email)] = {email, character: invite.character, payer, joinedAt: Date.now()};
             delete invites[token];
             tx.update(gameRef, {seats, seatEmails: Object.values(seats).map(seat => seat.email), seatInvites: invites});
             return {seated: true, joined: invite.character};
@@ -167,15 +172,24 @@ async function syncPresence(game: Game): Promise<void> {
 }
 
 /**
- * WHO SHARES THE BILL (app/utils/bill.ts): the host checks or unchecks a player. Everybody
- * is checked on joining; an unchecked player plays free and the rest cover their share. The
- * host always pays, so their own seat cannot be unchecked.
+ * WHO SHARES THE BILL (app/utils/bill.ts): the host checks or unchecks a player. A Paid
+ * friend is checked on joining, a Free friend is not and cannot be; an unchecked player plays
+ * free and the rest cover their share. The host always pays, so their own seat cannot be
+ * unchecked.
  */
 export async function setSeatPayer(gameId: string, character: string, payer: boolean): Promise<{ ok: true; game: Game } | Refused> {
     try {
         const email = await signedInEmail();
         if (!email || !db || typeof gameId !== 'string' || typeof character !== 'string') return {ok: false, error: 'Not authenticated'};
         const gameRef = db.collection('games').doc(gameId);
+        // Only a Paid account goes ON the bill; taking anybody off needs no check.
+        if (payer === true) {
+            const before = await getGame(gameId);
+            const target = before ? seatsOfGame(before).find(candidate => candidate.character === character) : undefined;
+            if (before && seatFor(before, email)?.host && target && !target.host && !mayShareBill(await getUserTier(target.email))) {
+                return {ok: false, error: freePayerMessage(character)};
+            }
+        }
         const outcome = await db.runTransaction(async tx => {
             const snap = await tx.get(gameRef);
             const game = snap.exists ? await getGame(gameId) : null;
@@ -269,7 +283,10 @@ export async function takeOverAsHost(gameId: string): Promise<{ ok: true; game: 
         if (isGuestEmail(email)) return {ok: false, error: 'Sign in to run a game.'};
         const before = await getGame(gameId);
         if (!before) return {ok: false, error: 'Game not found'};
-        if (!canOpenGameOnTier(before.createdWithTier, await getUserTier(email))) {
+        const tier = await getUserTier(email);
+        // The host's account carries the table, and a shared game runs on real money only.
+        if (!mayShareBill(tier)) return {ok: false, error: HOST_TAKEOVER_PAID_MESSAGE};
+        if (!canOpenGameOnTier(before.createdWithTier, tier)) {
             return {ok: false, error: 'This game runs on the Paid tier. Your account cannot run it.'};
         }
         const presence = await readPresence(gameId);
