@@ -84,3 +84,13 @@ export function hostSpendNotice(message: string | undefined | null, now: number)
     }
     return notice('day', `You've reached your ${amount ? `${amount} ` : ''}daily free limit. Don't worry, your game is saved: the limit resets at midnight UTC, ${untilMidnightUTC(now)}. Come back then and press Retry, or add funds to keep playing now.`);
 }
+
+/**
+ * What makes two refusals "the same notice": the kind, not the wording. The limit reaches
+ * the page from a bot's turn (`game.errorState`) and from a line read aloud, each wrapped in
+ * its own prefix; once the player has closed the Host, the other one must not bring him back.
+ */
+export function spendNoticeKey(message: string | undefined | null): string | undefined {
+    if (!message) return undefined;
+    return hostSpendNotice(message, 0)?.kind ?? message;
+}

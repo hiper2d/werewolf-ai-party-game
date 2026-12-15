@@ -3,7 +3,7 @@ import {join} from 'path';
 import {freeSpendLimitMessage, insufficientBalanceMessage} from '@/app/api/errors';
 import {CREDITS_SPENT_MESSAGE} from '@/app/utils/credits';
 import {GUEST_BUDGET_MESSAGE, GUEST_PAUSED_MESSAGE} from '@/app/utils/guest';
-import {HOST_SPEND_VOICE, hostSpendNotice, untilMidnightUTC} from './host-spend-notice';
+import {HOST_SPEND_VOICE, hostSpendNotice, spendNoticeKey, untilMidnightUTC} from './host-spend-notice';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -61,5 +61,14 @@ describe('untilMidnightUTC', () => {
         expect(untilMidnightUTC(at('2026-12-14T22:50:00Z'))).toBe('in about an hour');
         expect(untilMidnightUTC(at('2026-12-14T23:22:00Z'))).toBe('in about 40 minutes');
         expect(untilMidnightUTC(at('2026-12-14T23:59:30Z'))).toBe('in about 5 minutes');
+    });
+});
+
+describe('spendNoticeKey', () => {
+    it('is the same for a refused turn and a refused line read aloud', () => {
+        const day = freeSpendLimitMessage({window: 'day', limitUSD: 3});
+        expect(spendNoticeKey(day)).toBe(spendNoticeKey(`Failed to generate speech: ${day}`));
+        expect(spendNoticeKey(day)).not.toBe(spendNoticeKey(freeSpendLimitMessage({window: 'month', limitUSD: 12})));
+        expect(spendNoticeKey(undefined)).toBeUndefined();
     });
 });

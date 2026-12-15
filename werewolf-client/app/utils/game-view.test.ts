@@ -100,6 +100,17 @@ describe('viewGameAs', () => {
         expect(viewGameAs({...night, resolvedNightState: {...night.resolvedNightState!, deaths: []}}, me, seal).pendingGameOver).toBeNull();
     });
 
+    it('ends the game on the night result when the player was killed that night', () => {
+        const night = game({
+            gameState: GAME_STATES.NIGHT_RESULTS,
+            resolvedNightState: {
+                deaths: [{player: game().humanPlayerName, role: game().humanPlayerRole, cause: 'werewolf_attack'}],
+                abductedPlayer: null, detectiveResult: null, actionsPrevented: [],
+            },
+        });
+        expect(viewGameAs(night, me, seal).pendingGameOver).toBeTruthy();
+    });
+
     it('is not cut twice: a view counted again would see no werewolves', () => {
         const once = viewGameAs(game({gameState: GAME_STATES.VOTE_RESULTS}), me, seal);
         expect(viewGameAs(once, me, seal)).toBe(once);

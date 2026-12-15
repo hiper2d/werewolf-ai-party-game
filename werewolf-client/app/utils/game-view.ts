@@ -103,12 +103,13 @@ export function pendingGameOver(game: Game): {reason?: string} | null {
     if (game.gameState === GAME_STATES.NIGHT_RESULTS && game.resolvedNightState) {
         // The night's deaths are resolved but not applied to the cast yet.
         const dead = new Set((game.resolvedNightState.deaths || []).map(d => d.player));
-        let bots = game.bots.map(bot => dead.has(bot.name) ? {...bot, isAlive: false} : bot);
-        if (dead.has(game.humanPlayerName)) {
-            // The end checker reads a dead human as an entry in the cast.
-            bots = [...bots, {name: game.humanPlayerName, role: game.humanPlayerRole, isAlive: false} as Bot];
-        }
-        const end = checkGameEndConditions({...game, bots});
+        const bots = game.bots.map(bot => dead.has(bot.name) ? {...bot, isAlive: false} : bot);
+        // The first human is not in the cast: their death is the game's alive flag, the same
+        // game the server checks when it applies the night (night-actions.ts). Until
+        // 2026-12-14 the human was appended to the cast instead, which the end checker never
+        // reads, so a player killed at night got no Game Over button on the night result.
+        const humanPlayerIsAlive = dead.has(game.humanPlayerName) ? false : game.humanPlayerIsAlive;
+        const end = checkGameEndConditions({...game, bots, humanPlayerIsAlive});
         return end.isEnded ? {reason: end.reason} : null;
     }
     return null;

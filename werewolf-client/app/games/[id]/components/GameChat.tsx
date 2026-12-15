@@ -42,7 +42,7 @@ import { actorsOnProvider, isProviderBlockedError, providerDisplayName, provider
 import { isHiddenRoleRetry } from "@/app/api/retry-model";
 import SpendLimitModal from "@/app/components/SpendLimitModal";
 import HostSpendNotice from "./HostSpendNotice";
-import { hostSpendNotice } from "@/app/utils/host-spend-notice";
+import { hostSpendNotice, spendNoticeKey } from "@/app/utils/host-spend-notice";
 import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
 import Link from "next/link";
@@ -630,17 +630,31 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             dismissedSpendNoticeRef.current = undefined;
             return;
         }
-        if (dismissedSpendNoticeRef.current !== text) {
+        if (dismissedSpendNoticeRef.current !== spendNoticeKey(text)) {
             setSpendLimitNotice(text);
         }
     }, [game.errorState]);
 
     const closeSpendLimitNotice = useCallback(() => {
-        dismissedSpendNoticeRef.current = spendLimitNotice;
+        dismissedSpendNoticeRef.current = spendNoticeKey(spendLimitNotice);
         setSpendLimitNotice(undefined);
     }, [spendLimitNotice]);
+    // A line read aloud refused by the same limit: the Host says it like a refused turn, and
+    // no more lines are asked for (auto-play would ask for every next one) until the player
+    // presses Retry or a speaker button.
+    const voiceLimitRef = useRef(false);
+    const announceSpendLimit = useCallback((text: string) => {
+        voiceLimitRef.current = true;
+        if (dismissedSpendNoticeRef.current !== spendNoticeKey(text)) setSpendLimitNotice(text);
+    }, []);
 
     const [cinematicOpen, setCinematicOpen] = useState(false);
+    // The Host (or the popup) about a spent limit is said over the chat, where the banner and
+    // its Retry are: the scene view would cover him.
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (spendLimitNotice) setCinematicOpen(false);
+    }, [spendLimitNotice]);
     const [cinematicStartId, setCinematicStartId] = useState<string | undefined>(undefined);
     // Auto-play, one setting behind two switches (the header pill and the
     // scene's voice controls): on, fresh speech opens the scene and every line
@@ -1424,6 +1438,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     };
 
     const handleDismissError = async () => {
+        voiceLimitRef.current = false;
         // A GM-router failure throws BEFORE the process queue is written, so clearing the error
         // is not enough to resume: the auto-processing effect below is gated on a non-empty
         // queue and would never fire. Re-run the selection step explicitly instead. Read the
@@ -1770,6 +1785,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         // Muted: no request, no spend. Checked before the pause/resume branches
         // too — muting already stopped playback, so there is nothing to resume.
         if (voiceMuted) return;
+        // Refused by a spend limit earlier: auto-play asks for nothing more; a click tries again.
+        if (voiceLimitRef.current) {
+            if (opts?.silent) return;
+            voiceLimitRef.current = false;
+        }
         try {
             // If clicking on currently playing message, pause it
             if (speakingMessageId === messageId) {
@@ -1847,6 +1867,14 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             }, 100);
 
         } catch (error) {
+            const failure = error instanceof Error ? error.message : '';
+            if (isFreeSpendLimitError(failure) || isInsufficientBalanceError(failure)) {
+                announceSpendLimit(failure);
+                setLoadingMessageId(null);
+                setSpeakingMessageId(null);
+                setPausedMessageId(null);
+                return;
+            }
             console.error('TTS Error:', error);
             reportFailure(`Failed to play audio: ${error instanceof Error ? error.message : 'Unknown error'}`);
             setLoadingMessageId(null);
