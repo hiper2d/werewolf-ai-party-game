@@ -482,6 +482,11 @@ export interface Game {
     nightRoleTotal?: number;
     /** The stamp of the change this view shows (app/api/game-live.ts): a page knows its own change by it. */
     pulse?: number;
+    /**
+     * A free account past 80% of its day or month (app/utils/host-spend-notice.ts): attached
+     * to an action's answer by `responseForSession` for the account that asked, never stored.
+     */
+    freeSpend?: { window: 'day' | 'month'; spentUSD: number; limitUSD: number } | null;
 }
 
 export const GAME_ROLES = {

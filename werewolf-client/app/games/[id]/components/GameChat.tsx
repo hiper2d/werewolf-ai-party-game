@@ -26,6 +26,8 @@ const CINEMATIC_ENABLED_KEY = 'autoPlay';
 // once so a browser that had turned voices off keeps them off.
 const LEGACY_AUTO_VOICE_KEY = 'cinematicAutoVoice';
 const VOICE_MUTED_KEY = 'voiceMuted';
+// The Host's warnings before the free limit already said in this browser ("day:2026-12-14").
+const SPEND_WARNED_KEY = 'hostSpendWarned';
 import HelperHints from "./HelperHints";
 import {readHintsOff, writeHintsOff, writeHintsOffTold} from "@/app/games/[id]/helper-hint-storage";
 import { discussionProgress } from "@/app/utils/discussion-progress";
@@ -42,7 +44,8 @@ import { actorsOnProvider, isProviderBlockedError, providerDisplayName, provider
 import { isHiddenRoleRetry } from "@/app/api/retry-model";
 import SpendLimitModal from "@/app/components/SpendLimitModal";
 import HostSpendNotice from "./HostSpendNotice";
-import { hostSpendNotice, spendNoticeKey } from "@/app/utils/host-spend-notice";
+import HostSpendWarning from "./HostSpendWarning";
+import { FreeSpendWarning, hostSpendNotice, spendNoticeKey, spendWarningKey } from "@/app/utils/host-spend-notice";
 import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
 import Link from "next/link";
@@ -652,7 +655,6 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     // The Host (or the popup) about a spent limit is said over the chat, where the banner and
     // its Retry are: the scene view would cover him.
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (spendLimitNotice) setCinematicOpen(false);
     }, [spendLimitNotice]);
     const [cinematicStartId, setCinematicStartId] = useState<string | undefined>(undefined);
@@ -694,6 +696,21 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
     const cinematicDismissedRef = useRef(false);
     const [newMessage, setNewMessage] = useState('');
     const [isProcessing, setIsProcessing] = useState(false);
+    // The Host's warning before the free limit: the server attaches the spend to an action's
+    // answer past 80% (`game.freeSpend`); he says it once per day or month (remembered per
+    // browser), when the bots have finished their round and no limit notice is up.
+    const [spendWarning, setSpendWarning] = useState<FreeSpendWarning | null>(null);
+    useEffect(() => {
+        const warning = game.freeSpend;
+        if (!warning || spendWarning || spendLimitNotice || isProcessing || game.gameStateProcessQueue.length > 0) return;
+        const key = spendWarningKey(warning, Date.now());
+        try {
+            const said: string[] = JSON.parse(localStorage.getItem(SPEND_WARNED_KEY) || '[]');
+            if (said.includes(key)) return;
+            localStorage.setItem(SPEND_WARNED_KEY, JSON.stringify([...said.slice(-10), key]));
+        } catch { /* no storage: he may say it again on the next visit */ }
+        setSpendWarning(warning);
+    }, [game.freeSpend, game.gameStateProcessQueue.length, isProcessing, spendLimitNotice, spendWarning]);
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -2952,7 +2969,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             <HelperHints
                 gameId={gameId}
                 state={helperHintState}
-                auto={!!game.helperMode && isCurrentDaySelected && !cinematicOpen && !spendLimitNotice}
+                auto={!!game.helperMode && isCurrentDaySelected && !cinematicOpen && !spendLimitNotice && !spendWarning}
                 off={hintsOff}
                 onHide={hideHints}
                 tourOpen={hintTourOpen && !cinematicOpen}
@@ -3128,6 +3145,15 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             </div>{/* end footer strip */}
             {/* The Host says a free-play limit (the banner's buttons lit); the credits and an
                 empty balance keep the popup. Either way closing it leaves the banner. */}
+            {spendWarning && !spendLimitNotice && (
+                <HostSpendWarning
+                    warning={spendWarning}
+                    muted={voiceMuted}
+                    hold={!!speakingMessageId || !!loadingMessageId}
+                    overScene={cinematicOpen}
+                    onClose={() => setSpendWarning(null)}
+                />
+            )}
             {spendLimitNotice && (hostSpendNotice(spendLimitNotice, 0) ? (
                 <HostSpendNotice
                     message={spendLimitNotice}

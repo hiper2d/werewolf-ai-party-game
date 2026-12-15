@@ -94,3 +94,58 @@ export function spendNoticeKey(message: string | undefined | null): string | und
     if (!message) return undefined;
     return hostSpendNotice(message, 0)?.kind ?? message;
 }
+
+/**
+ * THE WARNING BEFORE THE WALL (since 2026-12-14): once a free account has spent this share
+ * of its day (or month), the Host says so ONCE, when the bots have finished their round, so
+ * a stop does not come as a surprise mid-scene. The server attaches the spend to the game it
+ * returns (`game.freeSpend`, `freeSpendWarning` in app/api/game-session-view.ts).
+ */
+export const SPEND_WARNING_SHARE = 0.8;
+
+export interface FreeSpendWarning {
+    window: 'day' | 'month';
+    spentUSD: number;
+    limitUSD: number;
+}
+
+/** The window closest to its cap, when at least SPEND_WARNING_SHARE of it is spent and it still allows play. */
+export function spendWarningOf(verdicts: Array<{allowed: boolean; window: 'day' | 'month'; spentUSD: number; limitUSD: number}>): FreeSpendWarning | null {
+    let best: FreeSpendWarning | null = null;
+    for (const v of verdicts) {
+        if (!v.allowed || !(v.limitUSD > 0)) continue;
+        const share = v.spentUSD / v.limitUSD;
+        if (share < SPEND_WARNING_SHARE - 1e-9) continue; // 2.4 / 3 is 0.7999…
+        if (!best || share > best.spentUSD / best.limitUSD) best = {window: v.window, spentUSD: v.spentUSD, limitUSD: v.limitUSD};
+    }
+    return best;
+}
+
+/** One warning per window per period, whatever the game: "day:2026-12-14", "month:2026-12". */
+export function spendWarningKey(warning: FreeSpendWarning, now: number): string {
+    const iso = new Date(now).toISOString();
+    return warning.window === 'day' ? `day:${iso.slice(0, 10)}` : `month:${iso.slice(0, 7)}`;
+}
+
+function usd(amount: number): string {
+    return `$${amount.toFixed(2).replace(/\.00$/, '')}`;
+}
+
+export function hostSpendWarningLine(warning: FreeSpendWarning, now: number): string {
+    const left = Math.max(0, warning.limitUSD - warning.spentUSD);
+    return warning.window === 'day'
+        ? `Heads up: you've used ${usd(warning.spentUSD)} of today's ${usd(warning.limitUSD)} of free play, so about ${usd(left)} is left. If it runs out, the game is saved and waits: the limit resets at midnight UTC, ${untilMidnightUTC(now)}.`
+        : `Heads up: you've used ${usd(warning.spentUSD)} of this month's ${usd(warning.limitUSD)} of free play, so about ${usd(left)} is left. If it runs out, the game is saved and waits until the 1st.`;
+}
+
+/** His recorded warnings: no amounts, no time. */
+export const HOST_SPEND_WARNING_VOICE: Record<'day' | 'month', {line: string; audio: string}> = {
+    day: {
+        line: "Heads up: you've used most of today's free play. If it runs out, your game is saved and waits. The limit resets at midnight, U.T.C.",
+        audio: '/host-voice/limit-warn-day.mp3',
+    },
+    month: {
+        line: "Heads up: you've used most of this month's free play. If it runs out, your game is saved and waits until the first of the month.",
+        audio: '/host-voice/limit-warn-month.mp3',
+    },
+};

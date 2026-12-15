@@ -1,9 +1,14 @@
 import {createHmac, randomBytes} from 'crypto';
 import {auth} from '@/auth';
-import {Game, GameActionResponse, GameMessage} from '@/app/api/game-models';
+import {Game, GameActionResponse, GameMessage, USER_TIERS} from '@/app/api/game-models';
 import {GameViewer, viewGameAs, viewMessagesAs} from '@/app/utils/game-view';
 import {writeSeatViews} from '@/app/api/game-live';
 import {seatFor, seatsOfGame} from '@/app/api/game-seats';
+import {db} from '@/firebase/server';
+import {getFreeTierLimits} from '@/app/api/limits-actions';
+import {freeSpendVerdicts} from '@/app/utils/spending-utils';
+import {isGuestEmail} from '@/app/utils/guest';
+import {FreeSpendWarning, spendWarningOf} from '@/app/utils/host-spend-notice';
 
 /**
  * The game as the signed-in player's browser may see it (rules in app/utils/game-view.ts).
@@ -71,9 +76,10 @@ export async function responseForSession(response: GameActionResponse): Promise<
     if (!response?.game || !Array.isArray(response.game.bots)) return response;
     const [pulse, session] = await Promise.all([publishGame(response.game, response.messages), auth()]);
     const viewer = viewerOf(response.game, session?.user?.email);
+    const freeSpend = await freeSpendWarning(response.game, session?.user?.email);
     return {
         ...response,
-        game: {...viewGameAs(response.game, viewer, sealNightPosition), ...(pulse ? {pulse} : {})},
+        game: {...viewGameAs(response.game, viewer, sealNightPosition), ...(pulse ? {pulse} : {}), ...(freeSpend ? {freeSpend} : {})},
         messages: viewMessagesAs(response.game, viewer, response.messages),
     };
 }
@@ -93,4 +99,22 @@ const nightSealKey = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || r
 /** The keyed hash behind the night token (see `NightSeal`): short, and not reversible without the key. */
 function sealNightPosition(position: string): string {
     return createHmac('sha256', nightSealKey).update(position).digest('hex').slice(0, 16);
+}
+
+/**
+ * The asking account's free spend when it is past the warning share (the Host says it once,
+ * app/utils/host-spend-notice.ts). One read of the user doc, only in a game created on the
+ * Free tier (a Paid game cannot be played on a free account); a guest has its own trial
+ * caps and is left out, and so is the one-time credits mode. Never fails the answer.
+ */
+async function freeSpendWarning(game: Game, email: string | null | undefined): Promise<FreeSpendWarning | null> {
+    if (!db || !email || isGuestEmail(email) || game.createdWithTier === USER_TIERS.PAID) return null;
+    try {
+        const [userDoc, limits] = await Promise.all([db.collection('users').doc(email).get(), getFreeTierLimits()]);
+        const user = userDoc.data();
+        if (!user || user.tier === USER_TIERS.PAID || limits.creditsOn) return null;
+        return spendWarningOf(freeSpendVerdicts(user, limits, Date.now()));
+    } catch {
+        return null;
+    }
 }

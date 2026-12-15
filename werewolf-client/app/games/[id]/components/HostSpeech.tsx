@@ -46,9 +46,11 @@ export interface HostSpeechProps {
     footer: ReactNode;
     /** Marks the card for tests and styles: `data-helper-hint` / `data-host-notice`. */
     cardAttrs?: Record<string, string>;
+    /** Over the scene view (cinematic mode, z-50) as well: a message that must not wait for it to close. */
+    overScene?: boolean;
 }
 
-export default function HostSpeech({target, pad = 6, label, line, note, audioSrc, audioFallback, muted, hold, headerExtra, footer, cardAttrs}: HostSpeechProps) {
+export default function HostSpeech({target, pad = 6, label, line, note, audioSrc, audioFallback, muted, hold, headerExtra, footer, cardAttrs, overScene}: HostSpeechProps) {
     const [rect, setRect] = useState<DOMRect | null>(null);
     const [viewport, setViewport] = useState({width: 1280, height: 800});
     const [voiceOff, setVoiceOff] = useState(true);
@@ -131,14 +133,14 @@ export default function HostSpeech({target, pad = 6, label, line, note, audioSrc
             {rect ? (
                 <div
                     aria-hidden="true"
-                    className="host-hint-light fixed z-[38] pointer-events-none rounded-[var(--radius-lg)]"
+                    className={`host-hint-light fixed ${overScene ? 'z-[60]' : 'z-[38]'} pointer-events-none rounded-[var(--radius-lg)]`}
                     style={{left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2}}
                 />
             ) : (
-                <div aria-hidden="true" className="host-hint-dim fixed inset-0 z-[38] pointer-events-none" />
+                <div aria-hidden="true" className={`host-hint-dim fixed inset-0 ${overScene ? 'z-[60]' : 'z-[38]'} pointer-events-none`} />
             )}
             <div
-                className={`fixed z-[39] pointer-events-none flex items-end ${onRight ? 'host-hint-enter-right right-0 flex-row-reverse' : 'host-hint-enter left-0'}`}
+                className={`fixed ${overScene ? 'z-[61]' : 'z-[39]'} pointer-events-none flex items-end ${onRight ? 'host-hint-enter-right right-0 flex-row-reverse' : 'host-hint-enter left-0'}`}
                 style={{bottom: lift}}
             >
                 {/* The side view faces left: turned round when he stands on the left. */}
