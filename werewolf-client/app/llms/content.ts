@@ -43,9 +43,10 @@ const INTRO = [
     'under uncertainty over a long game — so mixing providers at one table makes their differences ' +
     'unusually visible.',
 
-    'Playing is free to start: a new account gets a one-time amount of free AI (up to 5 games a day, a curated price-banded model set, voice ' +
-    'acting included). The Paid tier is prepaid pay-as-you-go with the full catalog and no per-game bot ' +
-    'caps. There is no subscription.',
+    'Playing is free to start: a Free account gets a daily amount of free AI for the ready-made stories ' +
+    '(tables of 8, 10 or 12, the low-cost models, voice acting included) and one game of its own. The Paid ' +
+    'tier is prepaid pay-as-you-go: the full catalog, as many games of your own as you like, and games with ' +
+    'friends. There is no subscription.',
 ].join('\n\n');
 
 /**

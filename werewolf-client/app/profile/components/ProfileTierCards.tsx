@@ -28,8 +28,10 @@ function tierInfo(limits: FreeTierLimits): Record<TierId, { name: string; cost: 
                 limits.creditsOn
                     ? { ok: true, node: <span><b>{formatLimitUSD(limits.signupCreditUSD)} of AI</b> on us, once{limits.discordCreditUSD > 0 ? <>, and <b>{formatLimitUSD(limits.discordCreditUSD)} more</b> for joining our Discord</> : null}.</span> }
                     : { ok: true, node: <span><b>{daily} of AI a day</b> on us, up to <b>{monthly} a month</b> — resets at midnight UTC.</span> },
-                { ok: false, node: <span>Up to <b>{limits.gamesPerDay} games a day</b>.</span> },
-                { ok: true, node: <span>A <Link href="/models" className="text-[var(--accent-text)] hover:underline">curated set of models</Link> with per-game bot caps.</span> },
+                { ok: true, node: <span>The <b>ready-made stories</b>, at 8, 10 or 12 players.</span> },
+                { ok: false, node: <span><b>One game of your own</b> with the form; up to {limits.gamesPerDay} games a day in all.</span> },
+                { ok: true, node: <span>The <Link href="/models" className="text-[var(--accent-text)] hover:underline">fast, low-cost models</Link>, any number of bots.</span> },
+                { ok: false, node: <span>Joins a friend&apos;s game, but cannot invite.</span> },
                 { ok: false, node: <span>One <b>portrait reroll</b> per game.</span> },
                 { ok: true, node: <span>Voices and mid-game illustrations included.</span> },
                 { ok: true, node: <span><b>Never charged</b>, no card.</span> },
@@ -38,10 +40,12 @@ function tierInfo(limits: FreeTierLimits): Record<TierId, { name: string; cost: 
         paid: {
             name: 'Paid',
             cost: ['Pay as you go', 'cost + 15%'],
-            blurb: 'Unlock the whole catalog with no per-game limits. Pre-load a balance; pay only for what you use.',
+            blurb: 'Unlock the whole catalog, your own games and games with friends. Pre-load a balance; pay only for what you use.',
             feats: [
                 { ok: true, node: <span><b>Every model</b>, including Claude Fable 5.2 and GPT-6.3 Astra.</span> },
-                { ok: true, node: <span>{limits.creditsOn ? <b>No game limit</b> : <><b>No daily or monthly cap</b>, no game limit</>}, no bot caps — play while the balance is positive.</span> },
+                { ok: true, node: <span><b>Your own games</b>, as many as you like: any setting and cast, 8 to 16 players.</span> },
+                { ok: true, node: <span><b>Play with friends</b>: invite them into your game. A friend on Free plays without paying.</span> },
+                { ok: true, node: <span>{limits.creditsOn ? <b>No game limit</b> : <><b>No daily or monthly cap</b>, no game limit</>} — play while the balance is positive.</span> },
                 { ok: true, node: <span><b>Unlimited portrait rerolls.</b></span> },
                 { ok: true, node: <span><b>Replay a night.</b></span> },
                 { ok: true, node: <span>Prepaid <b>balance</b> you top up anytime — model base price <b>+ 15%</b>.</span> },
