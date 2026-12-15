@@ -13,6 +13,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "three-new-stories", date: "Dec 2026", tags: ["Guides", "Models"],
+        title: "Three new stories, and Fugu Max 2",
+        body: (<>Three ready-made stories join the first three: <strong>Last Call at the Saloon</strong> (a frontier
+            town cut off by a flood), <strong>Pirates of the Marigold</strong> (a pirate ship nine days without wind)
+            and <strong>The Drowned Town</strong> (a Lovecraftian fishing harbor in the fog). Each one starts in one
+            click, in 14 languages, with the opening and the introductions already voiced. The new stories can be
+            played at <strong>8, 10 or 12 players</strong>. In the model picker, <strong>Sakana Fugu Max 2</strong>{" "}
+            replaces Fugu Max at about half the price: $1 per million input tokens and $4.50 per million output.
+            Bots already set to Fugu Max switch on their next turn.</>),
+        media: null,
+        links: [{label: "Play a story", href: "/games/start"}],
+    },
+    {
         id: "gpt-6-3-astra", date: "Dec 2026", tags: ["Models"],
         title: "GPT-6.3 Astra replaces GPT-6.2 Astra",
         body: (<>OpenAI&apos;s <strong>GPT-6.3 Astra</strong> takes over the Astra slot in the model picker, for bots
