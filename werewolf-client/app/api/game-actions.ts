@@ -7,6 +7,8 @@ import {claimsForCreate, closeSharedPreview} from "@/app/api/preview-share";
 import {writePresenceMembers} from "@/app/api/game-live";
 import {firebaseUidForEmail} from "@/app/utils/firebase-uid";
 import {assertNotGuest} from "@/app/utils/guest";
+import {assertMayCreateCustomGame, markFreeCustomGameUsed} from "@/app/api/custom-game";
+import {isCustomGameUsedError} from "@/app/utils/custom-game";
 import {insufficientBalanceMessage, isFreeSpendLimitError, isInsufficientBalanceError} from "@/app/api/errors";
 import {firestore} from "firebase-admin";
 import {
@@ -330,7 +332,7 @@ export async function previewGameAction(gamePreview: GamePreview, progressId?: s
         const message = error instanceof Error ? error.message : String(error);
         // A player-side wall (empty prepaid balance, free-tier cap) is the gate doing its
         // job, not a failure: it logs at warn so the error alerts stay for real faults.
-        const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message);
+        const playerWall = isInsufficientBalanceError(message) || isFreeSpendLimitError(message) || isCustomGameUsedError(message);
         logger[playerWall ? 'warn' : 'error'](`Preview generation ${playerWall ? 'refused' : 'failed'}: ${message}`, {
             function: 'previewGameAction',
             gameMasterAiType: gamePreview.gameMasterAiType,
@@ -379,6 +381,8 @@ export async function previewGame(gamePreview: GamePreview, progressId?: string)
     // Free-tier caps: the games-per-day count (a cheap burst brake) and the daily /
     // monthly spend caps (the real meter). Both refuse before anything is spent.
     if (tier === USER_TIERS.FREE) {
+        // The form is Paid with one free game per account: no preview once that game is made.
+        await assertMayCreateCustomGame(session.user.email, tier);
         const limits = await getFreeTierLimits();
         const startOfTodayUTC = new Date();
         startOfTodayUTC.setUTCHours(0, 0, 0, 0);
@@ -714,6 +718,8 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
 
     try {
         const { tier, apiKeys } = await getUserTierAndApiKeys(session.user.email);
+        // A saved preview can outlive the one free game: the check is here too.
+        await assertMayCreateCustomGame(session.user.email, tier);
         validateModelUsageForTier(tier, gamePreview.gameMasterAiType, gamePreview.bots.map(bot => bot.playerAiType));
         assertAllowedAsGameMaster(gamePreview.gameMasterAiType);
         // The preview was guarded too, but the avatar draw that follows creation is
@@ -973,6 +979,8 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
         // (app/games/page.tsx). On the user doc because games expire after 30 days.
         await db.collection('users').doc(session.user.email).set({madeOwnGame: true}, {merge: true})
             .catch(error => logger.warn(`Could not mark ${customGameId}'s owner as past the starter stories`, {error: error?.message}));
+        // A Free account's one game with the form is made (app/utils/custom-game.ts).
+        if (tier === USER_TIERS.FREE) await markFreeCustomGameUsed(session.user.email, customGameId);
         // The choices made on the form, as one feature-use row: the game doc
         // holds them too, but it expires in 30 days and this survives 180.
         await recordFeatureEvent({
