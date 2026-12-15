@@ -1609,7 +1609,7 @@ function GamePageContent({
                                     {item === game.humanPlayerName && <span className="text-[var(--fg-3)] ml-1">(You)</span>}
                                 </span>
                                 {isCurrent && (
-                                    <span className="text-[10px] font-mono italic text-[var(--accent)]">replying...</span>
+                                    <span className="text-[10px] font-mono italic text-[var(--accent)]">{game.errorState ? 'paused' : 'replying...'}</span>
                                 )}
                             </div>
                         </li>
@@ -1634,7 +1634,7 @@ function GamePageContent({
                 return (
                     <div className="mt-3 pt-3 border-t border-[var(--line-1)]">
                         <div className="text-[11px] font-mono text-[var(--fg-2)] mb-1.5">
-                            {remaining > 0 ? `${remaining} remaining` : 'Almost done'}
+                            {game.errorState ? 'Paused' : remaining > 0 ? `${remaining} remaining` : 'Almost done'}
                         </div>
                         <div className="w-full bg-[var(--bg-3)] rounded-full h-1.5">
                             <div

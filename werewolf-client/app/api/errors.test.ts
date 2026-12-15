@@ -98,8 +98,8 @@ describe('free spend limit errors', () => {
     const monthVerdict = { ...dayVerdict, window: 'month' as const, limitUSD: 20, spentUSD: 20, resetsAt: Date.UTC(2026, 9, 1) };
 
     it('words the daily and monthly refusals with the configured amount', () => {
-        expect(freeSpendLimitMessage(dayVerdict)).toBe("You've used today's free $5 of AI. Come back after midnight UTC, or add funds on your profile page to keep playing now.");
-        expect(freeSpendLimitMessage(monthVerdict)).toBe("You've used this month's free $20 of AI. It resets on the 1st, or add funds on your profile page to keep playing now.");
+        expect(freeSpendLimitMessage(dayVerdict)).toBe("You've used today's free $5 of AI. Your game is saved: come back after midnight UTC and press Retry, or add funds on your profile page to keep playing now.");
+        expect(freeSpendLimitMessage(monthVerdict)).toBe("You've used this month's free $20 of AI. Your game is saved: it resets on the 1st, or add funds on your profile page to keep playing now.");
         expect(freeSpendLimitMessage({ window: 'day', limitUSD: 2.5 })).toContain("today's free $2.50 of AI");
     });
 

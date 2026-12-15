@@ -41,6 +41,8 @@ import { freeSpendLimitScope, freeSpendLimitWindow, isFreeSpendLimitError, isIns
 import { actorsOnProvider, isProviderBlockedError, providerDisplayName, providerKeyOf, refusalReasonLabel } from "@/app/api/provider-blocks";
 import { isHiddenRoleRetry } from "@/app/api/retry-model";
 import SpendLimitModal from "@/app/components/SpendLimitModal";
+import HostSpendNotice from "./HostSpendNotice";
+import { hostSpendNotice } from "@/app/utils/host-spend-notice";
 import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
 import Link from "next/link";
@@ -632,6 +634,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             setSpendLimitNotice(text);
         }
     }, [game.errorState]);
+
+    const closeSpendLimitNotice = useCallback(() => {
+        dismissedSpendNoticeRef.current = spendLimitNotice;
+        setSpendLimitNotice(undefined);
+    }, [spendLimitNotice]);
 
     const [cinematicOpen, setCinematicOpen] = useState(false);
     const [cinematicStartId, setCinematicStartId] = useState<string | undefined>(undefined);
@@ -2051,6 +2058,13 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             return "✨ Transcribing audio, please wait...";
         }
 
+        // Stopped on an error: say so, not "waiting for <bot>" (a player who closed the
+        // free-limit notice read that as a discussion that hangs, 2026-12-14).
+        if (game.errorState && !isProcessing) {
+            return isFreeSpendLimitError(game.errorState.error) || isFreeSpendLimitError(game.errorState.details)
+                ? "Paused: the free AI limit is reached (see the note above)"
+                : "Paused: see the note above";
+        }
         if (game.gameState === GAME_STATES.AFTER_GAME_DISCUSSION) {
             if (isProcessing || game.gameStateProcessQueue.length > 0) {
                 const currentBot = game.gameStateProcessQueue[0];
@@ -2621,7 +2635,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                         </div>
                                         )}
                                     </div>
-                                    <div className="flex-shrink-0 flex flex-col gap-1.5">
+                                    <div className="flex-shrink-0 flex flex-col gap-1.5" data-hint="spend-limit">
                                         <Link
                                             href="/profile"
                                             className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] flex items-center justify-center gap-1.5"
@@ -2910,7 +2924,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             <HelperHints
                 gameId={gameId}
                 state={helperHintState}
-                auto={!!game.helperMode && isCurrentDaySelected && !cinematicOpen}
+                auto={!!game.helperMode && isCurrentDaySelected && !cinematicOpen && !spendLimitNotice}
                 off={hintsOff}
                 onHide={hideHints}
                 tourOpen={hintTourOpen && !cinematicOpen}
@@ -3084,15 +3098,18 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             </form>
             )}
             </div>{/* end footer strip */}
-            {spendLimitNotice && (
-                <SpendLimitModal
+            {/* The Host says a free-play limit (the banner's buttons lit); the credits and an
+                empty balance keep the popup. Either way closing it leaves the banner. */}
+            {spendLimitNotice && (hostSpendNotice(spendLimitNotice, 0) ? (
+                <HostSpendNotice
                     message={spendLimitNotice}
-                    onClose={() => {
-                        dismissedSpendNoticeRef.current = spendLimitNotice;
-                        setSpendLimitNotice(undefined);
-                    }}
+                    muted={voiceMuted}
+                    hold={!!speakingMessageId || !!loadingMessageId}
+                    onClose={closeSpendLimitNotice}
                 />
-            )}
+            ) : (
+                <SpendLimitModal message={spendLimitNotice} onClose={closeSpendLimitNotice} />
+            ))}
             <VotingModal
                 game={game}
                 onVote={handleVote}

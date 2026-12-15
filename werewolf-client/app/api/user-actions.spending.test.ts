@@ -401,7 +401,7 @@ describe('assertFreeSpendWithinLimit', () => {
 
         const error = await assertFreeSpendWithinLimit(userId, JUNE_2026).catch(e => e);
         expect(error).toBeInstanceOf(FreeSpendLimitError);
-        expect(error.message).toBe("You've used today's free $5 of AI. Come back after midnight UTC, or add funds on your profile page to keep playing now.");
+        expect(error.message).toBe("You've used today's free $5 of AI. Your game is saved: come back after midnight UTC and press Retry, or add funds on your profile page to keep playing now.");
         expect(error.verdict).toEqual(expect.objectContaining({ window: 'day', limitUSD: 5, spentUSD: 5, resetsAt: Date.UTC(2026, 5, 11) }));
         expect(set).toHaveBeenCalledWith({ dailySpend: dayLedger(5, { limitHits: 3 }) }, { merge: true });
     });
@@ -415,7 +415,7 @@ describe('assertFreeSpendWithinLimit', () => {
 
         const error = await assertFreeSpendWithinLimit(userId, JUNE_2026).catch(e => e);
         expect(error).toBeInstanceOf(FreeSpendLimitError);
-        expect(error.message).toBe("You've used this month's free $20 of AI. It resets on the 1st, or add funds on your profile page to keep playing now.");
+        expect(error.message).toBe("You've used this month's free $20 of AI. Your game is saved: it resets on the 1st, or add funds on your profile page to keep playing now.");
         expect(error.verdict.window).toBe('month');
         expect(set).toHaveBeenCalledWith({ dailySpend: dayLedger(1, { limitHits: 1 }) }, { merge: true });
     });

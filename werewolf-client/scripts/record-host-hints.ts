@@ -11,6 +11,8 @@
  *       [--language ja | all] [--hint introduce] [--force] [--dry-run]
  *
  * Without --language it records English only. A file that exists is kept unless --force.
+ * `--notices` records his free-limit lines instead (HOST_SPEND_VOICE in
+ * app/utils/host-spend-notice.ts, English only, `public/host-voice/limit-*.mp3`).
  * A reworded line needs --force for that hint, and the catalog's `audio` address a new
  * `?v=` so browsers drop the old file.
  */
@@ -20,6 +22,7 @@ import {tmpdir} from 'os';
 import {join} from 'path';
 import {HELPER_HINTS} from '../app/games/[id]/helper-hints';
 import {HINT_LOCALES} from '../app/games/[id]/helper-hints-locales';
+import {HOST_SPEND_VOICE} from '../app/utils/host-spend-notice';
 
 const VOICE_ID = 'JBFqnCBsd6RMkjVDRZzb'; // George
 const MODEL = 'eleven_turbo_v2_5'; // multilingual: takes a language code
@@ -51,6 +54,19 @@ async function main() {
     const force = process.argv.includes('--force');
     const dryRun = process.argv.includes('--dry-run');
     const only = arg('hint');
+    if (process.argv.includes('--notices')) {
+        let made = 0;
+        for (const {line, audio} of Object.values(HOST_SPEND_VOICE)) {
+            const file = join(__dirname, '..', 'public', audio.split('?')[0]);
+            if (existsSync(file) && !force) continue;
+            console.log(`${audio}: ${line}`);
+            if (dryRun) continue;
+            await record(line, 'en', file);
+            made += 1;
+        }
+        console.log(dryRun ? 'dry run: nothing recorded' : `recorded ${made} file(s)`);
+        return;
+    }
     const wanted = arg('language') ?? 'en';
     const languages = wanted === 'all' ? ['en', ...Object.keys(HINT_LOCALES)] : [wanted];
     let made = 0;

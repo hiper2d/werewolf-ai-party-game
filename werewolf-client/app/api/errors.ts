@@ -150,8 +150,8 @@ export function freeSpendLimitMessage(
     // still carries `scope`, and assertFreeSpendWithinLimit warns with it, so ops can
     // tell the three apart even though the player cannot.
     return verdict.window === 'day'
-        ? `You've used today's free ${limit} of AI. Come back after midnight UTC, or add funds on your profile page to keep playing now.`
-        : `You've used this month's free ${limit} of AI. It resets on the 1st, or add funds on your profile page to keep playing now.`;
+        ? `You've used today's free ${limit} of AI. Your game is saved: come back after midnight UTC and press Retry, or add funds on your profile page to keep playing now.`
+        : `You've used this month's free ${limit} of AI. Your game is saved: it resets on the 1st, or add funds on your profile page to keep playing now.`;
 }
 
 export function isFreeSpendLimitError(text: string | undefined | null): boolean {
