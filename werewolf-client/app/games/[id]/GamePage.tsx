@@ -1253,7 +1253,27 @@ function GamePageContent({
         }
 
         if (isGameOver) {
-            return { tone: 'danger', label: 'Game over', actions: gameOverActions };
+            // A game decided by a VOTE goes straight to GAME_OVER on the server (the vote result
+            // is never a screen of its own), so the result screen's Game Over button never shows;
+            // the after-game discussion is offered here too. Found 2026-12-14: a player whose
+            // games ended by vote asked on Discord how to get the discussion back.
+            const discussButton = isOwner && (
+                <button
+                    className={btnFlowSecondary}
+                    disabled={!areControlsEnabled}
+                    onClick={async () => {
+                        const result = await runGameAction(() => afterGameDiscussion(game.id));
+                        if (result) {
+                            applyActionResult(result);
+                        }
+                    }}
+                    title="Reveal every role and talk the game over with the other players"
+                >
+                    <MaskIcon />
+                    After-game discussion
+                </button>
+            );
+            return { tone: 'danger', label: 'Game over', actions: <>{discussButton}{gameOverActions}</> };
         }
 
         if (game.gameState === GAME_STATES.VOTE_RESULTS) {
