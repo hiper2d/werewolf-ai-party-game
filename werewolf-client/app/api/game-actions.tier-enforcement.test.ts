@@ -265,6 +265,20 @@ afterEach(() => {
 // previewGame
 // ---------------------------------------------------------------------------
 
+// The Free tier is the cheapest model band only since 2026-12-15, so no catalog model carries a
+// per-game cap any more. The cap machinery is still there (the policy is data): these tests give
+// a model a cap for one test to keep it covered.
+const restorePolicies: Array<() => void> = [];
+function capOnFreeTier(model: string, maxBotsPerGame: number): void {
+    const config = SupportedAiModels[model];
+    const saved = config.freeTier;
+    config.freeTier = { available: true, maxBotsPerGame };
+    restorePolicies.push(() => { config.freeTier = saved; });
+}
+afterEach(() => {
+    while (restorePolicies.length) restorePolicies.pop()!();
+});
+
 describe('previewGame tier enforcement', () => {
     describe('free tier model restrictions', () => {
         it('rejects a premium GM model before calling the story agent', async () => {
@@ -329,6 +343,7 @@ describe('previewGame tier enforcement', () => {
             mockTier(USER_TIERS.FREE);
             setupDbForPreview(0);
             stubAgentReturning(3);
+            capOnFreeTier(LLM_CONSTANTS.GPT, 3);
 
             await expect(
                 previewGame(
@@ -347,6 +362,7 @@ describe('previewGame tier enforcement', () => {
             mockTier(USER_TIERS.FREE);
             setupDbForPreview(0);
             stubAgentReturning(2);
+            capOnFreeTier(LLM_CONSTANTS.GPT, 3);
 
             const result = await previewGame(
                 makePreview({
@@ -554,6 +570,7 @@ describe('createGame tier enforcement', () => {
     it('rejects free-tier games where a single-use model appears for both GM and a bot', async () => {
         mockTier(USER_TIERS.FREE);
         const { setGame } = setupDbForCreate();
+        capOnFreeTier(LLM_CONSTANTS.GEMINI_FLASH, 1);
 
         const preview = makeGeneratedPreview({
             gameMasterAiType: LLM_CONSTANTS.GEMINI_FLASH,
@@ -569,6 +586,7 @@ describe('createGame tier enforcement', () => {
     it('rejects free-tier games exceeding a capped model limit across bots (DeepSeek Pro x4)', async () => {
         mockTier(USER_TIERS.FREE);
         const { setGame } = setupDbForCreate();
+        capOnFreeTier(LLM_CONSTANTS.DEEPSEEK_PRO, 3);
 
         const preview = makeGeneratedPreview({
             gameMasterAiType: LLM_CONSTANTS.DEEPSEEK_PRO,

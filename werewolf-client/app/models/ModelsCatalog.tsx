@@ -44,8 +44,8 @@ interface BandMeta {
 
 const BAND_META: Record<BandId, BandMeta> = {
     unlim: {
-        id: 'unlim', capLabel: 'Unlimited bots / game', cap: 'Unlimited', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)} / turn`,
-        desc: 'No per-game limit on Free.', availability: 'free',
+        id: 'unlim', capLabel: 'Free and Paid', cap: 'Free', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)} / turn`,
+        desc: 'The cheapest group: any number of bots, on every tier.', availability: 'free',
         pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]', dot: 'bg-[var(--good-fg)]',
     },
     three: {
@@ -59,13 +59,15 @@ const BAND_META: Record<BandId, BandMeta> = {
         pill: 'text-[var(--warn-fg)] border-[var(--warn-line)] bg-[var(--warn-soft)]', dot: 'bg-[var(--warn-fg)]',
     },
     paid: {
-        id: 'paid', capLabel: 'Paid tier only', cap: 'Paid only', range: `> ${fmtCents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)} / turn`,
+        id: 'paid', capLabel: 'Paid tier only', cap: 'Paid only', range: `> ${fmtCents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)} / turn`,
         desc: 'Not available on Free.', availability: 'paid',
         pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]', dot: 'bg-[var(--fg-2)]',
     },
 };
 
-const BAND_ORDER: BandId[] = ['unlim', 'three', 'one', 'paid'];
+// Since 2026-12-15 the Free tier is the cheapest group only, so the page shows two groups.
+// (`three` and `one` stay in the type for a model whose policy carries a cap again.)
+const BAND_ORDER: BandId[] = ['unlim', 'paid'];
 
 function policyToBand(maxBots: number, available: boolean): BandId {
     if (!available) return 'paid';

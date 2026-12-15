@@ -136,10 +136,10 @@ Prices are US dollars per million tokens. "cached" is the discounted rate for a 
 "per turn" is what one bot reply costs on average: the context read, the reply written and the
 hidden thinking a reasoning model does first, all billed. It is measured from real games over the
 last ${MEASURED_TURN_COSTS.windowDays} days (as of ${MEASURED_TURN_COSTS.measuredAt}); models
-not played enough yet show an estimate from their sticker prices. Free-tier caps derive from it.
+not played enough yet show an estimate from their sticker prices.
 
-Free-tier caps are per game: "unlimited" means no limit on how many bots may use that model,
-"3 / game" and "1 / game" cap it, and "paid only" means the model needs a prepaid balance.
+The Free tier plays on the cheapest group of models ("free and paid"), with any number of bots
+per game. "paid only" means the model needs a prepaid balance.
 
 ## Changelog
 
@@ -204,7 +204,7 @@ function catalogModels(): CatalogModel[] {
             freeTier: !policy.available
                 ? 'paid only'
                 : policy.maxBotsPerGame === -1
-                    ? 'unlimited on free tier'
+                    ? 'free and paid'
                     : `${policy.maxBotsPerGame} / game on free tier`,
         });
     }

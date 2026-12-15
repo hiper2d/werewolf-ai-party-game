@@ -252,8 +252,9 @@ export function bandTurnCost(usdPerTurn: number): { available: boolean; maxBotsP
 }
 
 /**
- * Derives a model's free-tier policy ({ available, maxBotsPerGame }) from its cost per turn.
- * Returns "not available" (available: false, maxBotsPerGame: 0) when there's no pricing.
+ * Derives a model's COST BAND ({ available, maxBotsPerGame }) from its cost per turn. Until
+ * 2026-12-15 this was the free-tier policy itself; the Free tier now takes only the cheapest
+ * band (`freeTierFromBand`). Returns the most expensive band when there's no pricing.
  */
 export function getFreeTierPolicy(modelId: string): { available: boolean; maxBotsPerGame: number } {
     const turnCost = getTurnCost(modelId);
@@ -263,20 +264,44 @@ export function getFreeTierPolicy(modelId: string): { available: boolean; maxBot
     return bandTurnCost(turnCost.usd);
 }
 
-// Populate each model's freeTier field from its turn cost — the single source of truth for
-// free-tier caps. A model with an explicit `freeTier` set before this loop opts out of banding
-// and keeps that policy.
+type CostBand = { available: boolean; maxBotsPerGame: number };
+const COST_BAND_OVERRIDES: Record<string, CostBand> = {};
+
+/**
+ * A model's cost band in the old free-tier shape: -1 the cheapest band, 3 and 1 the two bands
+ * above it, 0 the most expensive. An override wins over the measured or estimated turn cost.
+ */
+export function getCostBand(modelId: string): CostBand {
+    return COST_BAND_OVERRIDES[modelId] ?? getFreeTierPolicy(modelId);
+}
+
+/** What the Free tier gets from a cost band: the cheapest band without a cap, nothing else. */
+export function freeTierFromBand(band: CostBand): CostBand {
+    return band.available && band.maxBotsPerGame === -1
+        ? { available: true, maxBotsPerGame: -1 }
+        : { available: false, maxBotsPerGame: 0 };
+}
+
+// COST BANDS, and what the Free tier may use (since 2026-12-15, Alex's decision of 2026-12-13):
+// a Free account plays on the CHEAPEST band only, the models that were "unlimited bots" before
+// (<= 0.3¢ a turn, the same group a starter game is dealt from). The bands above it, which used
+// to allow 3 bots or 1 bot per free game, are Paid now: roughly two thirds of the model cost in
+// stored free games came from them. The band itself is still computed for every model
+// (`getCostBand`), because Random deals cheap seats first on every tier (`turnCostRank`), and a
+// model's `freeTier` is derived from it below: available with no per-game cap, or not available.
+// A game created before the change keeps the models it holds (`validateModelUsageForTier`,
+// `held`). An entry in COST_BAND_OVERRIDES replaces the measured band for a model.
 //
 // Claude Sonnet 5.5 (2026-11-02): paid tier only, by decision. Its measured turn (1.97¢ over
 // 937 turns) sits just under the 2¢ ceiling of the 1-bot band, but it was ~93% of the
 // platform's Claude spend in the week to 2026-11-02 ($11.35 of $12.22, almost all free games).
 // Gemini 4 Argon and Kimi K3.1 Pro, which got the same temporary 1-bot opt-in to collect
 // measured turns (2026-10-13 / 10-23), passed 100 turns and are banded like everyone else.
-SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier = { available: false, maxBotsPerGame: 0 };
+COST_BAND_OVERRIDES[LLM_CONSTANTS.CLAUDE_SONNET] = { available: false, maxBotsPerGame: 0 };
 // GPT-6.1 Terra (2026-11-07): up to 3 bots, by decision. Its measured turn (1.06¢ over 1,170
 // turns, 2026-11-02 read) is a hair over the 1¢ ceiling of the 3-bot band, which would hold it
 // to 1 bot a game.
-SupportedAiModels[LLM_CONSTANTS.GPT].freeTier = { available: true, maxBotsPerGame: FREE_TIER_LIMITED_MAX_BOTS };
+COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE_TIER_LIMITED_MAX_BOTS };
 // Gemini 4 Hydrogen (2026-11-12, lib 0.35.0): the `gemini-flash` slot doubled in price
 // ($0.75/$3.75 → $1.50/$7.50), so the 1,404 turns measured on 3.8 Flash (0.94¢, the 3-bot band)
 // were dropped from measured-turn-costs.json, as with Terra and Haiku 5.5. The sticker estimate
@@ -302,7 +327,7 @@ SupportedAiModels[LLM_CONSTANTS.GPT].freeTier = { available: true, maxBotsPerGam
 // a 30-day run still averages in 3.8 Max turns under this id — do not write a `qwen-max` row
 // from a window that starts before 2026-11-16.
 for (const [modelId, config] of Object.entries(SupportedAiModels)) {
-    config.freeTier = config.freeTier ?? getFreeTierPolicy(modelId);
+    config.freeTier = config.freeTier ?? freeTierFromBand(getCostBand(modelId));
 }
 
 /**

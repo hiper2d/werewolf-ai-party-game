@@ -1,4 +1,4 @@
-import {LLM_CONSTANTS, SupportedAiModels, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
+import {LLM_CONSTANTS, SupportedAiModels, getCostBand, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
 import {UserTier, USER_TIERS} from '@/app/api/game-models';
 
 export const FREE_TIER_UNLIMITED = Number.POSITIVE_INFINITY;
@@ -101,8 +101,11 @@ export function getCandidateModelsForTier(tier: UserTier): string[] {
         .map(([modelName]) => modelName);
 }
 
+/** What a Free account's picker says next to a model it cannot use. */
+export const PAID_ONLY_SUFFIX = '(Paid)';
+
 /** Display-ready entry for a model picker. `suffix` is an optional label decoration
- *  (e.g. "(unlimited)", "(3 left)", "(not available)"); pickers that don't show a
+ *  (e.g. "(unlimited)", "(3 left)", "(Paid)"); pickers that don't show a
  *  suffix simply ignore it. */
 export interface ModelPickerOption {
     model: string;
@@ -127,7 +130,7 @@ export interface ModelPickerOptionsOpts {
     currentModel?: string;
     /**
      * Free tier only: include premium/unavailable models in the list, disabled and
-     * suffixed "(not available)", instead of hiding them. GM-style pickers leave this
+     * suffixed "(Paid)", instead of hiding them. GM-style pickers leave this
      * off (hide unavailable); the bot multi-select turns it on.
      */
     showUnavailableDisabled?: boolean;
@@ -173,6 +176,10 @@ export function getModelPickerOptions(
                 options.push({ model, disabled: false, suffix: '(unlimited)' });
                 continue;
             }
+            if (limit === 0) {
+                options.push({ model, disabled: true, suffix: PAID_ONLY_SUFFIX });
+                continue;
+            }
             const used = usageCounts[model] ?? 0;
             const adjustedUsed = isCurrent ? Math.max(0, used - 1) : used;
             const remaining = Math.max(0, limit - adjustedUsed);
@@ -181,7 +188,7 @@ export function getModelPickerOptions(
         }
 
         if (!available) {
-            options.push({ model, disabled: true, suffix: '(not available)' });
+            options.push({ model, disabled: true, suffix: PAID_ONLY_SUFFIX });
             continue;
         }
         const limit = config.freeTier!.maxBotsPerGame;
@@ -201,7 +208,14 @@ export function getModelPickerOptions(
 export function validateModelUsageForTier(
     tier: UserTier,
     gameMasterModel: string,
-    botModels: string[]
+    botModels: string[],
+    /**
+     * The models the game held BEFORE this change (Game Master and bots). A free game created
+     * when a model was still on the Free tier keeps it: a model that is no longer available is
+     * accepted as long as the change does not add to how many times the game holds it. Omit for
+     * a new game.
+     */
+    held: string[] = []
 ): void {
     if (tier !== USER_TIERS.FREE) {
         // Paid tier runs on platform keys, so any *real* model is allowed — but a
@@ -218,10 +232,24 @@ export function validateModelUsageForTier(
         return;
     }
 
+    const heldLeft: Record<string, number> = {};
+    for (const model of held) {
+        if (model === LLM_CONSTANTS.RANDOM) continue;
+        const resolved = resolveModelId(model);
+        heldLeft[resolved] = (heldLeft[resolved] ?? 0) + 1;
+    }
     const usage: Record<string, number> = {};
-    consumeModelUsage(gameMasterModel, tier, usage, 'as the game master');
+    const consume = (model: string, context: string) => {
+        const resolved = model === LLM_CONSTANTS.RANDOM ? model : resolveModelId(model);
+        if (heldLeft[resolved] > 0 && SupportedAiModels[resolved] && getPerGameModelLimit(resolved, tier) === 0) {
+            heldLeft[resolved] -= 1;
+            return;
+        }
+        consumeModelUsage(model, tier, usage, context);
+    };
+    consume(gameMasterModel, 'as the game master');
     for (const botModel of botModels) {
-        consumeModelUsage(botModel, tier, usage, 'for bots');
+        consume(botModel, 'for bots');
     }
 }
 
@@ -232,7 +260,8 @@ export function validateModelUsageForTier(
  * turns at the cheap seats. Used on every tier: a paid player's Random fills cheap-first too.
  */
 export function turnCostRank(model: string): number {
-    const policy = SupportedAiModels[resolveModelId(model)]?.freeTier;
+    const resolved = resolveModelId(model);
+    const policy = SupportedAiModels[resolved] ? getCostBand(resolved) : undefined;
     if (!policy?.available || policy.maxBotsPerGame === 0) return 3;
     if (policy.maxBotsPerGame === -1) return 0;
     return policy.maxBotsPerGame > 1 ? 1 : 2;

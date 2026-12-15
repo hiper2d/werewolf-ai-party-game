@@ -29,9 +29,24 @@ import {
     deductBalance,
 } from '@/app/api/user-actions';
 import { getVoiceConfig } from '@/app/ai/voice-config';
-import { LLM_CONSTANTS } from '@/app/ai/ai-models';
+import { LLM_CONSTANTS, SupportedAiModels } from '@/app/ai/ai-models';
 import { getCandidateModelsForTier, getRandomPoolForTier } from '@/app/ai/model-limit-utils';
 import { GamePreview, USER_TIERS } from '@/app/api/game-models';
+
+// The Free tier is the cheapest model band only since 2026-12-15, so no catalog model carries a
+// per-game cap any more. The cap machinery is still there (the policy is data): these tests give
+// a model a cap for one test to keep it covered.
+const restorePolicies: Array<() => void> = [];
+function capOnFreeTier(model: string, maxBotsPerGame: number): void {
+    const config = SupportedAiModels[model];
+    const saved = config.freeTier;
+    config.freeTier = { available: true, maxBotsPerGame };
+    restorePolicies.push(() => { config.freeTier = saved; });
+}
+afterEach(() => {
+    while (restorePolicies.length) restorePolicies.pop()!();
+});
+
 
 // ---------------------------------------------------------------------------
 // Module mocks
@@ -366,6 +381,7 @@ describe('previewGame model allocation — free-tier capacity dropout', () => {
     it('caps a limited model and fills the remaining bots with an unlimited one', async () => {
         mockTier(USER_TIERS.FREE);
         setupDbForPreview(0);
+        capOnFreeTier(LLM_CONSTANTS.DEEPSEEK_PRO, 3);
 
         // GM uses the unlimited model so it does not eat into DeepSeek Pro's budget.
         // DeepSeek Pro is capped at 3 bots/game; the rest of the 8 bots fall to Deepseek Flash.
@@ -389,6 +405,7 @@ describe('previewGame model allocation — free-tier capacity dropout', () => {
     it('throws when the only selected model runs out of per-game capacity', async () => {
         mockTier(USER_TIERS.FREE);
         setupDbForPreview(0);
+        capOnFreeTier(LLM_CONSTANTS.DEEPSEEK_PRO, 3);
 
         // Only DeepSeek Pro selected (cap 3), GM on Deepseek Flash, but 5 bots requested:
         // after 3 DeepSeek Pro bots there are no valid candidates left.

@@ -36,10 +36,8 @@ export const metadata: Metadata = {
 
 const cents = (usd: number): string => `${parseFloat((usd * 100).toFixed(2))}¢`;
 const PRICE_BANDS: { range: string; cap: string; pill: string }[] = [
-    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Unlimited bots / game', pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]' },
-    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.LIMITED_MAX)}`, cap: 'Up to 3 bots / game', pill: 'text-[var(--accent-text)] border-[var(--accent-line)] bg-[var(--accent-soft)]' },
-    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)}`, cap: '1 bot / game', pill: 'text-[var(--warn-fg)] border-[var(--warn-line)] bg-[var(--warn-soft)]' },
-    { range: `> ${cents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)}`, cap: 'Not available (paid only)', pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]' },
+    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Free and Paid', pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]' },
+    { range: `> ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Paid only', pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]' },
 ];
 
 export default function ModelsPage() {
@@ -53,21 +51,21 @@ export default function ModelsPage() {
                 </div>
                 <h1 className="m-0 font-bold tracking-[-0.03em] leading-[1.02] text-[clamp(34px,5vw,50px)] text-[var(--fg-0)]">Models</h1>
                 <p className="mt-3.5 text-[clamp(15px,1.8vw,17px)] text-[var(--fg-2)] leading-[1.55] max-w-[60ch]">
-                    Every model you can seat at the table — what it costs to run, and where it&apos;s available. Free gives you a
-                    cost-banded subset with per-game caps; Paid unlocks the whole catalog with no limits.
+                    Every model you can seat at the table — what it costs to run, and where it&apos;s available. Free plays on the
+                    cheapest group, any number of bots; Paid unlocks the whole catalog.
                 </p>
             </header>
 
-            {/* How Free-tier caps are derived */}
+            {/* Which models are on Free */}
             <section className="mt-7">
                 <div className="border border-[var(--line-1)] rounded-[var(--radius-xl)] bg-[var(--bg-1)] p-6 sm:p-7 overflow-hidden">
                     <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-8 items-start">
                         <div>
-                            <h3 className="m-0 mb-2 text-base font-semibold tracking-[-0.01em] text-[var(--fg-0)]">How Free-tier caps are derived</h3>
+                            <h3 className="m-0 mb-2 text-base font-semibold tracking-[-0.01em] text-[var(--fg-0)]">Which models are on Free</h3>
                             <p className="m-0 mb-3.5 text-[13.5px] text-[var(--fg-2)] leading-[1.6]">
                                 The metric is what <strong className="text-[var(--fg-1)] font-semibold">one bot turn costs</strong>: the context the
-                                model reads, the reply it writes and the hidden thinking it does first, all billed. Free-tier caps aren&apos;t hand-set;
-                                they&apos;re computed straight from that number, so every cap stays in step with the model&apos;s real cost.
+                                model reads, the reply it writes and the hidden thinking it does first, all billed. The Free group isn&apos;t hand-picked:
+                                it&apos;s every model whose turn costs no more than the line in the table, so it stays in step with real cost.
                             </p>
                             <p className="m-0 text-[13.5px] text-[var(--fg-2)] leading-[1.6]">
                                 <strong className="text-[var(--fg-1)] font-semibold">Why not the sticker price:</strong> every model here reasons before
@@ -81,7 +79,7 @@ export default function ModelsPage() {
                             <thead>
                                 <tr>
                                     <th className="text-left pb-2.5 font-mono text-[10.5px] tracking-[0.06em] uppercase text-[var(--fg-3)] font-medium border-b border-[var(--line-1)]">Cost per turn</th>
-                                    <th className="text-right pb-2.5 font-mono text-[10.5px] tracking-[0.06em] uppercase text-[var(--fg-3)] font-medium border-b border-[var(--line-1)]">Free-tier cap</th>
+                                    <th className="text-right pb-2.5 font-mono text-[10.5px] tracking-[0.06em] uppercase text-[var(--fg-3)] font-medium border-b border-[var(--line-1)]">Available on</th>
                                 </tr>
                             </thead>
                             <tbody>

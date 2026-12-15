@@ -1144,7 +1144,7 @@ export async function updateBotModel(gameId: string, botName: string, newAiType:
 
         assertProviderNotBlocked({ providerBlocks: gameData?.providerBlocks }, newAiType);
         const { apiKeys: currentApiKeys } = await getUserTierAndApiKeys(session.user.email);
-        validateModelUsageForTier(gameTier, gameMasterAiType, updatedBots.map((bot: Bot) => bot.aiType));
+        validateModelUsageForTier(gameTier, gameMasterAiType, updatedBots.map((bot: Bot) => bot.aiType), [gameMasterAiType, ...bots.map((bot: Bot) => bot.aiType)]);
         assertStarterModels(gameData, [newAiType]);
         
         // Update the game in Firestore
@@ -1253,7 +1253,7 @@ export async function updateGameMasterModel(gameId: string, newAiType: string): 
         assertProviderNotBlocked({ providerBlocks: gameData?.providerBlocks }, newAiType);
         const { apiKeys: currentApiKeys } = await getUserTierAndApiKeys(session.user.email);
         assertAllowedAsGameMaster(newAiType);
-        validateModelUsageForTier(gameTier, newAiType, bots.map((bot: Bot) => bot.aiType));
+        validateModelUsageForTier(gameTier, newAiType, bots.map((bot: Bot) => bot.aiType), [gameData?.gameMasterAiType, ...bots.map((bot: Bot) => bot.aiType)].filter(Boolean));
         assertStarterModels(gameData, [newAiType]);
 
         // Update the Game Master AI type in Firestore
@@ -1573,7 +1573,7 @@ export async function retryWithModelOverride(gameId: string, model: string, enab
     if (target === GAME_MASTER) assertAllowedAsGameMaster(model);
     const botModels = game.bots.map(b => (b.name === target ? model : b.aiType));
     const { apiKeys } = await getUserTierAndApiKeys(session.user.email);
-    validateModelUsageForTier(gameTier, gmModel, botModels);
+    validateModelUsageForTier(gameTier, gmModel, botModels, [game.gameMasterAiType, ...game.bots.map(b => b.aiType)]);
     assertStarterModels(game, [model]);
 
     // No hint on this path by design: a different model has not made the mistake being described,
@@ -1905,7 +1905,7 @@ export async function reassignProviderModels(gameId: string, providerKey: string
     const gameMasterAiType = providerKeyOf(gameData?.gameMasterAiType) === providerKey ? newModel : gameData?.gameMasterAiType;
     // Only when the GM itself moves: an existing slow GM on another provider is left alone.
     if (gameMasterAiType !== gameData?.gameMasterAiType) assertAllowedAsGameMaster(gameMasterAiType);
-    validateModelUsageForTier(gameTier, gameMasterAiType, updatedBots.map(bot => bot.aiType));
+    validateModelUsageForTier(gameTier, gameMasterAiType, updatedBots.map(bot => bot.aiType), [gameData?.gameMasterAiType, ...bots.map(bot => bot.aiType)].filter(Boolean));
     assertStarterModels(gameData, [newModel]);
 
     await gameRef.update({ bots: updatedBots, gameMasterAiType });

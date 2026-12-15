@@ -11,40 +11,16 @@ describe('free tier model limits', () => {
         ).not.toThrow();
     });
 
-    it('prevents using single-use models more than once per game', () => {
-        // Gemini 4 Hydrogen: in the 1-bot band on its estimate.
-        expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [LLM_CONSTANTS.GEMINI_FLASH])
-        ).toThrow('can only be used once');
+    // Since 2026-12-15 the Free tier is the cheapest band only. Gemini 4 Hydrogen (once one bot
+    // per free game) and DeepSeek Pro (once three) are Paid.
+    it('refuses the models that used to be capped per game, even once', () => {
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [])).toThrow('not available on the free tier');
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.DEEPSEEK_PRO])).toThrow('not available on the free tier');
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.GPT])).toThrow('not available on the free tier');
     });
 
-    it('enforces the three-use limit for DeepSeek Pro', () => {
-        expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_PRO, [
-                LLM_CONSTANTS.DEEPSEEK_PRO,
-                LLM_CONSTANTS.DEEPSEEK_PRO,
-            ])
-        ).not.toThrow();
-
-        expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_PRO, [
-                LLM_CONSTANTS.DEEPSEEK_PRO,
-                LLM_CONSTANTS.DEEPSEEK_PRO,
-                LLM_CONSTANTS.DEEPSEEK_PRO,
-            ])
-        ).toThrow('can only be used 3 times');
-    });
-
-    it('enforces the single-use limit for Gemini 4 Hydrogen (the 1-bot band)', () => {
-        expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [])
-        ).not.toThrow();
-
-        expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [
-                LLM_CONSTANTS.GEMINI_FLASH,
-            ])
-        ).toThrow('can only be used once');
+    it('lets a whole table sit on one cheap model', () => {
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GPT_MINI, Array(15).fill(LLM_CONSTANTS.GPT_MINI))).not.toThrow();
     });
 
     it('rejects models that are unavailable on the free tier', () => {
@@ -73,7 +49,8 @@ describe('free tier model limits', () => {
     it('lists only free-tier-accessible models for random selection', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
-        expect(candidates).toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
+        expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
+        expect(candidates).toHaveLength(8);
         expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });

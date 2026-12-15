@@ -7,6 +7,7 @@ import {
     MEASURED_TURN_COSTS_MIN_CALLS,
     FREE_TIER_TURN_COST_BANDS,
     bandTurnCost,
+    getCostBand,
     estimateTurnCostUSD,
     getTurnCost,
     resolveModelId,
@@ -65,16 +66,38 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
     // cost-derived policy so this test fails loudly (rather than silently drifting)
     // if a band ever changes. Bands come from the measured cost per turn in
     // app/ai/measured-turn-costs.json (2026-09-20 measurement, 30 days of games).
-    const UNLIMITED = LLM_CONSTANTS.DEEPSEEK_FLASH;   // 0.12¢ per turn <= 0.3¢ → unlimited
-    const LIMITED_3 = LLM_CONSTANTS.DEEPSEEK_PRO;     // 0.58¢ <= 1¢ → 3 bots
-    const SINGLE_1 = LLM_CONSTANTS.QWEN_MAX;           // Qwen4 Max: too few turns measured; estimated 1.65¢ <= 2¢ → 1 bot
-    const UNAVAILABLE = LLM_CONSTANTS.CLAUDE_OPUS;     // too few turns measured; estimated 5.2¢ > 2¢ → not available
+    // Since 2026-12-15 the Free tier is the cheapest band only: the two bands above it (once
+    // "3 bots" and "1 bot" per free game) are Paid. The band is still computed (`getCostBand`),
+    // because Random deals cheap seats first on every tier.
+    const UNLIMITED = LLM_CONSTANTS.DEEPSEEK_FLASH;   // 0.12¢ per turn <= 0.3¢ → the cheapest band, Free
+    const LIMITED_3 = LLM_CONSTANTS.DEEPSEEK_PRO;     // 0.58¢ <= 1¢ → the second band, Paid
+    const SINGLE_1 = LLM_CONSTANTS.QWEN_MAX;           // Qwen4 Max: too few turns measured; estimated 1.65¢ <= 2¢ → the third band, Paid
+    const UNAVAILABLE = LLM_CONSTANTS.CLAUDE_OPUS;     // too few turns measured; estimated 5.2¢ > 2¢ → the most expensive band
 
     it('pins the assumed free-tier policies (guards against measurement drift)', () => {
         expect(SupportedAiModels[UNLIMITED].freeTier).toMatchObject({ available: true, maxBotsPerGame: -1 });
-        expect(SupportedAiModels[LIMITED_3].freeTier).toMatchObject({ available: true, maxBotsPerGame: 3 });
-        expect(SupportedAiModels[SINGLE_1].freeTier).toMatchObject({ available: true, maxBotsPerGame: 1 });
+        expect(SupportedAiModels[LIMITED_3].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
+        expect(SupportedAiModels[SINGLE_1].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
         expect(SupportedAiModels[UNAVAILABLE].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
+        expect(getCostBand(UNLIMITED).maxBotsPerGame).toBe(-1);
+        expect(getCostBand(LIMITED_3).maxBotsPerGame).toBe(3);
+        expect(getCostBand(SINGLE_1).maxBotsPerGame).toBe(1);
+        expect(getCostBand(UNAVAILABLE).maxBotsPerGame).toBe(0);
+    });
+
+    it('the Free tier is exactly the cheapest band, with no per-game cap', () => {
+        for (const [id, config] of Object.entries(SupportedAiModels)) {
+            const cheapest = getCostBand(id).available && getCostBand(id).maxBotsPerGame === -1;
+            expect({ id, freeTier: config.freeTier }).toEqual({
+                id,
+                freeTier: cheapest ? { available: true, maxBotsPerGame: -1 } : { available: false, maxBotsPerGame: 0 },
+            });
+        }
+        // One cheap model from each of eight providers.
+        expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
+            LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
+            LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_SMALL, LLM_CONSTANTS.QWEN_FLASH,
+        ].sort());
     });
 
     it('bands on measured cost per turn, not the sticker output price', () => {
@@ -87,19 +110,22 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         // 1,336 measured turns, was replaced by GLM-5.4 on 2026-12-02: its turns were dropped and
         // 5.4 is banded on the estimate, 1.56¢ = 1 bot, until it has 100 measured turns.)
         expect(SupportedAiModels[LLM_CONSTANTS.GLM_FLASH].freeTier?.maxBotsPerGame).toBe(-1);
-        expect(SupportedAiModels[LLM_CONSTANTS.GLM].freeTier?.maxBotsPerGame).toBe(1);
+        expect(getCostBand(LLM_CONSTANTS.GLM).maxBotsPerGame).toBe(1);
         // Cheap models that write little are unlimited whatever their sticker says.
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX].freeTier?.maxBotsPerGame).toBe(-1);
         // MiniMax M4 (added 2026-12-03, its own slot) has no measured turns: 0.95¢ on the estimate, 3 bots.
-        expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].freeTier?.maxBotsPerGame).toBe(3);
+        expect(getCostBand(LLM_CONSTANTS.MINIMAX_FLAGSHIP).maxBotsPerGame).toBe(3);
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].excludedFromGmAndRandom).toBeFalsy();
     });
 
     it('keeps the explicit overrides above the banding loop', () => {
         // Sonnet 5.5: paid tier only by decision (measured in the 1-bot band).
+        expect(getCostBand(LLM_CONSTANTS.CLAUDE_SONNET)).toEqual({ available: false, maxBotsPerGame: 0 });
+        // GPT-6.1 Terra: the second band by decision, though its measured turn sits just over 1¢.
+        expect(getCostBand(LLM_CONSTANTS.GPT)).toEqual({ available: true, maxBotsPerGame: 3 });
+        // Both are Paid since the Free tier became the cheapest band only.
         expect(SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
-        // GPT-6.1 Terra: 3 bots by decision, though its measured turn sits just over 1¢.
-        expect(SupportedAiModels[LLM_CONSTANTS.GPT].freeTier).toEqual({ available: true, maxBotsPerGame: 3 });
+        expect(SupportedAiModels[LLM_CONSTANTS.GPT].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
     });
 
     it('falls back to the sticker-price estimate for a model with too few measured turns', () => {
@@ -139,10 +165,10 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
             for (const id of Object.keys(SupportedAiModels)) {
                 expect(m.has(id)).toBe(true);
             }
-            expect(m.get(UNAVAILABLE)).toEqual({ model: UNAVAILABLE, disabled: true, suffix: '(not available)' });
+            expect(m.get(UNAVAILABLE)).toEqual({ model: UNAVAILABLE, disabled: true, suffix: '(Paid)' });
             expect(m.get(UNLIMITED)).toEqual({ model: UNLIMITED, disabled: false, suffix: '(unlimited)' });
-            expect(m.get(LIMITED_3)).toEqual({ model: LIMITED_3, disabled: false, suffix: '(3x per game)' });
-            expect(m.get(SINGLE_1)).toEqual({ model: SINGLE_1, disabled: false, suffix: '(1x per game)' });
+            expect(m.get(LIMITED_3)).toEqual({ model: LIMITED_3, disabled: true, suffix: '(Paid)' });
+            expect(m.get(SINGLE_1)).toEqual({ model: SINGLE_1, disabled: true, suffix: '(Paid)' });
         });
 
         it('without showUnavailableDisabled: premium/unavailable models are hidden', () => {
@@ -151,35 +177,21 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
             expect(m.has(UNAVAILABLE)).toBe(false);
             expect(m.has(LLM_CONSTANTS.GPT_SOL)).toBe(false);
             expect(m.has(UNLIMITED)).toBe(true);
-            expect(m.has(LIMITED_3)).toBe(true);
+            expect(m.has(LIMITED_3)).toBe(false);
+            expect(m.has(SINGLE_1)).toBe(false);
         });
     });
 
-    describe('FREE tier — usage mode ((N left) math)', () => {
-        it('shows remaining capacity and disables at 0', () => {
-            const opts = getModelPickerOptions(USER_TIERS.FREE, {
-                usageCounts: { [LIMITED_3]: 1, [SINGLE_1]: 1 },
-            });
-            const m = byModel(opts);
-            expect(m.get(LIMITED_3)).toEqual({ model: LIMITED_3, disabled: false, suffix: '(2 left)' });
-            // limit 1, used 1, not current → 0 remaining → disabled
-            expect(m.get(SINGLE_1)).toEqual({ model: SINGLE_1, disabled: true, suffix: '(0 left)' });
+    describe('FREE tier — usage mode', () => {
+        it('leaves out every model above the cheapest band', () => {
+            const m = byModel(getModelPickerOptions(USER_TIERS.FREE, { usageCounts: { [LIMITED_3]: 1, [SINGLE_1]: 1 } }));
+            expect(m.has(LIMITED_3)).toBe(false);
+            expect(m.has(SINGLE_1)).toBe(false);
         });
 
-        it('does not count the currently-selected model against itself', () => {
-            // LIMITED_3 used once but it IS the current selection → counts as 0 used → (3 left)
-            const limited = getModelPickerOptions(USER_TIERS.FREE, {
-                usageCounts: { [LIMITED_3]: 1 },
-                currentModel: LIMITED_3,
-            });
-            expect(byModel(limited).get(LIMITED_3)).toEqual({ model: LIMITED_3, disabled: false, suffix: '(3 left)' });
-
-            // The single-use model stays selectable while it is the current selection.
-            const single = getModelPickerOptions(USER_TIERS.FREE, {
-                usageCounts: { [SINGLE_1]: 1 },
-                currentModel: SINGLE_1,
-            });
-            expect(byModel(single).get(SINGLE_1)).toEqual({ model: SINGLE_1, disabled: false, suffix: '(1 left)' });
+        it('shows a model the game still holds from before the change, marked Paid and not selectable', () => {
+            const held = getModelPickerOptions(USER_TIERS.FREE, { usageCounts: { [LIMITED_3]: 1 }, currentModel: LIMITED_3 });
+            expect(byModel(held).get(LIMITED_3)).toEqual({ model: LIMITED_3, disabled: true, suffix: '(Paid)' });
         });
 
         it('unlimited models are never disabled regardless of usage', () => {
@@ -277,19 +289,46 @@ describe('deprecated model IDs in persisted games', () => {
         ).not.toThrow();
     });
 
-    it('counts a legacy ID against its replacement free-tier budget, not a separate bucket', () => {
-        // deepseek-flash is unlimited on the free tier, so use a capped model: the legacy
-        // deepseek-pro-thinking ID resolves to deepseek-pro (3 bots/game).
+    it('counts a legacy ID under its replacement, not in a separate bucket', () => {
         const usage: Record<string, number> = {};
-        consumeModelUsage('deepseek-pro-thinking', USER_TIERS.FREE, usage, 'for bots');
-        consumeModelUsage(LLM_CONSTANTS.DEEPSEEK_PRO, USER_TIERS.FREE, usage, 'for bots');
-        consumeModelUsage('deepseek-pro-thinking', USER_TIERS.FREE, usage, 'for bots');
-
-        expect(usage[LLM_CONSTANTS.DEEPSEEK_PRO]).toBe(3);
-        // A 4th would exceed deepseek-pro's 3-bot free-tier cap.
+        consumeModelUsage('deepseek-flash-thinking', USER_TIERS.FREE, usage, 'for bots');
+        consumeModelUsage(LLM_CONSTANTS.DEEPSEEK_FLASH, USER_TIERS.FREE, usage, 'for bots');
+        expect(resolveModelId('deepseek-flash-thinking')).toBe(LLM_CONSTANTS.DEEPSEEK_FLASH);
+        expect(usage).toEqual({ [LLM_CONSTANTS.DEEPSEEK_FLASH]: 2 });
+        // The legacy id of a model above the cheapest band is refused like the model itself.
         expect(() => consumeModelUsage('deepseek-pro-thinking', USER_TIERS.FREE, usage, 'for bots')).toThrow(
-            /can only be used 3 times per game/
+            /not available on the free tier/
         );
+    });
+
+    describe('a free game keeps the models it held before the Free tier was cut to the cheapest band', () => {
+        const CHEAP = LLM_CONSTANTS.DEEPSEEK_FLASH;
+        const OLD = LLM_CONSTANTS.DEEPSEEK_PRO;
+        const held = [CHEAP, OLD, OLD, CHEAP];
+
+        it('accepts a change that leaves the held models where they are', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, OLD, LLM_CONSTANTS.GPT_MINI], held)).not.toThrow();
+        });
+
+        it('accepts a change that removes one', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, CHEAP, CHEAP], held)).not.toThrow();
+        });
+
+        it('refuses a change that adds one more of it', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, OLD, OLD], held)).toThrow(/not available on the free tier/);
+        });
+
+        it('refuses another model above the cheapest band', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, OLD, LLM_CONSTANTS.GLM], held)).toThrow(/not available on the free tier/);
+        });
+
+        it('a new game holds nothing, so the same table is refused', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, OLD, CHEAP])).toThrow(/not available on the free tier/);
+        });
+
+        it('counts a held model under its legacy id too', () => {
+            expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [OLD, CHEAP], [CHEAP, 'deepseek-pro-thinking', CHEAP])).not.toThrow();
+        });
     });
 
     it('refuses a legacy ID whose replacement is paid-only on the free tier', () => {
@@ -309,10 +348,11 @@ describe('deprecated model IDs in persisted games', () => {
 // Kimi K3.1 Pro had a temporary 1-bot opt-in (2026-10-23) to collect measured turns; it passed
 // 100 on 2026-11-02 and is banded on its measured cost like every other model.
 describe('Kimi K3.1 Pro free-tier policy', () => {
-    it('is banded on its measured cost: one bot per free game', () => {
+    it('is banded on its measured cost (the third band), which is Paid since 2026-12-15', () => {
         const cost = getTurnCost(LLM_CONSTANTS.KIMI)!;
         expect(cost.source).toBe('measured');
-        expect(SupportedAiModels[LLM_CONSTANTS.KIMI].freeTier).toEqual(bandTurnCost(cost.usd));
+        expect(getCostBand(LLM_CONSTANTS.KIMI)).toEqual(bandTurnCost(cost.usd));
+        expect(SupportedAiModels[LLM_CONSTANTS.KIMI].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
     });
 
     it('remains selectable on paid tier', () => {
@@ -360,7 +400,8 @@ describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)'
         }
         // Still selectable by name: the candidate list the pickers use keeps them.
         expect(getCandidateModelsForTier(USER_TIERS.PAID)).toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(getCandidateModelsForTier(USER_TIERS.FREE)).toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
+        expect(getCandidateModelsForTier(USER_TIERS.FREE)).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
+        expect(getCandidateModelsForTier(USER_TIERS.FREE)).toContain(LLM_CONSTANTS.QWEN_FLASH);
     });
 
     it('every excluded model is tagged slow in the library catalog, so the pickers say why', () => {
@@ -423,7 +464,7 @@ describe('cheap-first seat dealing (2026-11-02)', () => {
 
     it('deals models picked by name before the Random pool, however expensive', () => {
         const pinned = new Set([LLM_CONSTANTS.GPT]);
-        const order = cheapFirstDealOrder([...pool()], pinned);
+        const order = cheapFirstDealOrder([...getRandomPoolForTier(USER_TIERS.PAID)], pinned);
         expect(order[0]).toBe(LLM_CONSTANTS.GPT);
     });
 
