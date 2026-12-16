@@ -263,6 +263,53 @@ function RulesTab() {
                         ))}
                     </div>
                 </div>
+
+                <div id="friends">
+                    <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
+                        <RuleNumber n={7}/> Playing with friends
+                    </h3>
+                    <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
+                        A game can have several people in it. Each friend takes the place of one character, and the
+                        rest of the table stays AI. Any signed-in account can host and join, on Free or on Paid.
+                    </p>
+                    <ul className="mt-2 ml-8 pl-[18px] list-disc text-[14px] text-[var(--fg-1)] leading-[1.6] space-y-1.5">
+                        <li>
+                            <b className="text-[var(--fg-0)]">Inviting.</b> Before the game exists, press Invite
+                            friends on the preview: friends who open the link pick a character and write its name,
+                            story and voice. In a running game, open a living bot&apos;s card and make a link for
+                            its place. A link works once, and a friend needs an account to join.
+                        </li>
+                        <li>
+                            <b className="text-[var(--fg-0)]">The host runs the table.</b> The player marked with a
+                            crown starts the vote and moves the game between phases; the bots answer from the
+                            host&apos;s screen. Everybody else talks, votes and acts at night on their own screen.
+                            If the host is away for two minutes, another player can take over as host.
+                        </li>
+                        <li>
+                            <b className="text-[var(--fg-0)]">What is different.</b> Everybody can write while the
+                            bots are talking, one message every five seconds. Nobody learns another player&apos;s
+                            role. Rewinds and night replays are for solo games only. A player who is eliminated
+                            watches the rest of the game; a player who leaves is replaced by a bot.
+                        </li>
+                        <li>
+                            <b className="text-[var(--fg-0)]">Who pays.</b> A player on Paid pays for the game&apos;s
+                            AI, and everybody on Free plays free: they are marked with a coin as the table&apos;s
+                            sponsor. Several Paid players split the cost equally. When nobody at the table is on
+                            Paid, the cost is split equally between everybody, each from their own free play. Click
+                            the crown or the coin to see who shares the cost; the host can take a player off the
+                            bill.
+                        </li>
+                        <li>
+                            <b className="text-[var(--fg-0)]">When the game waits.</b> A player who pays and has
+                            been away for two minutes, or has run out of balance or free play, pauses the game until
+                            they come back, add funds, or the host takes them off the bill.
+                        </li>
+                        <li>
+                            <b className="text-[var(--fg-0)]">Models.</b> The game uses the models of the
+                            host&apos;s plan, whoever pays: a game hosted on Free stays on the low-cost models.
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
     );
