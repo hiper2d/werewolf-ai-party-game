@@ -1518,6 +1518,18 @@ function GamePageContent({
                                             </svg>
                                         </button>
                                     )}
+                                    {/* A sponsor: a Paid player who pays while players on Free play free
+                                        (app/utils/bill.ts). The tag opens the same list as the host's. */}
+                                    {game.table?.shared && !participant.isGameMaster && (game.table.bill?.covered.length ?? 0) > 0 && game.table.bill!.payers.includes(participant.name) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setBillOpen(true)}
+                                            title={`${participant.name} pays for this game's AI. Click to see who shares the cost`}
+                                            className="flex-none text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border cursor-pointer bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
+                                        >
+                                            sponsor
+                                        </button>
+                                    )}
                                     {/* "You" chip */}
                                     {isHuman && (
                                         <span className="text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]">

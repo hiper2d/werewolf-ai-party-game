@@ -81,6 +81,7 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                                         <span className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
                                             <span className={`text-[13px] font-medium truncate ${person.alive ? 'text-[var(--fg-0)]' : 'line-through text-[var(--fg-3)]'}`}>{person.name}</span>
                                             {isHost && <span className={`${tag} bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)]`}>host</span>}
+                                            {on && covered.length > 0 && <span className={`${tag} bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)]`}>sponsor</span>}
                                             {person.you && <span className={`${tag} bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]`}>you</span>}
                                         </span>
                                         <span className="text-[12px] text-[var(--fg-2)] whitespace-nowrap">{busy === person.name ? 'Saving…' : note}</span>
