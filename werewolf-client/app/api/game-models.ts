@@ -318,6 +318,7 @@ export interface GameSeat {
     email: string;       // the account
     character: string;   // the character it plays
     payer: boolean;      // checked in the host's "who splits the bill" list
+    paid?: boolean;      // the account is on Paid, as last read by the table's check (app/api/table-bill.ts)
     joinedAt: number;
     lastMessageAt?: number; // the send cooldown (SEND_COOLDOWN_MS in app/utils/cast.ts)
 }
@@ -406,8 +407,9 @@ export interface Game {
     // the viewer its host? The host's screen runs the table; the others' never do.
     // `hostCharacter`: who runs the table now (the page reads their presence to offer a takeover).
     // `bill`: the characters who share the cost of the table's AI, and the living ones the
-    // host took off it (app/utils/bill.ts). Names only.
-    table?: { shared: boolean; host: boolean; hostCharacter?: string; bill?: { payers: string[]; off: string[] } };
+    // host took off it, and `covered`: those who play free because a Paid player pays
+    // (app/utils/bill.ts). Names only.
+    table?: { shared: boolean; host: boolean; hostCharacter?: string; bill?: { payers: string[]; off: string[]; covered: string[] } };
     createdWithTier: UserTier; // Store the user's tier at the time the game was created
     // Set on a game created from a starter template (app/utils/starter-games.ts): the
     // pre-built first game. Such a game is held to the cheapest model group, has no rewinds

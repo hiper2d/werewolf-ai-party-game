@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { joinCostLine } from '@/app/utils/bill';
 import { joinPreviewDraft, PreviewInviteInfo } from '@/app/api/preview-share-actions';
 
 /** The one button of a preview's join page: takes a place and opens the preview. */
-export default function JoinPreview({ draftId, token, place, invite }: { draftId: string; token: string; place: number | null; invite: PreviewInviteInfo }) {
+export default function JoinPreview({ draftId, token, place, invite, paid }: { draftId: string; token: string; place: number | null; invite: PreviewInviteInfo; paid: boolean }) {
     const router = useRouter();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function JoinPreview({ draftId, token, place, invite }: { draftId
                     You can change your character&apos;s name, story and voice before the host starts the game. Your role is dealt when it starts.
                 </p>
                 <p className="text-[12px] text-[var(--fg-2)] mb-5">
-                    The cost of the game&apos;s AI is shared equally between the players at the table. Your share comes from your own free play, or from your balance if you have added funds. The host can take you off the bill.
+                    {joinCostLine(paid)}
                 </p>
                 <button
                     onClick={join}

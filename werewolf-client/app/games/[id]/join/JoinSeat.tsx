@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { joinCostLine } from '@/app/utils/bill';
 import { joinGameSeat, SeatInviteInfo } from '@/app/api/seat-actions';
 
 /** The one button of the join page: takes the place and opens the game. */
-export default function JoinSeat({ gameId, token, invite }: { gameId: string; token: string; invite: SeatInviteInfo }) {
+export default function JoinSeat({ gameId, token, invite, paid }: { gameId: string; token: string; invite: SeatInviteInfo; paid: boolean }) {
     const router = useRouter();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export default function JoinSeat({ gameId, token, invite }: { gameId: string; to
                     The game is already running. You take over this character as they are now, with their role, and you will see it once you join.
                 </p>
                 <p className="text-[12px] text-[var(--fg-2)] mb-5">
-                    The cost of the game&apos;s AI is shared equally between the players at the table. Your share comes from your own free play, or from your balance if you have added funds. The host can take you off the bill.
+                    {joinCostLine(paid)}
                 </p>
                 <button
                     onClick={join}

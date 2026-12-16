@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
+import { getUserTier } from '@/app/api/user-actions';
 import { isGuestEmail } from '@/app/utils/guest';
 import { readPreviewInvite } from '@/app/api/preview-share-actions';
 import JoinPreview from './JoinPreview';
@@ -43,5 +44,6 @@ export default async function JoinPreviewPage(props: any) {
             </div>
         );
     }
-    return <JoinPreview draftId={params.id} token={token} place={place} invite={result.invite} />;
+    const paid = await getUserTier(email).then(tier => tier === 'paid', () => false);
+    return <JoinPreview draftId={params.id} token={token} place={place} invite={result.invite} paid={paid} />;
 }

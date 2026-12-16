@@ -10,7 +10,8 @@ import { getAvatarView } from '@/app/utils/avatar-utils';
  * WHO SHARES THE BILL of a shared game (app/utils/bill.ts), opened from the "host" tag in
  * the players list. Everybody at the table reads it; only the host's screen can change it
  * (`canEdit`, and the server refuses anybody else). The host's own row is always on, and a
- * dead player's is off: the dead watch and do not pay.
+ * dead player's is off: the dead watch and do not pay. A PAID PLAYER COVERS THE TABLE: while
+ * one is on the bill, the players on Free are `covered` and pay nothing.
  */
 export default function BillDialog({ game, canEdit, onGame, onClose }: {
     game: Game;
@@ -23,6 +24,7 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
 
     const host = game.table?.hostCharacter;
     const payers = game.table?.bill?.payers ?? [];
+    const covered = game.table?.bill?.covered ?? [];
     const people = [
         { name: game.humanPlayerName, alive: game.humanPlayerIsAlive, you: true },
         ...game.bots.filter(bot => bot.human).map(bot => ({ name: bot.name, alive: bot.isAlive, you: false })),
@@ -55,20 +57,22 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                         {payers.length > 1
                             ? `What the bots and the Game Master cost is split equally, ${payers.length} ways.`
                             : `${payers[0] ?? host ?? 'The host'} pays for what the bots and the Game Master cost.`}
-                        {' '}{canEdit ? 'Uncheck a player to let them play free: the rest cover their share.' : 'Only the host can change this.'}
+                        {covered.length > 0 && ' Players on Free play free while a Paid player is at the table.'}
+                        {' '}{canEdit ? 'Uncheck a player to take them off the bill: the rest cover their share.' : 'Only the host can change this.'}
                     </p>
                     <ul className="space-y-1.5 mb-4">
                         {people.map(person => {
                             const isHost = person.name === host;
                             const on = payers.includes(person.name);
                             const locked = !canEdit || isHost || !person.alive || busy !== null;
-                            const note = isHost ? 'Always pays' : !person.alive ? 'Dead: no longer pays' : on ? `Pays 1/${payers.length}` : 'Plays free';
+                            const free = covered.includes(person.name);
+                            const note = on ? (payers.length > 1 ? `Pays 1/${payers.length}` : 'Pays for the table') : free ? 'Free: a Paid player pays' : !person.alive ? 'Dead: no longer pays' : 'Plays free';
                             return (
                                 <li key={person.name}>
                                     <label className={`flex items-center gap-3 px-3 py-2 rounded-[var(--radius-md)] border border-[var(--line-2)] bg-[var(--bg-2)] ${locked ? '' : 'cursor-pointer hover:bg-[var(--bg-3)]'}`}>
                                         <input
                                             type="checkbox"
-                                            checked={on}
+                                            checked={on || free}
                                             disabled={locked}
                                             onChange={e => change(person.name, e.target.checked)}
                                             aria-label={`${person.name} shares the cost`}
@@ -86,7 +90,7 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                         })}
                     </ul>
                     <p className="text-[12px] text-[var(--fg-2)] mb-4">
-                        Each player pays their part on their own account. A player who shares the cost and has been away for two minutes, or has run out, pauses the game.
+                        A player on Paid pays for the table from their balance, and several split it. If nobody at the table is on Paid, the cost is split between everybody, each from their own free play. A player who pays and has been away for two minutes, or has run out, pauses the game.
                     </p>
                     {error && <p className="mb-3 text-[12px] text-[var(--danger)]">{error}</p>}
                     <div className="flex justify-end">

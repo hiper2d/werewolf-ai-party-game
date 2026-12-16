@@ -1,10 +1,12 @@
 /** The check before the table spends: every payer of a shared game must be there and able to pay. */
 const docs = new Map<string, Record<string, any> | undefined>();
 const reads: string[] = [];
+const updates: Record<string, any>[] = [];
 jest.mock('@/firebase/server', () => ({
     db: {
         collection: (name: string) => ({
             doc: (id: string) => ({
+                update: async (data: Record<string, any>) => { updates.push(data); },
                 get: async () => {
                     reads.push(`${name}/${id}`);
                     return {exists: docs.has(`${name}/${id}`), data: () => docs.get(`${name}/${id}`)};
@@ -36,6 +38,7 @@ const refusal = () => new FreeSpendLimitError({allowed: false, window: 'day', li
 beforeEach(() => {
     docs.clear();
     reads.length = 0;
+    updates.length = 0;
     mockGuard.mockReset();
     mockGuard.mockResolvedValue(undefined);
     resetTableBillCache();
@@ -80,6 +83,31 @@ describe('assertTableCanPay', () => {
         docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
         await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
         expect(mockGuard).not.toHaveBeenCalledWith('bo@example.com');
+    });
+
+    it('lets a Paid player cover the table: nobody on Free is checked, and the seat learns the tier', async () => {
+        docs.set('games/g1', shared());
+        docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+        expect(mockGuard).not.toHaveBeenCalled();
+        expect(updates).toEqual([{'seats.u2.paid': true}]);
+    });
+
+    it('takes a seat back to Free when its account is no longer Paid', async () => {
+        const game: any = shared();
+        game.seats.u2.paid = true;
+        docs.set('games/g1', game);
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+        expect(updates).toEqual([{'seats.u2.paid': false}]);
+        expect(mockGuard.mock.calls.map(c => c[0])).toEqual(['host@example.com', 'bo@example.com']);
+    });
+
+    it('waits for a lone Paid payer who is away, also when the host is on Free', async () => {
+        docs.set('games/g1', shared());
+        docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
+        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 300_000}, state: 'away'}}});
+        const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
+        expect(blocked.message).toContain('have been away');
     });
 
     it('holds the game for a payer who has been away, until the host takes them off the bill', async () => {

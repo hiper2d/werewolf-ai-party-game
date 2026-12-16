@@ -51,6 +51,7 @@ import {getUserTierAndApiKeys} from "@/app/utils/tier-utils";
 import {duplicateNameErrors, sanitizePlayerName} from "@/app/utils/name-utils";
 import {sanitizeArtStyle} from "@/app/utils/art-style";
 import {clampUserText, INPUT_LIMITS} from "@/app/utils/input-limits";
+import {syncSeatTiers} from "@/app/api/table-bill";
 import {getUserTier, getUserBalance, getVoiceProvider, updateVoiceProvider, assertFreeSpendWithinLimit} from "@/app/api/user-actions";
 import { ART_STYLE_SET_ASIDE_MESSAGE, screenArtStyle, screenCast, screenHumanInput } from "@/app/api/jev-screen";
 import {recordSpend} from "@/app/api/cost-tracking";
@@ -962,6 +963,7 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
         };
 
         await addMessageToChatAndSaveToDb(gameStoryMessage, customGameId);
+        if (seats) await syncSeatTiers(customGameId);
         if (seats && sharedDraftId) {
             // Who may read the table's presence document, then every page at the preview is
             // sent to the game.

@@ -15,11 +15,18 @@ import {PRESENCE_STALE_MS} from "@/app/games/[id]/presence";
  * screening of their own message, a spoken line they are first to play. Pictures and the
  * preview stay the owner's.
  *
- * WHO PAYS: a seat whose `payer` is checked (everybody is on joining; the host unchecks in
- * the "who splits the bill" list) and whose character is alive: the dead watch and do not
- * pay. THE HOST IS THE EXCEPTION: always a payer, alive or dead, checked or not, so there
- * is always one. Each payer is charged at their own account's terms: a Paid account from
- * its balance with the markup, a Free account against its own daily and monthly limits.
+ * WHO IS ON THE BILL (`billSeatsOf`): a seat whose `payer` is checked (everybody is on
+ * joining; the host unchecks in the "who splits the bill" list) and whose character is
+ * alive: the dead watch and do not pay. THE HOST IS THE EXCEPTION: always on it, alive or
+ * dead, checked or not, so there is always one.
+ *
+ * WHO PAYS (`payersOf`, Alex's rule of 2026-12-15): A PAID PLAYER COVERS THE TABLE. While
+ * at least one account on the bill is Paid, the Paid ones pay, split equally between them,
+ * and everybody on Free plays free, the host included. Only when nobody on the bill is
+ * Paid do the Free players pay, split equally, each against their own daily and monthly
+ * limits. So a Paid friend who joins a Free host's game becomes its sponsor: both join
+ * pages and the bill dialog say so. A seat's `paid` is what the table's check last read
+ * from the account (`assertTableCanPay` rewrites it when a tier changes).
  *
  * WHO HOLDS THE GAME UP: a payer who cannot pay (`assertTableCanPay`), and a payer who has
  * been away from their screen for `PAYER_AWAY_AFTER_MS`: nobody is charged for a game they
@@ -34,6 +41,7 @@ export interface Payer {
     character: string;
     host: boolean;
     joinedAt: number;
+    paid: boolean;
 }
 
 const sameAccount = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -43,27 +51,50 @@ export function isTableSpend(kind: string): boolean {
     return kind === 'bot' || kind === 'gm' || kind === 'router';
 }
 
-/** The payers of a shared game, the host first. Empty for a solo game: its one account pays as it always has. */
-export function payersOf(game: Billed): Payer[] {
+/** The seats on the bill before the Paid rule, the host first. Empty for a solo game: its one account pays as it always has. */
+export function billSeatsOf(game: Billed): Payer[] {
     if (!game.seats || !isSharedGame(game)) return [];
     const hostEmail = hostEmailOf(game);
     const payers: Payer[] = [];
     for (const [uid, seat] of Object.entries(game.seats)) {
         const host = sameAccount(seat.email, hostEmail);
         if (!host && (seat.payer === false || !isPlayerAlive(game, seat.character))) continue;
-        payers.push({uid, email: seat.email, character: seat.character, host, joinedAt: seat.joinedAt || 0});
+        payers.push({uid, email: seat.email, character: seat.character, host, joinedAt: seat.joinedAt || 0, paid: seat.paid === true});
     }
     return payers.sort((a, b) => Number(b.host) - Number(a.host) || a.joinedAt - b.joinedAt || a.character.localeCompare(b.character));
 }
 
-/** The characters on the bill and the living ones the host took off it, for the page. */
-export function billOf(game: Billed): {payers: string[]; off: string[]} {
+/** A Paid player covers the table: the Paid seats when there is one, else every seat on the bill. */
+export function sponsorsAmong<T extends {paid: boolean}>(seats: T[]): T[] {
+    const paid = seats.filter(seat => seat.paid);
+    return paid.length > 0 ? paid : seats;
+}
+
+/** Who pays for what the table does, the host first when the host pays. Empty for a solo game. */
+export function payersOf(game: Billed): Payer[] {
+    return sponsorsAmong(billSeatsOf(game));
+}
+
+/**
+ * For the page: the characters who pay, those who play free because a Paid player pays
+ * (`covered`), and the living ones the host took off the bill (`off`).
+ */
+export function billOf(game: Billed): {payers: string[]; off: string[]; covered: string[]} {
+    const onBill = billSeatsOf(game).map(seat => seat.character);
     const payers = payersOf(game).map(payer => payer.character);
+    const covered = onBill.filter(name => !payers.includes(name)).sort();
     const off = Object.values(game.seats ?? {})
-        .filter(seat => !payers.includes(seat.character) && isPlayerAlive(game, seat.character))
+        .filter(seat => !onBill.includes(seat.character) && isPlayerAlive(game, seat.character))
         .map(seat => seat.character)
         .sort();
-    return {payers, off};
+    return {payers, off, covered};
+}
+
+/** What a join page tells the person about the cost, by their own tier. */
+export function joinCostLine(paid: boolean): string {
+    return paid
+        ? 'Your account is on Paid, so you will help pay for this table. What the bots and the Game Master cost is paid by the Paid players, split equally between them; if you are the only one, you pay all of it from your balance. Players on Free play free while a Paid player is at the table. The host can take you off the bill.'
+        : 'While a Paid player is at the table, they pay for the game\'s AI and you play free. If everybody is on Free, the cost is split equally between the players and your share comes from your own free play.';
 }
 
 /** `costUSD` in `count` equal parts of six decimals; the first part (the host's) takes what rounding leaves. */

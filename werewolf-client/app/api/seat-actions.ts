@@ -11,6 +11,7 @@ import {changedGameForSession, publishGame} from '@/app/api/game-session-view';
 import {deleteSeatView, GAME_PRESENCE_COLLECTION, writePresenceMembers} from '@/app/api/game-live';
 import {hostAwayLongEnough, PresenceDoc, presenceFromStored} from '@/app/games/[id]/presence';
 import {getUserTier} from '@/app/api/user-actions';
+import {syncSeatTiers} from '@/app/api/table-bill';
 import {canOpenGameOnTier} from '@/app/utils/tier-access';
 import {hostCharacterOf, humanCastNames} from '@/app/utils/cast';
 import {isGuestEmail} from '@/app/utils/guest';
@@ -144,6 +145,7 @@ export async function joinGameSeat(gameId: string, token: string): Promise<{ ok:
         });
         if ('error' in outcome) return {ok: false, error: outcome.error!};
         if (outcome.joined) {
+            await syncSeatTiers(gameId);
             logger.info(`Seat taken: ${outcome.joined} in ${gameId}`, {gameId, character: outcome.joined});
             // Every screen at the table learns that a person now plays this character.
             const game = await getGame(gameId);

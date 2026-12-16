@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
+import { getUserTier } from '@/app/api/user-actions';
 import { isGuestEmail } from '@/app/utils/guest';
 import { readSeatInvite } from '@/app/api/seat-actions';
 import JoinSeat from './JoinSeat';
@@ -38,5 +39,6 @@ export default async function JoinGamePage(props: any) {
             </div>
         );
     }
-    return <JoinSeat gameId={params.id} token={token} invite={result.invite} />;
+    const paid = await getUserTier(email).then(tier => tier === 'paid', () => false);
+    return <JoinSeat gameId={params.id} token={token} invite={result.invite} paid={paid} />;
 }
