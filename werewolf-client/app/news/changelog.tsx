@@ -13,15 +13,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
-        id: "three-new-stories", date: "Dec 2026", tags: ["Guides", "Models"],
-        title: "Three new stories, and Fugu Max 2",
-        body: (<>Three ready-made stories join the first three: <strong>Last Call at the Saloon</strong> (a frontier
-            town cut off by a flood), <strong>Pirates of the Marigold</strong> (a pirate ship nine days without wind)
-            and <strong>The Drowned Town</strong> (a Lovecraftian fishing harbor in the fog). Each one starts in one
-            click, in 14 languages, with the opening and the introductions already voiced. The new stories can be
-            played at <strong>8, 10 or 12 players</strong>. In the model picker, <strong>Sakana Fugu Max 2</strong>{" "}
-            replaces Fugu Max at about half the price: $1 per million input tokens and $4.50 per million output.
-            Bots already set to Fugu Max switch on their next turn.</>),
+        id: "play-with-friends", date: "Dec 2026", tags: ["Community", "Guides", "Models"],
+        title: "Play with friends, six free stories, and Fugu Max 2",
+        body: (<>You can now <strong>play with friends</strong>. Invite them from the preview before the game
+            starts, or give a friend a bot&apos;s place in a running game: each link is for one character. Everybody
+            plays their own role, votes and acts at night on their own screen, and the host moves the game on.
+            Playing with friends is part of Paid: the host needs a balance, and the cost of the table is split
+            equally between the Paid players. A friend on a Free account can join and play without paying.
+            <br/><br/>
+            <strong>Six ready-made stories</strong> are free for every account: the first three, plus{" "}
+            <strong>Last Call at the Saloon</strong>, <strong>Pirates of the Marigold</strong> and{" "}
+            <strong>The Drowned Town</strong>. Each starts in one click, in 14 languages, with the opening already
+            voiced, and the three new ones can be played at 8, 10 or 12 players. A Free account also gets{" "}
+            <strong>one custom game</strong> of its own; more custom games and the larger models are part of Paid.
+            <br/><br/>
+            In the model picker, <strong>Sakana Fugu Max 2</strong> replaces Fugu Max at about half the price: $1 per
+            million input tokens and $4.50 per million output.</>),
         media: null,
         links: [{label: "Play a story", href: "/games/start"}],
     },
