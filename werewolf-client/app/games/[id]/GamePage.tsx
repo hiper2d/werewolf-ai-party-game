@@ -1525,9 +1525,14 @@ function GamePageContent({
                                             type="button"
                                             onClick={() => setBillOpen(true)}
                                             title={`${participant.name} pays for this game's AI. Click to see who shares the cost`}
-                                            className="flex-none text-[9px] font-mono font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded border cursor-pointer bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
+                                            aria-label={`Sponsor: ${participant.name} pays for this game's AI`}
+                                            className="flex-none inline-flex items-center justify-center px-1 py-[3px] rounded border cursor-pointer bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
                                         >
-                                            sponsor
+                                            {/* A coin */}
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="9.5" />
+                                                <path d="M14.8 9.2c-.5-1-1.5-1.5-2.8-1.5-1.7 0-2.9.8-2.9 2.1 0 3 5.9 1.4 5.9 4.4 0 1.300-1.300 2.100-3 2.100-1.400 0-2.500-.6-3-1.600M12 5.800v1.900M12 16.300v1.900" />
+                                            </svg>
                                         </button>
                                     )}
                                     {/* "You" chip */}
