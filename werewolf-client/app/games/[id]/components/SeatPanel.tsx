@@ -49,7 +49,7 @@ export default function SeatPanel({ game, name, onGame }: { game: Game; name: st
                         <input type="checkbox" className="mt-0.5" disabled={busy}
                                checked={!(game.table?.bill?.off ?? []).includes(name)}
                                onChange={e => run(() => setSeatPayer(game.id, name, e.target.checked))} />
-                        <span>Shares the cost of this game. Unchecked, {name} plays free and the others cover the share. Only a Paid account can share.</span>
+                        <span>Shares the cost of this game. Unchecked, {name} plays free and the others cover the share.</span>
                     </label>
                 ) : (
                     <p className="mb-2 text-[var(--fg-2)]">{name} is dead and no longer shares the cost.</p>

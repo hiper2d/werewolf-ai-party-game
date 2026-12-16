@@ -51,6 +51,7 @@ function tiersFor(limits: FreeTierLimits) {
         'The ready-made stories, at 8, 10 or 12 players',
         'One game of your own, with your setting and cast',
         'The fast, low-cost models, any number of bots',
+        'Play with friends: invite them into your game',
         'Voice acting and illustrations included',
         'No card, never charged',
       ],
@@ -61,7 +62,7 @@ function tiersFor(limits: FreeTierLimits) {
       amtSmall: true,
       per: '',
       billed: 'Prepaid balance · only pay for what you use',
-      blurb: 'The whole table — every model, your own games, your friends.',
+      blurb: 'The whole table — every model, and as many games of your own as you like.',
       cta: 'Add a balance',
       ctaUrl: '/profile#add-balance',
       featured: true,
@@ -69,7 +70,6 @@ function tiersFor(limits: FreeTierLimits) {
       features: [
         'The full catalog — every model, including Fable 5.2 and GPT-6.3 Astra',
         'As many games of your own as you like, 8 to 16 players',
-        'Play with friends: invite them into your game',
         limits.creditsOn ? 'No game limit' : 'No daily or monthly cap, no game limit',
         'Unlimited portrait rerolls and night replays',
         'Prepaid balance — top up anytime',
@@ -327,7 +327,7 @@ export default async function Home() {
           </h2>
           <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] [text-wrap:pretty]">
             Start with {limits.creditsOn ? `${formatLimitUSD(limits.signupCreditUSD)} of free AI` : `${formatLimitUSD(limits.dailySpendUSD)} of AI a day`} on the ready-made stories and one game of your own — no card, never charged. Switch to pay-as-you-go for the
-            full catalog, your own games and games with friends. No subscription: pre-load a balance and pay only for what you use.
+            full catalog and as many games of your own as you like. No subscription: pre-load a balance and pay only for what you use.
           </p>
         </div>
 

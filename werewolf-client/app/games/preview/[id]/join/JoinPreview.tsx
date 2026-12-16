@@ -40,7 +40,7 @@ export default function JoinPreview({ draftId, token, place, invite }: { draftId
                     You can change your character&apos;s name, story and voice before the host starts the game. Your role is dealt when it starts.
                 </p>
                 <p className="text-[12px] text-[var(--fg-2)] mb-5">
-                    A game with friends is paid for from balances. On a Free account you play without paying: the host and the other paying players cover the table. If you have added funds, you share the cost equally with them from your balance, and the host can take you off the bill.
+                    The cost of the game&apos;s AI is shared equally between the players at the table. Your share comes from your own free play, or from your balance if you have added funds. The host can take you off the bill.
                 </p>
                 <button
                     onClick={join}

@@ -11,8 +11,6 @@ jest.mock('firebase-admin', () => ({firestore: {
 }}));
 jest.mock('@/auth', () => ({auth: jest.fn()}));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
-const mockTiers: Record<string, string> = {};
-jest.mock('@/app/api/user-actions', () => ({getUserTier: jest.fn(async (email: string) => mockTiers[email] ?? 'paid')}));
 jest.mock('./preview-share', () => ({
     ...jest.requireActual('./preview-share'),
     publishPreview: jest.fn(),

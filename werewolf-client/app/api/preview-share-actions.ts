@@ -6,8 +6,6 @@ import {auth} from '@/auth';
 import {db} from '@/firebase/server';
 import {logger} from '@/app/utils/logger';
 import {isGuestEmail} from '@/app/utils/guest';
-import {getUserTier} from '@/app/api/user-actions';
-import {mayShareBill, SHARED_GAME_PAID_MESSAGE} from '@/app/utils/bill';
 import {firebaseUidForEmail} from '@/app/utils/firebase-uid';
 import {clampUserText, INPUT_LIMITS} from '@/app/utils/input-limits';
 import {getVoiceConfig} from '@/app/ai/voice-config';
@@ -51,8 +49,6 @@ export async function sharePreviewDraft(draftId: string, renew: boolean = false)
     try {
         const me = await player();
         if (!me || !db || !isDraftId(draftId)) return {ok: false, error: 'Sign in to invite friends.'};
-        // Playing with friends is a Paid feature (app/utils/bill.ts).
-        if (!mayShareBill(await getUserTier(me.email))) return {ok: false, error: SHARED_GAME_PAID_MESSAGE};
         const ref = db.collection(PREVIEWS_COLLECTION).doc(draftId);
         const snap = await ref.get();
         const draft = sharedDraftOf(snap.data());

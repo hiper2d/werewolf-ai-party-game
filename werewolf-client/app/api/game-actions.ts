@@ -9,7 +9,6 @@ import {firebaseUidForEmail} from "@/app/utils/firebase-uid";
 import {assertNotGuest} from "@/app/utils/guest";
 import {assertMayCreateCustomGame, markFreeCustomGameUsed} from "@/app/api/custom-game";
 import {isCustomGameUsedError} from "@/app/utils/custom-game";
-import {mayShareBill, SHARED_GAME_PAID_MESSAGE} from "@/app/utils/bill";
 import {insufficientBalanceMessage, isFreeSpendLimitError, isInsufficientBalanceError} from "@/app/api/errors";
 import {firestore} from "firebase-admin";
 import {
@@ -721,11 +720,6 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
         const { tier, apiKeys } = await getUserTierAndApiKeys(session.user.email);
         // A saved preview can outlive the one free game: the check is here too.
         await assertMayCreateCustomGame(session.user.email, tier);
-        // Friends at the preview make this a shared game, which only a Paid account hosts.
-        if (claimList.length > 0 && !mayShareBill(tier)) throw new Error(SHARED_GAME_PAID_MESSAGE);
-        // Who among them shares the bill: the Paid accounts (app/utils/bill.ts).
-        const claimerTiers = new Map<string, string>();
-        for (const claim of claimList) claimerTiers.set(claim.email, await getUserTier(claim.email).catch(() => USER_TIERS.FREE));
         validateModelUsageForTier(tier, gamePreview.gameMasterAiType, gamePreview.bots.map(bot => bot.playerAiType));
         assertAllowedAsGameMaster(gamePreview.gameMasterAiType);
         // The preview was guarded too, but the avatar draw that follows creation is
@@ -904,7 +898,7 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
             [firebaseUidForEmail(ownerEmail)]: {email: ownerEmail, character: humanPlayerName, payer: true, joinedAt: timestamp},
             ...Object.fromEntries(Object.entries(claims)
                 .filter(([, claim]) => claimedSlots.has(claim.slot))
-                .map(([uid, claim]) => [uid, {email: claim.email, character: bots[claim.slot].name, payer: mayShareBill(claimerTiers.get(claim.email)), joinedAt: timestamp}])),
+                .map(([uid, claim]) => [uid, {email: claim.email, character: bots[claim.slot].name, payer: true, joinedAt: timestamp}])),
         } : null;
 
         const game = {

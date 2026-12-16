@@ -18,10 +18,7 @@ jest.mock('@/app/api/game-session-view', () => ({
     changedGameForSession: jest.fn(async (game: any) => game),
 }));
 jest.mock('@/app/api/game-live', () => ({deleteSeatView: jest.fn(), writePresenceMembers: jest.fn(), GAME_PRESENCE_COLLECTION: 'gamePresence'}));
-// A shared game is a Paid feature (app/utils/bill.ts): every account here is Paid unless a
-// test says otherwise with `tiers`.
-const mockTiers: Record<string, string> = {};
-jest.mock('@/app/api/user-actions', () => ({getUserTier: jest.fn(async (email: string) => mockTiers[email] ?? 'paid')}));
+jest.mock('@/app/api/user-actions', () => ({getUserTier: jest.fn(async () => 'free')}));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
 
 const HOST = 'host@example.com';
@@ -201,30 +198,7 @@ describe('who shares the bill', () => {
         await joinGameSeat('g1', token);
     }
 
-    afterEach(() => { for (const email of Object.keys(mockTiers)) delete mockTiers[email]; });
-
-    it('a Free friend joins off the bill, and the host cannot put them on it', async () => {
-        mockTiers[FRIEND] = 'free';
-        await seated();
-        expect(Object.values(stored.seats!).map(seat => [seat.character, seat.payer])).toEqual([['Ann', true], ['Bo', false]]);
-        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann']);
-        signIn(HOST);
-        expect(await setSeatPayer('g1', 'Bo', true)).toEqual({ok: false, error: 'Bo plays on a Free account. Only Paid accounts share the bill.'});
-        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann']);
-        // Once they have added money the host can.
-        mockTiers[FRIEND] = 'paid';
-        expect((await setSeatPayer('g1', 'Bo', true)).ok).toBe(true);
-        expect(payersOf(stored).map(p => p.character)).toEqual(['Ann', 'Bo']);
-    });
-
-    it('a Free account cannot invite: playing with friends is part of Paid', async () => {
-        mockTiers[HOST] = 'free';
-        signIn(HOST);
-        expect(await createSeatInvite('g1', 'Bo')).toEqual({ok: false, error: 'Playing with friends is part of Paid. Add a balance on your profile page to invite players.'});
-        expect(stored.seatInvites ?? {}).toEqual({});
-    });
-
-    it('a Paid friend is on the bill on joining; the host takes a player off and puts them back', async () => {
+    it('everybody is on the bill on joining; the host takes a player off and puts them back', async () => {
         await seated();
         expect(payersOf(stored).map(p => p.character)).toEqual(['Ann', 'Bo']);
         signIn(HOST);
@@ -321,15 +295,12 @@ describe('host takeover', () => {
         expect((await takeOverAsHost('g1')).ok).toBe(false);
     });
 
-    it('is refused to a Free account: only a Paid account runs a game with friends', async () => {
+    it('is refused to an account whose tier cannot run the game', async () => {
         await table({msAgo: 130_000, state: 'away'});
-        mockTiers[FRIEND] = 'free';
-        try {
-            signIn(FRIEND);
-            expect(await takeOverAsHost('g1')).toEqual({ok: false, error: 'Only a Paid account can run a game with friends. Add a balance on your profile page to take it over.'});
-            expect(stored.hostEmail).toBeUndefined();
-        } finally {
-            delete mockTiers[FRIEND];
-        }
+        (stored as any).createdWithTier = 'paid';
+        signIn(FRIEND);
+        const result = await takeOverAsHost('g1');
+        expect(result.ok).toBe(false);
+        expect(stored.hostEmail).toBeUndefined();
     });
 });
