@@ -36,8 +36,10 @@ export const metadata: Metadata = {
 
 const cents = (usd: number): string => `${parseFloat((usd * 100).toFixed(2))}¢`;
 const PRICE_BANDS: { range: string; cap: string; pill: string }[] = [
-    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Free and Paid', pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]' },
-    { range: `> ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Paid only', pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]' },
+    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)}`, cap: 'Cheap · Free and Paid', pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]' },
+    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.LIMITED_MAX)}`, cap: 'Medium · Paid', pill: 'text-[var(--accent-text)] border-[var(--accent-line)] bg-[var(--accent-soft)]' },
+    { range: `≤ ${cents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)}`, cap: 'A Bit Expensive · Paid', pill: 'text-[var(--warn-fg)] border-[var(--warn-line)] bg-[var(--warn-soft)]' },
+    { range: `> ${cents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)}`, cap: 'Expensive · Paid', pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]' },
 ];
 
 export default function ModelsPage() {
