@@ -45,6 +45,7 @@ import { isHiddenRoleRetry } from "@/app/api/retry-model";
 import SpendLimitModal from "@/app/components/SpendLimitModal";
 import HostSpendNotice from "./HostSpendNotice";
 import HostSpendWarning from "./HostSpendWarning";
+import HostSponsorNotice, { SPONSOR_TOLD_KEY } from "./HostSponsorNotice";
 import { FreeSpendWarning, hostSpendNotice, spendNoticeKey, spendWarningKey } from "@/app/utils/host-spend-notice";
 import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
@@ -711,6 +712,25 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         } catch { /* no storage: he may say it again on the next visit */ }
         setSpendWarning(warning);
     }, [game.freeSpend, game.gameStateProcessQueue.length, isProcessing, spendLimitNotice, spendWarning]);
+    // The Host tells a Paid player that they are this table's sponsor (HostSponsorNotice):
+    // once per browser, the first time they pay while somebody on Free plays free. In
+    // development `?hint=sponsor` on any game shows it, to read the wording.
+    const [sponsorNotice, setSponsorNotice] = useState(false);
+    const isSponsor = !!game.table?.shared && (game.table.bill?.covered.length ?? 0) > 0 && !!game.table.bill?.payers.includes(game.humanPlayerName);
+    useEffect(() => {
+        if (sponsorNotice) return;
+        const forced = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).get('hint') === 'sponsor';
+        if (!forced) {
+            if (!isSponsor) return;
+            try {
+                if (localStorage.getItem(SPONSOR_TOLD_KEY)) return;
+                localStorage.setItem(SPONSOR_TOLD_KEY, '1');
+            } catch { /* no storage: he may say it again on the next visit */ }
+        }
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSponsorNotice(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSponsor]);
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -3145,6 +3165,13 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             </div>{/* end footer strip */}
             {/* The Host says a free-play limit (the banner's buttons lit); the credits and an
                 empty balance keep the popup. Either way closing it leaves the banner. */}
+            {sponsorNotice && !spendWarning && !spendLimitNotice && !cinematicOpen && (
+                <HostSponsorNotice
+                    muted={voiceMuted}
+                    hold={!!speakingMessageId || !!loadingMessageId}
+                    onClose={() => setSponsorNotice(false)}
+                />
+            )}
             {spendWarning && !spendLimitNotice && (
                 <HostSpendWarning
                     warning={spendWarning}

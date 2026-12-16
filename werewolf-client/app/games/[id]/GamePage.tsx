@@ -1526,6 +1526,7 @@ function GamePageContent({
                                             onClick={() => setBillOpen(true)}
                                             title={`${participant.name} pays for this game's AI. Click to see who shares the cost`}
                                             aria-label={`Sponsor: ${participant.name} pays for this game's AI`}
+                                            data-hint={isHuman ? 'sponsor' : undefined}
                                             className="flex-none inline-flex items-center justify-center px-1 py-[3px] rounded border cursor-pointer bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
                                         >
                                             {/* A coin */}
