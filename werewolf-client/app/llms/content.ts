@@ -44,8 +44,8 @@ const INTRO = [
     'unusually visible.',
 
     'Playing is free to start: a Free account gets a daily amount of free AI for the ready-made stories ' +
-    '(tables of 8, 10 or 12, the low-cost models, voice acting included) and one game of its own. The Paid ' +
-    'tier is prepaid pay-as-you-go: the full catalog, and as many games of your own as you like. Friends ' +
+    '(tables of 8, 10 or 12, the low-cost models, voice acting included) and for games of its own on the low-cost models. The Paid ' +
+    'tier is prepaid pay-as-you-go: the full catalog, with no daily limit. Friends ' +
     'can be invited into a game on either tier. There is no subscription.',
 ].join('\n\n');
 

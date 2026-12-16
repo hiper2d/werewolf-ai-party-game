@@ -1,6 +1,5 @@
 'use client';
 
-import Link from "next/link";
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import { isFreeSpendLimitError, isInsufficientBalanceError, isProviderBudgetDepletedError } from '@/app/api/errors';
 import SpendLimitModal from '@/app/components/SpendLimitModal';
@@ -165,9 +164,6 @@ export default function CreateNewGamePage() {
     const [, setFastModelsOnly] = useState(false);
     const [botNameErrors, setBotNameErrors] = useState<{[key: number]: string}>({});
     const [userTier, setUserTier] = useState<UserTier>('free');
-    // Whether this account may still create a game with the form: a Free account has one
-    // (app/utils/custom-game.ts). The server decides; this only chooses what the page shows.
-    const [customGameAllowed, setCustomGameAllowed] = useState(true);
     const [isTierLoaded, setIsTierLoaded] = useState(false);
     // Voice set the cast is drawn from. Seeded from the user's last pick and
     // fixed once a preview exists: its voice ids belong to this set, and the
@@ -262,7 +258,6 @@ export default function CreateNewGamePage() {
                 if (!cancelled && response?.ok) {
                     const data = await response.json();
                     setUserTier(data.tier as UserTier);
-                    setCustomGameAllowed(data.customGame !== false);
                     if (SUPPORTED_VOICE_PROVIDERS.includes(data.voiceProvider)) setVoiceProvider(data.voiceProvider as VoiceProvider);
                 }
             } catch (err) {
@@ -989,29 +984,6 @@ export default function CreateNewGamePage() {
     const gmVoice = gameData ? (gameData.gameMasterVoice || gmVoices[0]?.id || '') : '';
     const werewolfPercent = playerCount > 0 ? Math.round(werewolfCount / playerCount * 100) : 0;
 
-    // A Free account whose one custom game is made: the form is part of Paid from here.
-    if (isTierLoaded && userTier === USER_TIERS.FREE && !customGameAllowed) {
-        return (
-            <div className="flex flex-col w-full h-full max-w-[640px] mx-auto pt-10 sm:pt-16 pb-16">
-                <div className="bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-xl)] shadow-card px-[clamp(18px,4vw,32px)] py-8">
-                    <h1 className="m-0 text-lg font-semibold text-[var(--fg-0)]">You have used your free custom game</h1>
-                    <p className="mt-3 mb-0 text-[14px] leading-[1.6] text-[var(--fg-2)]">
-                        Creating your own games, with your setting, your cast and any model, is part of Paid.
-                        Add a balance to create as many as you like. The stories stay free, at 8, 10 or 12 players.
-                    </p>
-                    <div className="mt-6 flex flex-wrap gap-3">
-                        <Link href="/profile" className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 transition-all duration-[120ms]">
-                            Add a balance
-                        </Link>
-                        <Link href="/games/start" className="px-4 py-2 text-[13px] font-medium rounded-[var(--radius-md)] border border-[var(--line-2)] text-[var(--fg-1)] hover:text-[var(--fg-0)] hover:border-[var(--line-3)] transition-all duration-[120ms]">
-                            Play a story
-                        </Link>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
         <div className="flex flex-col w-full h-full max-w-[1040px] mx-auto pt-6 sm:pt-10 pb-16 gap-7">
             {/* Form card */}
@@ -1030,13 +1002,6 @@ export default function CreateNewGamePage() {
                         {isLoading ? 'Generating…' : gameData ? 'Regenerate Preview' : 'Generate Preview'}
                     </button>
                 </div>
-
-                {isTierLoaded && userTier === USER_TIERS.FREE && (
-                    <div className="px-[clamp(16px,3vw,28px)] py-3 border-b border-[var(--line-1)] text-[13px] leading-[1.5] text-[var(--fg-2)]">
-                        This is your <strong className="font-semibold text-[var(--fg-1)]">one free custom game</strong>. It plays on the Free
-                        models. More games of your own, and the rest of the models, are part of Paid.
-                    </div>
-                )}
 
                 <form id="create-game-form" className="flex flex-col" onSubmit={e => e.preventDefault()}>
                     {/* Setting */}

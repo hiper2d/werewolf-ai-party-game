@@ -24,8 +24,6 @@ import {
 import { getVoiceConfig } from '@/app/ai/voice-config';
 import { API_KEY_CONSTANTS, LLM_CONSTANTS, SupportedAiModels } from '@/app/ai/ai-models';
 import { recordSpend } from '@/app/api/cost-tracking';
-import { assertMayCreateCustomGame, markFreeCustomGameUsed } from '@/app/api/custom-game';
-import { CUSTOM_GAME_USED_MESSAGE } from '@/app/utils/custom-game';
 import {
     GamePreview,
     GamePreviewWithGeneratedBots,
@@ -86,10 +84,6 @@ jest.mock('@/app/ai/voice-config', () => ({
     getVoiceConfig: jest.fn(),
 }));
 
-jest.mock('@/app/api/custom-game', () => ({
-    assertMayCreateCustomGame: jest.fn().mockResolvedValue(undefined),
-    markFreeCustomGameUsed: jest.fn().mockResolvedValue(undefined),
-}));
 jest.mock('@/app/api/feature-events', () => ({
     recordFeatureEvent: jest.fn().mockResolvedValue(undefined),
 }));
@@ -649,54 +643,6 @@ describe('createGame tier enforcement', () => {
         );
         expect(deductBalance).not.toHaveBeenCalled();
         expect(updateUserMonthlySpending).not.toHaveBeenCalled();
-    });
-
-    describe('the one free custom game (app/utils/custom-game.ts)', () => {
-        afterEach(() => {
-            (assertMayCreateCustomGame as jest.Mock).mockReset().mockResolvedValue(undefined);
-            (markFreeCustomGameUsed as jest.Mock).mockClear();
-        });
-
-        it('marks a Free account when its game is created', async () => {
-            mockTier(USER_TIERS.FREE);
-            setupDbForCreate();
-
-            const gameId = await createGame(makeGeneratedPreview());
-
-            expect(assertMayCreateCustomGame).toHaveBeenCalledWith(expect.any(String), USER_TIERS.FREE);
-            expect(markFreeCustomGameUsed).toHaveBeenCalledWith(expect.any(String), gameId);
-        });
-
-        it('does not mark a Paid account', async () => {
-            mockTier(USER_TIERS.PAID);
-            setupDbForCreate();
-
-            await createGame(makeGeneratedPreview());
-
-            expect(markFreeCustomGameUsed).not.toHaveBeenCalled();
-        });
-
-        it('refuses a second game to a Free account, and writes nothing', async () => {
-            mockTier(USER_TIERS.FREE);
-            const { setGame } = setupDbForCreate();
-            (assertMayCreateCustomGame as jest.Mock).mockRejectedValue(new Error(CUSTOM_GAME_USED_MESSAGE));
-
-            await expect(createGame(makeGeneratedPreview())).rejects.toThrow(CUSTOM_GAME_USED_MESSAGE);
-            expect(setGame).not.toHaveBeenCalled();
-            expect(markFreeCustomGameUsed).not.toHaveBeenCalled();
-        });
-
-        it('refuses the preview too, before the story agent runs', async () => {
-            mockTier(USER_TIERS.FREE);
-            setupDbForPreview(0);
-            const agent = stubAgentReturning(2);
-            (assertMayCreateCustomGame as jest.Mock).mockRejectedValue(new Error(CUSTOM_GAME_USED_MESSAGE));
-
-            const result = await previewGameAction(makePreview({ playerCount: 3 }));
-
-            expect(result).toEqual({ ok: false, error: CUSTOM_GAME_USED_MESSAGE });
-            expect(agent.askWithZodSchema).not.toHaveBeenCalled();
-        });
     });
 
     it('does not charge the paid tier a second time at createGame (preview already paid)', async () => {

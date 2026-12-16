@@ -49,7 +49,7 @@ function tiersFor(limits: FreeTierLimits) {
             ]
           : [`${daily} of AI a day on us — up to ${monthly} a month`]),
         'The ready-made stories, at 8, 10 or 12 players',
-        'One game of your own, with your setting and cast',
+        'Your own games, with your setting and cast',
         'The fast, low-cost models, any number of bots',
         'Play with friends: invite them into your game',
         'Voice acting and illustrations included',
@@ -62,14 +62,13 @@ function tiersFor(limits: FreeTierLimits) {
       amtSmall: true,
       per: '',
       billed: 'Prepaid balance · only pay for what you use',
-      blurb: 'The whole table — every model, and as many games of your own as you like.',
+      blurb: 'The whole table — every model, with no daily limit.',
       cta: 'Add a balance',
       ctaUrl: '/profile#add-balance',
       featured: true,
       badge: 'No subscription' as string | undefined,
       features: [
         'The full catalog — every model, including Fable 5.2 and GPT-6.3 Astra',
-        'As many games of your own as you like, 8 to 16 players',
         limits.creditsOn ? 'No game limit' : 'No daily or monthly cap, no game limit',
         'Unlimited portrait rerolls and night replays',
         'Prepaid balance — top up anytime',
@@ -326,8 +325,8 @@ export default async function Home() {
             Play free. Go Paid for the whole table.
           </h2>
           <p className="m-0 text-[15px] text-[var(--fg-2)] leading-[1.6] [text-wrap:pretty]">
-            Start with {limits.creditsOn ? `${formatLimitUSD(limits.signupCreditUSD)} of free AI` : `${formatLimitUSD(limits.dailySpendUSD)} of AI a day`} on the ready-made stories and one game of your own — no card, never charged. Switch to pay-as-you-go for the
-            full catalog and as many games of your own as you like. No subscription: pre-load a balance and pay only for what you use.
+            Start with {limits.creditsOn ? `${formatLimitUSD(limits.signupCreditUSD)} of free AI` : `${formatLimitUSD(limits.dailySpendUSD)} of AI a day`} on the ready-made stories and your own games, on the low-cost models — no card, never charged. Switch to pay-as-you-go for the
+            full catalog with no daily limit. No subscription: pre-load a balance and pay only for what you use.
           </p>
         </div>
 
