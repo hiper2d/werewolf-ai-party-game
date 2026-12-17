@@ -26,14 +26,6 @@
       "outputTokens": 420,
       "reasoningTokens": 298
     },
-    "mistral-small": {
-      "usdPerTurn": 0.001555,
-      "calls": 1635,
-      "inputTokens": 8068,
-      "cachedInputTokens": 847,
-      "outputTokens": 765,
-      "reasoningTokens": 0
-    },
     "deepseek-pro": {
       "usdPerTurn": 0.005548,
       "calls": 650,
@@ -161,14 +153,6 @@
       "cachedInputTokens": 0,
       "outputTokens": 324,
       "reasoningTokens": 234
-    },
-    "mistral-large": {
-      "usdPerTurn": 0.012466,
-      "calls": 156,
-      "inputTokens": 13666,
-      "cachedInputTokens": 3412,
-      "outputTokens": 2404,
-      "reasoningTokens": 0
     }
   }
 }

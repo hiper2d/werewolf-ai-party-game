@@ -371,8 +371,13 @@ const DEPRECATED_MODEL_MAP: Record<string, string> = {
     // takes). `mistral-large` is NOT here: Large 3 seats were migrated to Small in September
     // (scripts/migrate-model-ids.ts), and since 2026-10-30 the id is live again as Mistral
     // Large 4 (lib 0.31.0).
-    'mistral-magistral': LLM_CONSTANTS.MISTRAL_SMALL,
-    'mistral-medium': LLM_CONSTANTS.MISTRAL_SMALL,
+    'mistral-magistral': LLM_CONSTANTS.MISTRAL_NANO,
+    'mistral-medium': LLM_CONSTANTS.MISTRAL_NANO,
+    // Mistral 5 replaced Small 4 and Large 4 on 2026-12-17 (lib 0.50.0, Alex's decision): a
+    // Small seat plays on Mistral 5 Nano and a Large seat on Mistral 5 Flash from its next
+    // turn. Both are in the cheapest band, so no tier question arises for either.
+    'mistral-small': LLM_CONSTANTS.MISTRAL_NANO,
+    'mistral-large': LLM_CONSTANTS.MISTRAL_FLASH,
     // Gemini 4 Argon removed 2026-12-01 (lib 0.42.0): Google retires it on 2026-12-15 and
     // redirects its requests to Gemini 4 Carbon, which is too slow for a turn (probed
     // 2026-11-10). Neon is the successor Google names. Neon is paid-only, so the Argon seats
@@ -444,7 +449,6 @@ for (const modelId of [
     LLM_CONSTANTS.MUSE_SPARK,
     LLM_CONSTANTS.DEEPSEEK_PRO,
     LLM_CONSTANTS.KIMI,
-    LLM_CONSTANTS.MISTRAL_LARGE,
 ]) {
     SupportedAiModels[modelId].excludedFromGmAndRandom = true;
 }

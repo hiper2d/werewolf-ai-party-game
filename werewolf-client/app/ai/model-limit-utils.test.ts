@@ -93,10 +93,10 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
                 freeTier: cheapest ? { available: true, maxBotsPerGame: -1 } : { available: false, maxBotsPerGame: 0 },
             });
         }
-        // One cheap model from each of eight providers.
+        // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash).
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
-            LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_SMALL, LLM_CONSTANTS.QWEN_FLASH,
+            LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
         ].sort());
     });
 
@@ -382,10 +382,10 @@ describe('retired model ids', () => {
 describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)', () => {
     const excludedFromGmAndRandom = () => Object.entries(SupportedAiModels).filter(([, c]) => c.excludedFromGmAndRandom).map(([id]) => id).sort();
 
-    it('pins the set: story pipeline over 150s (2026-10-07), Muse Spark night narration past 60s (2026-10-12), DeepSeek V4 Pro and Argon bot-turn timeouts (2026-10-21), Kimi K3.1 Pro summary/vote timeouts (2026-10-25); MiniMax out since the M3.1 Flash repoint (35s pipeline, 2026-10-27), Mistral Large 4 bot-turn timeouts (2026-11-03); Argon left with its removal (2026-12-01)', () => {
+    it('pins the set: story pipeline over 150s (2026-10-07), Muse Spark night narration past 60s (2026-10-12), DeepSeek V4 Pro and Argon bot-turn timeouts (2026-10-21), Kimi K3.1 Pro summary/vote timeouts (2026-10-25); MiniMax out since the M3.1 Flash repoint (35s pipeline, 2026-10-27), Mistral Large 4 in from 2026-11-03 until Mistral 5 Flash took its place (2026-12-17); Argon left with its removal (2026-12-01)', () => {
         expect(excludedFromGmAndRandom()).toEqual([
             LLM_CONSTANTS.GROK, LLM_CONSTANTS.QWEN_FLASH, LLM_CONSTANTS.QWEN_MAX, LLM_CONSTANTS.MUSE_SPARK,
-            LLM_CONSTANTS.DEEPSEEK_PRO, LLM_CONSTANTS.KIMI, LLM_CONSTANTS.MISTRAL_LARGE,
+            LLM_CONSTANTS.DEEPSEEK_PRO, LLM_CONSTANTS.KIMI,
         ].sort());
         expect(isExcludedFromGmAndRandom(LLM_CONSTANTS.DEEPSEEK_PRO)).toBe(true);
         expect(isExcludedFromGmAndRandom(LLM_CONSTANTS.DEEPSEEK_FLASH)).toBe(false);
@@ -417,8 +417,12 @@ describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)'
         expect(resolveModelId('grok-thinking')).toBe(LLM_CONSTANTS.GROK);
         expect(isAllowedAsGameMaster('grok-thinking')).toBe(false);
         expect(isAllowedAsGameMaster(LLM_CONSTANTS.DEEPSEEK_FLASH)).toBe(true);
-        // Medium 3.5 was blocked as GM; its games now run on Small, which is allowed.
-        expect(resolveModelId('mistral-medium')).toBe(LLM_CONSTANTS.MISTRAL_SMALL);
+        // Medium 3.5 was blocked as GM; its games now run on Mistral 5 Nano, which is allowed.
+        expect(resolveModelId('mistral-medium')).toBe(LLM_CONSTANTS.MISTRAL_NANO);
+        // Small 4 and Large 4 were replaced by Mistral 5 on 2026-12-17.
+        expect(resolveModelId('mistral-small')).toBe(LLM_CONSTANTS.MISTRAL_NANO);
+        expect(resolveModelId('mistral-large')).toBe(LLM_CONSTANTS.MISTRAL_FLASH);
+        expect(isAllowedAsGameMaster('mistral-large')).toBe(true);
         expect(isAllowedAsGameMaster('mistral-medium')).toBe(true);
     });
 

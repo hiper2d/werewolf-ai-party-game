@@ -50,7 +50,7 @@ describe('free tier model limits', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(candidates).toHaveLength(8);
+        expect(candidates).toHaveLength(9);
         expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });

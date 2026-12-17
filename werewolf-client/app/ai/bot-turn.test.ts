@@ -20,7 +20,7 @@ describe('shared bot answer schema', () => {
     });
 
     it('covers the providers that enforce schemas and leaves the rest on text', () => {
-        for (const id of [LLM_CONSTANTS.GPT, LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.MISTRAL_SMALL, LLM_CONSTANTS.QWEN_FLASH, LLM_CONSTANTS.KIMI]) {
+        for (const id of [LLM_CONSTANTS.GPT, LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH, LLM_CONSTANTS.KIMI]) {
             expect(usesSharedSchema(id)).toBe(true);
         }
         for (const id of [LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.GROK, LLM_CONSTANTS.GLM, LLM_CONSTANTS.MUSE_SPARK]) {
@@ -30,7 +30,7 @@ describe('shared bot answer schema', () => {
 
     it('asks a text turn through the schema on an enforcing provider and ignores stray fields', async () => {
         const a = agent({ comment: '  Hello there.  ', target: 'Cedric', action: 'respond', story: '' });
-        const [reply, thinking, , signature] = await askBotText(a, [], LLM_CONSTANTS.MISTRAL_SMALL);
+        const [reply, thinking, , signature] = await askBotText(a, [], LLM_CONSTANTS.MISTRAL_NANO);
         expect(a.askWithZodSchema).toHaveBeenCalledWith(BotTurnZodSchema, [], expect.any(Function));
         expect(a.askText).not.toHaveBeenCalled();
         expect(reply).toBe('Hello there.');
@@ -55,7 +55,7 @@ describe('shared bot answer schema', () => {
 
     it('a text turn rejects an empty comment, so the library re-sends it; a choice turn has no such check', async () => {
         const a = agent({ comment: 'Hi.', target: '', action: '', story: '' });
-        await askBotText(a, [], LLM_CONSTANTS.MISTRAL_SMALL);
+        await askBotText(a, [], LLM_CONSTANTS.MISTRAL_NANO);
         const reject = a.askWithZodSchema.mock.calls[0][2];
         expect(reject({ comment: '', target: '', action: '', story: '' })).toContain('`comment` field is empty');
         expect(reject({ comment: '  ', target: 'Oren', action: '', story: '' })).toContain('empty');

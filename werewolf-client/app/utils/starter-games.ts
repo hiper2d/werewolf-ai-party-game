@@ -380,7 +380,7 @@ export function dealStarterRoles(botCount: number, werewolfCount: number, specia
 
 /**
  * One model per bot from `models` (the cheapest group): every model once before any repeats,
- * so a six-bot table of eight models has six different ones.
+ * so a six-bot table of nine models has six different ones.
  */
 export function dealStarterModels(botCount: number, models: string[], rng: () => number = Math.random): string[] {
     if (models.length === 0) {
