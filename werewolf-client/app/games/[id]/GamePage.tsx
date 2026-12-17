@@ -1511,6 +1511,7 @@ function GamePageContent({
                                             onClick={() => setBillOpen(true)}
                                             title="The host runs the game. Click to see who shares the cost"
                                             aria-label="Host: see who shares the cost"
+                                            data-hint={isHuman ? 'host-bill' : undefined}
                                             className="flex-none inline-flex items-center justify-center px-1 py-[3px] rounded border cursor-pointer bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)] hover:brightness-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] transition-all duration-[120ms]"
                                         >
                                             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

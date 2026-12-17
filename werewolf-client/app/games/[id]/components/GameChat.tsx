@@ -45,7 +45,8 @@ import { isHiddenRoleRetry } from "@/app/api/retry-model";
 import SpendLimitModal from "@/app/components/SpendLimitModal";
 import HostSpendNotice from "./HostSpendNotice";
 import HostSpendWarning from "./HostSpendWarning";
-import HostSponsorNotice, { SPONSOR_TOLD_KEY } from "./HostSponsorNotice";
+import HostBillNotice from "./HostBillNotice";
+import { BILL_NOTICE_LINES, BILL_NOTICE_TOLD_KEY, BillNotice, BillNoticeKind, billNotice, billNoticeFor } from "@/app/utils/bill-notice";
 import { FreeSpendWarning, hostSpendNotice, spendNoticeKey, spendWarningKey } from "@/app/utils/host-spend-notice";
 import { formatReplyForDisplay } from "@/app/utils/text-format";
 import { DISCORD_URL } from "@/app/config/external-links";
@@ -712,25 +713,29 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         } catch { /* no storage: he may say it again on the next visit */ }
         setSpendWarning(warning);
     }, [game.freeSpend, game.gameStateProcessQueue.length, isProcessing, spendLimitNotice, spendWarning]);
-    // The Host tells a Paid player that they are this table's sponsor (HostSponsorNotice):
-    // once per browser, the first time they pay while somebody on Free plays free. In
-    // development `?hint=sponsor` on any game shows it, to read the wording.
-    const [sponsorNotice, setSponsorNotice] = useState(false);
-    const isSponsor = !!game.table?.shared && (game.table.bill?.covered.length ?? 0) > 0 && !!game.table.bill?.payers.includes(game.humanPlayerName);
+    // The Host tells a player where they stand on the bill of a shared game (HostBillNotice,
+    // app/utils/bill-notice.ts): the host that they can change the split, a joined Paid
+    // player that they are the sponsor. Once per kind per browser. In development
+    // `?hint=host-paid | host-free | sponsor` on any game shows one, to read the wording.
+    const [billNoticeShown, setBillNoticeShown] = useState<BillNotice | null>(null);
+    const billNoticeKind = billNoticeFor(game.table, game.humanPlayerName)?.kind ?? null;
     useEffect(() => {
-        if (sponsorNotice) return;
-        const forced = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).get('hint') === 'sponsor';
-        if (!forced) {
-            if (!isSponsor) return;
-            try {
-                if (localStorage.getItem(SPONSOR_TOLD_KEY)) return;
-                localStorage.setItem(SPONSOR_TOLD_KEY, '1');
-            } catch { /* no storage: he may say it again on the next visit */ }
+        if (billNoticeShown) return;
+        const asked = process.env.NODE_ENV !== 'production' ? new URLSearchParams(window.location.search).get('hint') : null;
+        if (asked && asked in BILL_NOTICE_LINES) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setBillNoticeShown(billNotice(asked as BillNoticeKind));
+            return;
         }
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSponsorNotice(true);
+        if (!billNoticeKind) return;
+        try {
+            const told: string[] = JSON.parse(localStorage.getItem(BILL_NOTICE_TOLD_KEY) || '[]');
+            if (told.includes(billNoticeKind)) return;
+            localStorage.setItem(BILL_NOTICE_TOLD_KEY, JSON.stringify([...told, billNoticeKind]));
+        } catch { /* no storage: he may say it again on the next visit */ }
+        setBillNoticeShown(billNotice(billNoticeKind));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isSponsor]);
+    }, [billNoticeKind]);
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -3165,11 +3170,12 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             </div>{/* end footer strip */}
             {/* The Host says a free-play limit (the banner's buttons lit); the credits and an
                 empty balance keep the popup. Either way closing it leaves the banner. */}
-            {sponsorNotice && !spendWarning && !spendLimitNotice && !cinematicOpen && (
-                <HostSponsorNotice
+            {billNoticeShown && !spendWarning && !spendLimitNotice && !cinematicOpen && (
+                <HostBillNotice
+                    notice={billNoticeShown}
                     muted={voiceMuted}
                     hold={!!speakingMessageId || !!loadingMessageId}
-                    onClose={() => setSponsorNotice(false)}
+                    onClose={() => setBillNoticeShown(null)}
                 />
             )}
             {spendWarning && !spendLimitNotice && (

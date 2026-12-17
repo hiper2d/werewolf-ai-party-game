@@ -409,7 +409,7 @@ export interface Game {
     // `bill`: the characters who share the cost of the table's AI, and the living ones the
     // host took off it, and `covered`: those who play free because a Paid player pays
     // (app/utils/bill.ts). Names only.
-    table?: { shared: boolean; host: boolean; hostCharacter?: string; bill?: { payers: string[]; off: string[]; covered: string[] } };
+    table?: { shared: boolean; host: boolean; hostCharacter?: string; bill?: { payers: string[]; off: string[]; covered: string[]; paid?: boolean } };
     createdWithTier: UserTier; // Store the user's tier at the time the game was created
     // Set on a game created from a starter template (app/utils/starter-games.ts): the
     // pre-built first game. Such a game is held to the cheapest model group, has no rewinds

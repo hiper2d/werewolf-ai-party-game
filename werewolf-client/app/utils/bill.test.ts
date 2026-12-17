@@ -35,7 +35,7 @@ describe('who pays', () => {
         g.seats.u2.payer = false;
         g.bots[1].isAlive = false;
         expect(payersOf(g).map(p => p.character)).toEqual(['Ann']);
-        expect(billOf(g)).toEqual({payers: ['Ann'], off: ['Bo'], covered: []});
+        expect(billOf(g)).toEqual({payers: ['Ann'], off: ['Bo'], covered: [], paid: false});
     });
 
     it('keeps the host on the bill dead or unchecked, and follows a takeover', () => {
@@ -51,7 +51,7 @@ describe('who pays', () => {
         const g = game();
         g.seats.u2.paid = true;
         expect(payersOf(g).map(p => p.character)).toEqual(['Bo']);
-        expect(billOf(g)).toEqual({payers: ['Bo'], off: [], covered: ['Ann', 'Cy']});
+        expect(billOf(g)).toEqual({payers: ['Bo'], off: [], covered: ['Ann', 'Cy'], paid: true});
         // Two Paid players split it, the host first when the host is one of them.
         g.seats.u1.paid = true;
         expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Bo']);
@@ -63,7 +63,7 @@ describe('who pays', () => {
         g.seats.u2.paid = true;
         g.seats.u2.payer = false;
         expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Cy']);
-        expect(billOf(g)).toEqual({payers: ['Ann', 'Cy'], off: ['Bo'], covered: []});
+        expect(billOf(g)).toEqual({payers: ['Ann', 'Cy'], off: ['Bo'], covered: [], paid: false});
         g.seats.u2.payer = true;
         g.bots[0].isAlive = false;
         expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Cy']);

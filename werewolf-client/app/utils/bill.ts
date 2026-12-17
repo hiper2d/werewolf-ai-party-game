@@ -77,17 +77,19 @@ export function payersOf(game: Billed): Payer[] {
 
 /**
  * For the page: the characters who pay, those who play free because a Paid player pays
- * (`covered`), and the living ones the host took off the bill (`off`).
+ * (`covered`), the living ones the host took off the bill (`off`), and whether those who
+ * pay are on Paid (`paid`: false means a split between Free players).
  */
-export function billOf(game: Billed): {payers: string[]; off: string[]; covered: string[]} {
+export function billOf(game: Billed): {payers: string[]; off: string[]; covered: string[]; paid: boolean} {
     const onBill = billSeatsOf(game).map(seat => seat.character);
-    const payers = payersOf(game).map(payer => payer.character);
+    const paying = payersOf(game);
+    const payers = paying.map(payer => payer.character);
     const covered = onBill.filter(name => !payers.includes(name)).sort();
     const off = Object.values(game.seats ?? {})
         .filter(seat => !onBill.includes(seat.character) && isPlayerAlive(game, seat.character))
         .map(seat => seat.character)
         .sort();
-    return {payers, off, covered};
+    return {payers, off, covered, paid: paying.some(payer => payer.paid)};
 }
 
 /** What a join page tells the person about the cost, by their own tier. */
