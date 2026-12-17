@@ -18,14 +18,14 @@ export const CHANGELOG: ChangelogEntry[] = [
         body: (<>You can now <strong>play with friends</strong>. Invite them from the preview before the game
             starts, or give a friend a bot&apos;s place in a running game: each link is for one character. Everybody
             plays their own role, votes and acts at night on their own screen, and the host moves the game on.
-            Playing with friends is part of Paid: the host needs a balance, and the cost of the table is split
-            equally between the Paid players. A friend on a Free account can join and play without paying.
+            Any account can host. A player on Paid covers the table and everybody on Free plays free; when nobody
+            is on Paid, the cost is split equally between the players, each from their own free play.
             <br/><br/>
             <strong>Six ready-made stories</strong> are free for every account: the first three, plus{" "}
             <strong>Last Call at the Saloon</strong>, <strong>Pirates of the Marigold</strong> and{" "}
             <strong>The Drowned Town</strong>. Each starts in one click, in 14 languages, with the opening already
-            voiced, and the three new ones can be played at 8, 10 or 12 players. A Free account also gets{" "}
-            <strong>one custom game</strong> of its own; more custom games and the larger models are part of Paid.
+            voiced, and the three new ones can be played at 8, 10 or 12 players. A Free account also creates{" "}
+            <strong>its own games</strong> on the low-cost models; the larger models are part of Paid.
             <br/><br/>
             In the model picker, <strong>Sakana Fugu Max 2</strong> replaces Fugu Max at about half the price: $1 per
             million input tokens and $4.50 per million output.</>),
