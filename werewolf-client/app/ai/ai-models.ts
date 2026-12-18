@@ -309,6 +309,11 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
 // expect it to stay there. NOTE: until 2026-12-12 a 30-day run of scripts/measure-turn-costs.ts
 // still averages in 3.8 Flash turns under the same picker id — do not write a `gemini-flash`
 // row from a window that starts before 2026-11-12.
+// Gemini Helium (2026-12-18, lib 0.51.0): the slot moved on from Hydrogen at the SAME price,
+// still pinned low. There was no measured `gemini-flash` row to drop (Hydrogen never reached
+// one), so the band is the same 1.95¢ estimate. Helium at low often does not think at all
+// (probe: 0.38-0.54¢ on a vote Hydrogen answered for 0.49-0.68¢), so a measured row may land
+// lower; do not write one from a window that starts before 2026-12-18.
 // GLM-5.4 (2026-12-02, lib 0.44.0): the `glm` slot moved from GLM-5.3 to GLM-5.4 at the same
 // price ($1.40/$4.40, hits $0.26), and the 1,336 turns measured on 5.3 (0.94¢, the 3-bot band)
 // were dropped from measured-turn-costs.json, as with Hydrogen and Qwen4 Max: a turn's cost is
