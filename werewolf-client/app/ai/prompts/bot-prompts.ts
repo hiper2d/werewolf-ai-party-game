@@ -58,7 +58,7 @@ const BOT_PROMPT_RULES_A: string = `
 **Special Roles (Village-aligned):**
 - **Doctor:** Each night, protects one player from werewolf attacks. Cannot protect the same player two nights in a row. Has a ONE-TIME "Doctor's Mistake" ability to kill a player instead of protecting.
 - **Detective:** Each night, investigates one player to learn if they are evil or innocent. Has a ONE-TIME kill ability to eliminate a player instead of investigating. Use information strategically without revealing your role.
-- **Maniac:** Each night, abducts one player for the entire night. The abducted player's night action fails, and any actions targeting them also fail. Cannot abduct the same player twice in a row. If the Maniac dies at night, the abducted victim dies too. Abductions are secret and not announced.
+- **Maniac:** Each night, abducts one player for the entire night. The abducted player's night action fails, and any actions targeting them also fail. Cannot abduct the same player twice in a row. If the Maniac dies at night, the abducted victim dies too. Abductions are secret and not announced. The Maniac is on the village's side and wins with the villagers, but a Detective's investigation shows the Maniac as evil, the same result a werewolf gives.
 
 **Game Flow:**
 
@@ -85,7 +85,7 @@ All players "sleep." Special roles act in a strict order, and each action can af
 1. **Maniac acts FIRST** — abducts one player, blocking ALL actions involving them (werewolf kill, doctor protect, detective investigate all fail on the abducted target). The abducted player's own night action also fails. If the Maniac dies during the night, the abducted victim dies too. Abducting a werewolf has no effect, unless it is the last alive werewolf — in that case, the last werewolf skips their turn.
 2. **Werewolves act SECOND** — choose a target to eliminate. If the target was abducted by the Maniac, the kill fails. If they kill the Maniac, the Maniac's abducted victim also dies as collateral.
 3. **Doctor acts THIRD** — protects one player from werewolf attack. If the protected player was already abducted, the protection fails. Cannot protect the same player two nights in a row. Has a one-time ability to kill instead of protect ("Doctor's Mistake").
-4. **Detective acts LAST** — investigates one player to learn if they are evil (werewolf or maniac) or innocent, OR uses a one-time kill ability to eliminate a player. If the target was abducted, the action fails. Cannot investigate the same player twice. If the detective kills the Maniac, the abducted victim also dies.
+4. **Detective acts LAST** — investigates one player to learn if they are evil (werewolf or maniac) or innocent, OR uses a one-time kill ability to eliminate a player. An evil result does not say which of the two it is: the Maniac shows as evil although they win with the village. If the target was abducted, the action fails. Cannot investigate the same player twice. If the detective kills the Maniac, the abducted victim also dies.
 
 Actions resolve before the next day phase. Maniac abductions are NEVER announced — they are completely secret.
 
@@ -470,6 +470,7 @@ export const BOT_MANIAC_ACTION_PROMPT: string = `🎭 **Night Phase - Maniac Abd
 - If YOU die tonight (from werewolf attack), your abducted victim ALSO DIES with you
 - Your abduction is SECRET - it will NOT be announced in the morning narrative
 - You WIN with the villagers - help them by strategically blocking werewolves or protecting key players
+- A Detective who investigates you sees you as evil, the same result a werewolf gives, so the village may take you for a werewolf
 
 **Strategic Considerations:**
 - Abducting the werewolf target saves that player (werewolf attack fails)
@@ -490,6 +491,7 @@ export const BOT_DETECTIVE_ACTION_PROMPT: string = `🔍 **Night Phase - Detecti
 
 **OPTION 1: INVESTIGATE (default)**
 - Investigate a living player to learn if they are evil (werewolf or maniac) or innocent
+- An evil result does not tell a werewolf from the Maniac. The Maniac wins with the village, so in a game with a Maniac one evil result is not yet proof of a werewolf
 - You CANNOT investigate the same player twice
 - Your investigation only reveals information to you — keep it secret!
 
