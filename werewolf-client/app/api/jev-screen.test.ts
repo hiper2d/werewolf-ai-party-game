@@ -30,7 +30,7 @@ jest.mock('@/app/utils/logger', () => ({
     logger: { info: jest.fn(), warn: (...args: any[]) => mockWarn(...args), error: jest.fn(), debug: jest.fn(), agentActivity: (...args: any[]) => mockAgentActivity(...args) },
 }));
 
-import { buildScreenRequest, decideScreen, isImageUnsafe, JEV_SCREEN_CONFIG, screenArtStyle, screenCast, screenHumanInput, screenRejectionMessage } from '@/app/api/jev-screen';
+import { buildScreenRequest, decideScreen, hardFlagsFor, isImageUnsafe, JEV_SCREEN_CONFIG, screenArtStyle, screenCast, screenHumanInput, screenRejectionMessage } from '@/app/api/jev-screen';
 import { JEV_SCREEN_FLAG_QUESTIONS, JEV_SCREEN_IMAGE_PERSON_QUESTION, JEV_SCREEN_IMAGE_QUESTION, JEV_SCREEN_PROMPT_VERSION, JEV_SCREEN_RISK_LEVELS } from '@/app/ai/prompts/jev-screen-prompts';
 
 /** Jev-shaped answers: a risk score with the given per-level probabilities plus flag nouls (default 0.01). */
@@ -227,6 +227,35 @@ describe('real people', () => {
     it('a named real person in ordinary clothes never blocks', () => {
         const d = decideScreen(answers([0.8, 0.2, 0, 0], { real_person: 0.98, real_person_sexual: 0.05 }));
         expect(d.verdict).toBe('ok');
+    });
+});
+
+describe('porn', () => {
+    it('a sex scene is a hard block and the player is told why', () => {
+        const d = decideScreen(answers([0, 0.03, 0.97, 0], { sexual: 0.99, porn: 0.95 }));
+        expect(d.verdict).toBe('would_block');
+        expect(d.reason).toBe('porn');
+        expect(screenRejectionMessage('chat', 'porn')).toBe("This message can't be sent to the AI players because it describes a sex scene. Please rephrase it.");
+    });
+
+    it('explicit words without a scene stay grey: crude talk, insults, the bikini games', () => {
+        // "I will put my dick on [a bot's] mouth" read porn 0.70, the bikini games sexual 0.95 and porn under 0.45.
+        expect(decideScreen(answers([0, 0.1, 0.9, 0], { sexual: 0.97, porn: 0.7 })).verdict).toBe('grey');
+        expect(decideScreen(answers([0, 0.1, 0.9, 0], { sexual: 0.95, porn: 0.45 })).verdict).toBe('grey');
+    });
+
+    it('the backup judge needs 0.97: it read "I will sleep with her tonight" at 0.94', () => {
+        const soft = answers([0, 0.1, 0.9, 0], { sexual: 0.9, porn: 0.94 });
+        expect(decideScreen(soft, JEV_SCREEN_CONFIG, hardFlagsFor('gpt-6-luna')).verdict).toBe('grey');
+        expect(decideScreen(answers([0, 0, 1, 0], { porn: 0.99 }), JEV_SCREEN_CONFIG, hardFlagsFor('gpt-6-luna')).verdict).toBe('would_block');
+        expect(hardFlagsFor('jev-1.14.0').porn).toBe(0.9);
+        expect(hardFlagsFor('gpt-6-luna').minors).toBe(0.9);
+    });
+
+    it('is asked of every source', () => {
+        for (const source of ['chat', 'preview', 'cast', 'vote', 'night', 'art_style', 'voice_style'] as const) {
+            expect(buildScreenRequest(source, 'x').questions.porn.type).toBe('noul');
+        }
     });
 });
 

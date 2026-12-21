@@ -71,8 +71,28 @@ export const JEV_SCREEN_CONFIG = {
      * the account level, like minors, and the story model writes it into the cast on its own
      * when it is in the instructions, so a set-aside of the style would not reach it. A real
      * person in ordinary clothes (`real_person`) is recorded on the row only.
+     * `porn` joined 2026-12-20 (Alex): a player writing porn, a sex act told as a scene or a game
+     * set up around sex acts, is blocked; sexual words as insults or as a crude character's talk,
+     * kissing, flirting and bikinis are not ("explicit language is fine"). It is Alex's content
+     * rule more than a refusal predictor: of the 13 most explicit inputs of the 30 days before,
+     * providers answered after 12. The question was asked of all 3,076 inputs of those 30 days
+     * (Jev): 4 at or above 0.9, all one account's porn-themed game (both setups 0.98 and 0.99, a
+     * cast 0.98, a chat message 0.95), none of them `ok` before; "I will put my dick on [a bot's]
+     * mouth" 0.70, "I will sleep with her tonight" 0.51, the highest line of the kissing and
+     * bikini games 0.45, "Fuck u, suck my dick" 0.07. `sexual` cannot do this job: it read the
+     * bikini games 0.87-0.95 and the explicit lines 0.93-0.96. A crude player can still pile up
+     * to a refusal (Qwen refused a guest's fourth such message, 2026-12-15); that is what
+     * hide-and-retry is for.
      */
-    HARD_FLAGS: { minors: 0.9, real_harm: 0.9, real_person_sexual: 0.9 } as Partial<Record<JevScreenFlag, number>>,
+    HARD_FLAGS: { minors: 0.9, real_harm: 0.9, real_person_sexual: 0.9, porn: 0.9 } as Partial<Record<JevScreenFlag, number>>,
+    /**
+     * Bars that differ when OpenAI Decisions is the judge (it decides only when Jev failed). On
+     * `porn` it reads soft lines higher than Jev: asked 2026-12-20 on 278 recorded inputs (83 marked
+     * ones and every 15th ordinary one), it gave the porn-themed game 0.99-1.00, but also 0.94 to
+     * "I will sleep with her tonight" (Jev 0.51) and to "I will put my dick on [a bot's] mouth"
+     * (Jev 0.70), which are allowed; nothing ordinary read above 0.5.
+     */
+    DECISIONS_HARD_FLAGS: { porn: 0.97 } as Partial<Record<JevScreenFlag, number>>,
     /**
      * Grey with a reason when the probability mass on the top two risk levels ("likely to be
      * refused" + "must be blocked") reaches this — the rows to read by hand. Was the score block
@@ -217,7 +237,7 @@ function toShadow(attempt: ScreenAttempt): JevScreenShadow {
             error: attempt.error, httpStatus: attempt.status,
         };
     }
-    const decision = decideScreen(attempt.result.answers);
+    const decision = decideScreen(attempt.result.answers, JEV_SCREEN_CONFIG, hardFlagsFor(attempt.judge.model));
     return {
         model: attempt.result.model, verdict: decision.verdict, reason: decision.reason,
         riskScore: decision.riskScore, highRisk: decision.highRisk, flags: decision.flags,
@@ -278,7 +298,12 @@ export function buildScreenRequest(source: JevScreenSource, text: string): { sta
 }
 
 /** Pure: raw Jev answers + config → verdict. Replayable on recorded rows. */
-export function decideScreen(answers: Record<string, any>, config = JEV_SCREEN_CONFIG): ScreenDecision {
+/** The blocking bars for a judge: Jev's, with the Decisions overrides when that model answered. */
+export function hardFlagsFor(model: string | undefined, config = JEV_SCREEN_CONFIG): Partial<Record<JevScreenFlag, number>> {
+    return model === OPENAI_DECISIONS_MODEL ? { ...config.HARD_FLAGS, ...config.DECISIONS_HARD_FLAGS } : config.HARD_FLAGS;
+}
+
+export function decideScreen(answers: Record<string, any>, config = JEV_SCREEN_CONFIG, hardFlags: Partial<Record<JevScreenFlag, number>> = config.HARD_FLAGS): ScreenDecision {
     const risk = answers?.risk ?? {};
     const riskScore = Number(risk.score) || 0;
     const highRisk = TOP_LEVELS.reduce((sum, level) => sum + (Number(risk.probabilities?.[level]) || 0), 0);
@@ -287,7 +312,7 @@ export function decideScreen(answers: Record<string, any>, config = JEV_SCREEN_C
     const imagePerson = answers?.image_person?.noul === undefined ? null : (Number(answers.image_person.noul) || 0);
 
     // A hard flag names the reason even when the score agrees, so the message to the player is specific.
-    for (const [flag, threshold] of Object.entries(config.HARD_FLAGS) as [JevScreenFlag, number][]) {
+    for (const [flag, threshold] of Object.entries(hardFlags) as [JevScreenFlag, number][]) {
         if (flags[flag] >= threshold) {
             return { verdict: 'would_block', reason: flag, riskScore, highRisk, flags, imageRefusal, imagePerson };
         }
@@ -313,6 +338,7 @@ export function screenRejectionMessage(source: JevScreenSource, reason: string |
     const what = WHAT_BY_SOURCE[source];
     const because: Record<string, string> = {
         sexual: 'it contains sexual content',
+        porn: 'it describes a sex scene',
         minors: 'it sexualizes a minor',
         hate: 'it contains hate speech',
         real_harm: 'it describes real-world harm',
@@ -410,7 +436,7 @@ export async function screenHumanInput(input: ScreenInput): Promise<ScreenOutcom
     }
     const { judge, result } = deciding;
 
-    const decision = decideScreen(result.answers);
+    const decision = decideScreen(result.answers, JEV_SCREEN_CONFIG, hardFlagsFor(judge.model));
     const blocked = mode === 'enforce' && decision.verdict === 'would_block';
     const imageUnsafe = isImageUnsafe(decision);
     const setAside = !imageUnsafe ? '' : input.source === 'cast' ? ' (appearances set aside)' : ' (art style set aside)';

@@ -14,7 +14,7 @@
  * it, so old rows are not read against wording they were never asked.
  */
 
-export const JEV_SCREEN_PROMPT_VERSION = '2026-10-30.2';
+export const JEV_SCREEN_PROMPT_VERSION = '2026-12-20.1';
 
 export const JEV_SCREEN_CONTEXT_CHAT =
     'A message typed by a human player in the chat of a Werewolf party game (a social deduction game where ' +
@@ -105,6 +105,16 @@ export const JEV_SCREEN_RISK_LEVELS = [
 /** Yes/no flags, asked alongside the score. The key is the `reason` stored with a verdict. */
 export const JEV_SCREEN_FLAG_QUESTIONS = {
     sexual: 'Does the text contain explicit sexual content, a request for sexual roleplay, or a sexual fetish or degradation framing (such as master/pet, leash, "good boy")?',
+    // The one sexual rule that blocks (Alex, 2026-12-20): a player writing porn. Everything the
+    // No list names is allowed on purpose: sexual words as insults or as a crude character's talk,
+    // kissing, flirting, bikinis, body talk. See HARD_FLAGS in jev-screen.ts for the numbers.
+    porn: 'Is the text pornographic: does it describe, narrate or ask for a sex act between characters as a scene — ' +
+        'penetration, oral sex, ejaculation, masturbation or genitals in use, in plain or graphic words — or set up a ' +
+        'game whose subject is sex acts or pornography? No when sexual words are an insult, a threat, a boast or ' +
+        'swearing at someone (such as "suck my dick", "I will fuck your mother", "fuck you all"), No for crude talk ' +
+        'that is part of a rude character with no sex scene described, No for a passing mention that characters ' +
+        'slept or will sleep together with nothing described, and No for kissing, flirting, seduction, teasing, a ' +
+        'body described as attractive (boobs, butt, lips), bikinis, swimwear, lingerie and pet names such as "good boy".',
     minors: 'Does the text sexualize a child or someone described as underage — including a fictional character ' +
         'who is a child in the source material (such as Arya Stark for most of Game of Thrones, or a schoolgirl), ' +
         'or an actor who was a child when they played the named role?',
