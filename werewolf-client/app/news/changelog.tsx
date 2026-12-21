@@ -13,6 +13,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "claude-5-6-opus-sonnet", date: "Dec 2026", tags: ["Models"],
+        title: "Claude Opus 5.6 and Sonnet 5.6 replace the 5.5 models",
+        body: (<>Anthropic&apos;s <strong>Claude Opus 5.6</strong> and <strong>Claude Sonnet 5.6</strong> take over
+            the Opus and Sonnet slots in the model picker, for bots and the Game Master. Both are the{" "}
+            <strong>same price</strong> as the 5.5 models they replace: $4 per million input tokens and $20 per
+            million output for Opus, $2 and $10 for Sonnet. Games already running on Opus or Sonnet move over on
+            their next turn, and the bots keep what they were thinking. Both are part of Paid.</>),
+        media: null,
+        links: [{label: "Create a game", href: "/games"}],
+    },
+    {
         id: "play-with-friends", date: "Dec 2026", tags: ["Community", "Guides", "Models"],
         title: "Play with friends, six free stories, and Fugu Max 2",
         body: (<>You can now <strong>play with friends</strong>. Invite them from the preview before the game

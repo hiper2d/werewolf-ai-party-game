@@ -26,7 +26,7 @@ Pick any model for the Game Master and for each individual bot. Twelve providers
 | Provider | Models |
 |----------|--------|
 | **OpenAI** | GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Luna (`medium`) |
-| **Anthropic** | Claude Fable 5.2, Claude 5.5 Opus, Claude 5.5 Sonnet, Claude 5.5 Haiku (`high`) |
+| **Anthropic** | Claude Fable 5.2, Claude 5.6 Opus, Claude 5.6 Sonnet, Claude 5.5 Haiku (`high`) |
 | **Google** | Gemini 4 Argon (`medium`); Gemini 3.1 Pro Preview (`high`); Gemini 4 Hydrogen (`low`); Gemini 3.5 Flash Lite (`minimal`) |
 | **DeepSeek** | DeepSeek V4.1 Flash, DeepSeek V4 Pro (`low`) |
 | **Mistral** | Mistral 4 Small (`high`) |
