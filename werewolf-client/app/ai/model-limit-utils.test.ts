@@ -8,6 +8,7 @@ import {
     FREE_TIER_TURN_COST_BANDS,
     bandTurnCost,
     getCostBand,
+    modelIsCheap,
     estimateTurnCostUSD,
     getTurnCost,
     resolveModelId,
@@ -83,6 +84,7 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         expect(getCostBand(LIMITED_3).maxBotsPerGame).toBe(3);
         expect(getCostBand(SINGLE_1).maxBotsPerGame).toBe(1);
         expect(getCostBand(UNAVAILABLE).maxBotsPerGame).toBe(0);
+        expect([UNLIMITED, LIMITED_3, SINGLE_1, UNAVAILABLE].map(modelIsCheap)).toEqual([true, false, false, false]);
     });
 
     it('the Free tier is exactly the cheapest band, with no per-game cap', () => {

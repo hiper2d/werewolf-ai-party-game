@@ -275,6 +275,12 @@ export function getCostBand(modelId: string): CostBand {
     return COST_BAND_OVERRIDES[modelId] ?? getFreeTierPolicy(modelId);
 }
 
+/** In the Cheap band: the Models page's "Cheap" group. Stricter than the library's `cheap` tag. */
+export function modelIsCheap(modelId: string): boolean {
+    const band = getCostBand(modelId);
+    return band.available && band.maxBotsPerGame === -1;
+}
+
 /** What the Free tier gets from a cost band: the cheapest band without a cap, nothing else. */
 export function freeTierFromBand(band: CostBand): CostBand {
     return band.available && band.maxBotsPerGame === -1

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { menuPlacementClass, useMenuPlacement } from './use-menu-placement';
-import { SupportedAiModels, SupportedAiKeyNames, getModelDisplayName, getModelTags, modelIsFast, type ModelTag } from '@/app/ai/ai-models';
+import { SupportedAiModels, SupportedAiKeyNames, getModelDisplayName, getModelTags, modelIsCheap, modelIsFast, type ModelTag } from '@/app/ai/ai-models';
 
 interface OptionMeta {
     disabled?: boolean;
@@ -83,6 +83,7 @@ export default function AIModelSelect({
     const [isOpen, setIsOpen] = useState(false);
     const [search, setSearch] = useState('');
     const [fastOnly, setFastOnly] = useState(false);
+    const [cheapOnly, setCheapOnly] = useState(false);
     const [selectedProviders, setSelectedProviders] = useState<Set<string>>(new Set());
     const [isMobile, setIsMobile] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -166,19 +167,23 @@ export default function AIModelSelect({
 
     // Recompute selection from the active filter set.
     // - No active filters → empty selection.
-    // - Otherwise → union of the chips (e.g. fast ∪ MiniMax): each chip adds its
-    //   subset, so a provider with no fast models still contributes its models.
+    // - "Fast only" and "Cheap only" narrow each other: both on = models that are fast AND cheap.
+    // - Provider chips add to that (e.g. fast ∪ MiniMax): a provider with no fast models
+    //   still contributes its models.
     // Skips models that are explicitly disabled by `optionMetaFn` (e.g. tier policy).
-    const applyFiltersToSelection = (nextFastOnly: boolean, nextProviders: Set<string>) => {
-        if (!nextFastOnly && nextProviders.size === 0) {
+    const applyFiltersToSelection = (nextFastOnly: boolean, nextCheapOnly: boolean, nextProviders: Set<string>) => {
+        const anyTrait = nextFastOnly || nextCheapOnly;
+        if (!anyTrait && nextProviders.size === 0) {
             onChange([]);
             return;
         }
         const matches = options.filter(modelId => {
             const meta = optionMetaFn?.(modelId);
             if (meta?.disabled) return false;
-            return (nextFastOnly && modelIsFast(modelId))
-                || nextProviders.has(getProviderName(modelId));
+            const matchesTraits = anyTrait
+                && (!nextFastOnly || modelIsFast(modelId))
+                && (!nextCheapOnly || modelIsCheap(modelId));
+            return matchesTraits || nextProviders.has(getProviderName(modelId));
         });
         onChange(matches);
     };
@@ -188,7 +193,7 @@ export default function AIModelSelect({
         if (next.has(provider)) next.delete(provider);
         else next.add(provider);
         setSelectedProviders(next);
-        applyFiltersToSelection(fastOnly, next);
+        applyFiltersToSelection(fastOnly, cheapOnly, next);
     };
 
     const visibleCount = filteredGroups.reduce((sum, [, m]) => sum + m.length, 0);
@@ -221,6 +226,7 @@ export default function AIModelSelect({
             setFastOnly(false);
             onFastOnlyChange?.(false);
         }
+        setCheapOnly(false);
         if (selectedProviders.size > 0) {
             setSelectedProviders(new Set());
         }
@@ -230,7 +236,13 @@ export default function AIModelSelect({
         const next = !fastOnly;
         setFastOnly(next);
         onFastOnlyChange?.(next);
-        applyFiltersToSelection(next, selectedProviders);
+        applyFiltersToSelection(next, cheapOnly, selectedProviders);
+    };
+
+    const handleCheapOnlyToggle = () => {
+        const next = !cheapOnly;
+        setCheapOnly(next);
+        applyFiltersToSelection(fastOnly, next, selectedProviders);
     };
 
     // Summary text for trigger
@@ -271,6 +283,13 @@ export default function AIModelSelect({
                 {fastOnly && (
                     <span className="flex-none text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-line)]">
                         Fast
+                    </span>
+                )}
+
+                {/* Cheap-only indicator pill */}
+                {cheapOnly && (
+                    <span className="flex-none text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-line)]">
+                        Cheap
                     </span>
                 )}
 
@@ -324,7 +343,7 @@ export default function AIModelSelect({
 
                     {/* Toolbar */}
                     <div className="px-3 py-1.5 border-b border-[var(--line-1)] space-y-1.5">
-                        {/* Filter chips: Fast only + provider chips */}
+                        {/* Filter chips: Fast only, Cheap only + provider chips */}
                         <div className="flex flex-wrap items-center gap-1.5">
                             <button
                                 type="button"
@@ -338,6 +357,19 @@ export default function AIModelSelect({
                             >
                                 <span className={`w-1.5 h-1.5 rounded-full ${fastOnly ? 'bg-[var(--accent)]' : 'bg-[var(--fg-3)]'}`} />
                                 Fast only
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleCheapOnlyToggle}
+                                aria-pressed={cheapOnly}
+                                className={`flex items-center gap-1.5 text-[11px] font-medium px-2 py-1 rounded-full border transition-all duration-[120ms] ${
+                                    cheapOnly
+                                        ? 'bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]'
+                                        : 'bg-transparent border-[var(--line-2)] text-[var(--fg-2)] hover:border-[var(--line-3)] hover:text-[var(--fg-1)]'
+                                }`}
+                            >
+                                <span className={`w-1.5 h-1.5 rounded-full ${cheapOnly ? 'bg-[var(--accent)]' : 'bg-[var(--fg-3)]'}`} />
+                                Cheap only
                             </button>
                             {availableProviders.map(provider => {
                                 const active = selectedProviders.has(provider);
