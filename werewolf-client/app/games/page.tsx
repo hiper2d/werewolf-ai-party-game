@@ -244,13 +244,13 @@ function DraftList({drafts}: {drafts: PreviewDraftSummary[]}) {
                             ) : null}
                             <div className="flex flex-col gap-1.5 min-w-0 flex-grow">
                                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-4">
-                                    <h2 className="text-[16px] capitalize text-[var(--fg-0)] font-semibold truncate">
+                                    <h2 className="min-w-0 text-[16px] capitalize text-[var(--fg-0)] font-semibold line-clamp-2 sm:line-clamp-1 break-words">
                                         {draft.theme}
                                         {draft.name && (
                                             <span className="text-[13px] font-normal text-[var(--fg-2)] ml-2">as {draft.name}</span>
                                         )}
                                     </h2>
-                                    <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-[var(--fg-2)]">
+                                    <div className="sm:flex-none flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-[var(--fg-2)]">
                                         <span>{formatCreationDate(draft.updatedAt)}</span>
                                         <span className="hidden sm:inline text-[var(--line-3)]">&middot;</span>
                                         <span className="font-medium text-[var(--fg-1)] uppercase tracking-[0.04em]">{draft.joined ? <>Joined &middot; not started</> : <>Draft &middot; not started</>}</span>
@@ -288,11 +288,11 @@ function GameList({games, userTier, userEmail}: {games: Game[]; userTier: string
                 >
                     <div className="flex justify-between items-start gap-2">
                         {isSameTier ? (
-                            <Link href={`/games/${game.id}`} className="flex-grow">
+                            <Link href={`/games/${game.id}`} className="flex-grow min-w-0">
                                 <GameListEntryContent game={game} playAs={joinedAs} />
                             </Link>
                         ) : (
-                            <div className="flex-grow cursor-not-allowed">
+                            <div className="flex-grow min-w-0 cursor-not-allowed">
                                 <GameListEntryContent game={game} locked />
                                 <p className="mt-2 text-[11px] text-[var(--fg-2)]">
                                     Switch to the <span className="font-medium uppercase">{game.createdWithTier}</span> tier to continue this game.
@@ -327,13 +327,13 @@ function GameListEntryContent({
             <div className="flex flex-col gap-1.5 min-w-0 flex-grow">
             {/* Top row: Theme and Date/Status */}
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 sm:gap-4">
-                <h2 className="text-[16px] capitalize text-[var(--fg-0)] font-semibold truncate">
+                <h2 className="min-w-0 text-[16px] capitalize text-[var(--fg-0)] font-semibold line-clamp-2 sm:line-clamp-1 break-words">
                     {game.theme}
                     {(playAs || game.humanPlayerName) && (
                         <span className="text-[13px] font-normal text-[var(--fg-2)] ml-2">as {playAs || game.humanPlayerName}{playAs ? ' · joined' : ''}</span>
                     )}
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-[var(--fg-2)]">
+                <div className="sm:flex-none flex flex-wrap items-center gap-x-2 text-[11px] font-mono text-[var(--fg-2)]">
                     <span>{formatCreationDate(game.createdAt)}</span>
                     <span className="hidden sm:inline text-[var(--line-3)]">&middot;</span>
                     <span className="font-medium text-[var(--fg-1)] uppercase tracking-[0.04em]">
@@ -343,7 +343,7 @@ function GameListEntryContent({
             </div>
 
             {/* Description row */}
-            <p className="text-[13px] text-[var(--fg-1)] line-clamp-2 leading-relaxed">{game.description}</p>
+            <p className="text-[13px] text-[var(--fg-1)] line-clamp-2 break-words leading-relaxed">{game.description}</p>
 
             {/* Bottom row: Tier */}
             <div className="text-[10px] font-mono uppercase tracking-[0.06em] text-[var(--fg-3)]">

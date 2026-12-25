@@ -1,5 +1,6 @@
 'use client';
 
+import { mergeMessages } from '../merge-messages';
 import { starterClipKeyFor, starterClipUrl } from "@/app/utils/starter-games";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { talkToAll, humanPlayerVote, getSuggestion } from "@/app/api/bot-actions";
@@ -1044,18 +1045,7 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
 
     const addMessages = useCallback((newMsgs: GameMessage[]) => {
         if (newMsgs.length === 0) return;
-        setMessages(prev => {
-            const existingIds = new Set(prev.map(m => m.id));
-            // A message hidden on another screen arrives again under its id, with the
-            // placeholder in place of its words: it replaces the one already shown.
-            const hiddenById = new Map(newMsgs.filter(m => m.id && m.hidden && existingIds.has(m.id)).map(m => [m.id, m]));
-            const uniqueNew = newMsgs.filter(m =>
-                m.id && !existingIds.has(m.id) && allowedRecipients.has(m.recipientName)
-            );
-            if (uniqueNew.length === 0 && hiddenById.size === 0) return prev;
-            const shown = hiddenById.size > 0 ? prev.map(m => (m.hidden ? m : hiddenById.get(m.id) ?? m)) : prev;
-            return [...shown, ...uniqueNew];
-        });
+        setMessages(prev => mergeMessages(prev, newMsgs, allowedRecipients));
     }, [allowedRecipients]);
 
     // Consume pending messages from parent (GamePage)

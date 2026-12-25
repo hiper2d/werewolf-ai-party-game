@@ -1036,8 +1036,9 @@ export default function CreateNewGamePage() {
                                     {themeError && <p className="text-[var(--danger)] text-[12px] mt-1">{themeError}</p>}
                                 </div>
                             </div>
-                            <div className="grid grid-cols-[minmax(0,1fr)_minmax(150px,200px)] gap-3 items-start">
-                                <div className="min-w-0">
+                            {/* One line where both fit, else the language drops under the instructions. */}
+                            <div className="flex flex-wrap gap-3 items-start">
+                                <div className="min-w-0 flex-[999_1_280px]">
                                     <div className="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
                                         <label className="text-[12px] font-medium text-[var(--fg-1)]">Instructions for the Game Master</label>
                                         <span className="text-[11px] text-[var(--fg-3)]">optional</span>
@@ -1051,7 +1052,7 @@ export default function CreateNewGamePage() {
                                         rows={2}
                                     />
                                 </div>
-                                <div>
+                                <div className="min-w-0 flex-[1_1_180px]">
                                     <div className="flex items-center gap-1.5 mb-1.5">
                                         <label className={labelStyle + ' !mb-0'}>Language</label>
                                         <InfoButton label="Language info" size={16}>

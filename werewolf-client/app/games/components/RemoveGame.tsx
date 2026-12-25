@@ -42,7 +42,7 @@ export default function RemoveGame({gameId, ownerEmail, leaveAs}: RemoveGameProp
     return (
         <>
             <button
-                className="ml-4 px-3 py-2 border-l border-[var(--line-1)] text-[var(--fg-3)] hover:text-[var(--danger)] transition-colors duration-[120ms]"
+                className="flex-none sm:ml-4 pl-3 pr-1 sm:pr-3 py-2 border-l border-[var(--line-1)] text-[var(--fg-3)] hover:text-[var(--danger)] transition-colors duration-[120ms]"
                 onClick={handleRemoveClick}
                 title={leaveAs ? "Leave game" : "Remove game"}
             >
