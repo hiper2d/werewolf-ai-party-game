@@ -19,6 +19,8 @@ interface AIModelSelectProps {
     hasError?: boolean;
     optionMetaFn?: (option: string) => OptionMeta | undefined;
     onFastOnlyChange?: (fastOnly: boolean) => void;
+    /** The closed picker's "9 models selected", for a form shown in another language. */
+    countLabel?: (count: number) => string;
 }
 
 const TAG_STYLES: Record<ModelTag, { text: string; border: string; bg: string; label: string }> = {
@@ -78,6 +80,7 @@ export default function AIModelSelect({
     disabled = false,
     hasError = false,
     optionMetaFn,
+    countLabel,
     onFastOnlyChange,
 }: AIModelSelectProps) {
     const [isOpen, setIsOpen] = useState(false);
@@ -251,7 +254,7 @@ export default function AIModelSelect({
         if (n === 0) return placeholder;
         if (n === 1) return getModelDisplayName(selectedOptions[0]);
         if (n <= 3) return selectedOptions.map(getModelDisplayName).join(', ');
-        return `${n} models selected`;
+        return countLabel ? countLabel(n) : `${n} models selected`;
     };
 
     return (

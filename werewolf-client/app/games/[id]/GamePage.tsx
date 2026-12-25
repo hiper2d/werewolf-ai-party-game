@@ -1974,7 +1974,7 @@ function GamePageContent({
 
             {/* Role explainer card: first open of a fresh game, or a role tag click */}
             {roleCardFor && (
-                <RoleCard role={roleCardFor.role} own={roleCardFor.own} onClose={closeRoleCard} />
+                <RoleCard role={roleCardFor.role} own={roleCardFor.own} onClose={closeRoleCard} language={game.language} />
             )}
 
             {/* Model Selection Dialog */}

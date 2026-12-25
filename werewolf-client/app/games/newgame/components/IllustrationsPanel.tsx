@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { AvatarDraftState, AvatarFraming, SCENE_WELCOME_KEY } from '@/app/api/game-models';
+import { useUiText } from '@/app/i18n/use-ui-text';
 import { circleFocus } from '@/app/utils/avatar-framing';
 import PlayerAvatar from '@/app/components/PlayerAvatar';
 
@@ -14,6 +15,8 @@ export interface CastEntry {
 }
 
 interface IllustrationsPanelProps {
+    /** The game's language: the panel is shown in it (English by default). */
+    language?: string;
     // null = nothing drawn yet for this preview
     draft: AvatarDraftState | null;
     cast: CastEntry[];
@@ -60,10 +63,10 @@ const captionColor = (kind: CastEntry['kind']) =>
 
 const MONO_LABEL = 'text-[10px] font-mono uppercase tracking-[0.08em] text-[var(--fg-2)]';
 
-const PaidBadge = ({ muted = false }: { muted?: boolean }) => (
+const PaidBadge = ({ label, muted = false }: { label: string; muted?: boolean }) => (
     <span className={`text-[10px] font-mono font-bold tracking-[0.1em] px-[5px] py-px rounded-[5px] border ${
         muted ? 'text-[var(--fg-3)] bg-[var(--bg-2)] border-[var(--line-2)]' : 'text-[var(--accent)] bg-[var(--accent-soft)] border-[var(--accent-line)]'}`}>
-        PAID
+        {label}
     </span>
 );
 
@@ -94,7 +97,8 @@ const Spinner = ({ size = 16 }: { size?: number }) => (
  * set lives in the user's illustration draft until createGame adopts it.
  * @category Game
  */
-export default function IllustrationsPanel({ draft, cast, castChanged, styleChanged, busy, error, onGenerate, locked = false, upgradeHref = '/profile', imageUrlFn, onPortraitClick }: IllustrationsPanelProps) {
+export default function IllustrationsPanel({ language, draft, cast, castChanged, styleChanged, busy, error, onGenerate, locked = false, upgradeHref = '/profile', imageUrlFn, onPortraitClick }: IllustrationsPanelProps) {
+    const { t } = useUiText(language);
     const [sceneFailed, setSceneFailed] = useState(false);
     const imgUrl = (key: string) => imageUrlFn ? imageUrlFn(key) : draftImageUrl(draft!, key);
     const drawing = draft?.status === 'generating';
@@ -115,17 +119,17 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                     </span>
                     <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-semibold text-[var(--fg-2)]">Illustrations</span>
-                            <PaidBadge muted />
+                            <span className="text-[13px] font-semibold text-[var(--fg-2)]">{t('art_title')}</span>
+                            <PaidBadge label={t('art_paid')} muted />
                         </div>
-                        <div className="text-[12px] text-[var(--fg-3)] [text-wrap:pretty]">On the free tier the game draws its own set when it starts — you just can&rsquo;t direct it here.</div>
+                        <div className="text-[12px] text-[var(--fg-3)] [text-wrap:pretty]">{t('art_locked_note')}</div>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
                     <button type="button" disabled className="px-3.5 py-[9px] text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-2)] text-[var(--fg-3)] cursor-not-allowed whitespace-nowrap">
-                        Draw the cast
+                        {t('art_draw')}
                     </button>
-                    <Link href={upgradeHref} className="text-[12px] font-medium text-[var(--accent)] hover:text-[var(--accent-text)] whitespace-nowrap">Upgrade</Link>
+                    <Link href={upgradeHref} className="text-[12px] font-medium text-[var(--accent)] hover:text-[var(--accent-text)] whitespace-nowrap">{t('art_upgrade')}</Link>
                 </div>
             </div>
         );
@@ -140,10 +144,10 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                     </span>
                     <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-semibold text-[var(--fg-0)]">Illustrations</span>
-                            <PaidBadge />
+                            <span className="text-[13px] font-semibold text-[var(--fg-0)]">{t('art_title')}</span>
+                            <PaidBadge label={t('art_paid')} />
                         </div>
-                        <div className="text-[12px] text-[var(--fg-2)] [text-wrap:pretty]">{portraitCount} portraits and the opening scene, in your art style · about 30s</div>
+                        <div className="text-[12px] text-[var(--fg-2)] [text-wrap:pretty]">{t('art_offer', { count: portraitCount })}</div>
                         {(error || draft?.error) && <div className="mt-1 text-[12px] text-[var(--danger)]">{error ?? draft?.error}</div>}
                     </div>
                 </div>
@@ -154,7 +158,7 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                     className="flex items-center gap-2 px-3.5 py-[9px] text-[13px] font-medium rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-all duration-[120ms]"
                 >
                     {busy && <Spinner size={14} />}
-                    Draw the cast
+                    {t('art_draw')}
                 </button>
             </div>
         );
@@ -164,8 +168,8 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
         <div>
             {/* Section header */}
             <div className="flex items-center gap-2.5 flex-wrap mb-2.5">
-                <h3 className="m-0 text-[15px] font-semibold text-[var(--fg-0)]">Illustrations</h3>
-                <PaidBadge />
+                <h3 className="m-0 text-[15px] font-semibold text-[var(--fg-0)]">{t('art_title')}</h3>
+                <PaidBadge label={t('art_paid')} />
                 <span className="flex-1 h-px bg-[var(--line-1)] min-w-[20px]" />
                 {drawn && (
                     <button
@@ -175,7 +179,7 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                         className="flex items-center gap-[7px] px-[11px] py-1.5 text-[12px] font-medium rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-3)] text-[var(--fg-1)] hover:bg-[var(--bg-4)] hover:text-[var(--fg-0)] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-all duration-[120ms]"
                     >
                         <RefreshIcon spinning={busy} />
-                        Redraw everything
+                        {t('art_redraw')}
                     </button>
                 )}
             </div>
@@ -186,23 +190,23 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                     <>
                         <div className="flex items-center gap-2.5 flex-wrap">
                             <Spinner />
-                            <span className="text-[13px] font-medium text-[var(--fg-0)]">Drawing the cast…</span>
+                            <span className="text-[13px] font-medium text-[var(--fg-0)]">{t('art_drawing')}</span>
                             <span className="text-[11px] font-mono text-[var(--fg-2)]">
-                                {portraitCount} portraits{stages.portraits ? ' ✓' : ''} · scene {stages.scene ? '✓' : 'queued'}
+                                {t('art_portraits_progress', { count: portraitCount })}{stages.portraits ? ' ✓' : ''} · {t(stages.scene ? 'art_scene_done' : 'art_scene_queued')}
                             </span>
                             <span className="flex-1" />
-                            <span className="text-[12px] text-[var(--fg-3)]">You can keep editing the preview.</span>
+                            <span className="text-[12px] text-[var(--fg-3)]">{t('art_keep_editing')}</span>
                         </div>
                         <div className="h-[3px] rounded-[2px] bg-[var(--bg-3)] overflow-hidden">
                             <div className="h-full bg-[var(--accent)] transition-[width] duration-700 ease-out" style={{ width: `${Math.round(progress * 100)}%` }} />
                         </div>
                         <div className="flex gap-[22px] items-start flex-wrap">
                             <div className="flex-[1_1_320px] min-w-0">
-                                <div className={`${MONO_LABEL} mb-2`}>Opening scene</div>
+                                <div className={`${MONO_LABEL} mb-2`}>{t('art_opening_scene')}</div>
                                 <div className="w-full max-w-[400px] aspect-video rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] animate-shimmer" />
                             </div>
                             <div className="flex-[1_1_300px] min-w-0">
-                                <div className={`${MONO_LABEL} mb-2`}>Portraits · {portraitCount}</div>
+                                <div className={`${MONO_LABEL} mb-2`}>{t('art_portraits')} · {portraitCount}</div>
                                 <div className="grid grid-cols-[repeat(auto-fit,minmax(56px,1fr))] gap-x-2.5 gap-y-3">
                                     {cast.map(entry => (
                                         <div key={entry.key} className="w-[46px] h-[46px] rounded-full bg-[var(--bg-2)] border border-[var(--line-2)] animate-shimmer justify-self-center" />
@@ -215,12 +219,12 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                     <>
                         <div className="flex gap-[22px] items-start flex-wrap">
                             <div className="flex-[1_1_320px] min-w-0">
-                                <div className={`${MONO_LABEL} mb-2`}>Opening scene</div>
+                                <div className={`${MONO_LABEL} mb-2`}>{t('art_opening_scene')}</div>
                                 {draft!.hasScene && !sceneFailed ? (
                                     // eslint-disable-next-line @next/next/no-img-element -- authed dynamic route; next/image can't optimize it
                                     <img
                                         src={imageUrlFn ? imageUrlFn(SCENE_WELCOME_KEY) : `/api/avatar-drafts/${SCENE_WELCOME_KEY}?v=${draft!.version}`}
-                                        alt="Opening scene"
+                                        alt={t('art_opening_scene')}
                                         width={400}
                                         height={225}
                                         className="w-full max-w-[400px] aspect-video object-cover rounded-[8px] bg-[var(--bg-2)] block"
@@ -228,12 +232,12 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                                     />
                                 ) : (
                                     <div className="w-full max-w-[400px] aspect-video rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] flex items-center justify-center text-[12px] text-[var(--fg-3)]">
-                                        The scene didn&rsquo;t come out &mdash; redraw to try again.
+                                        {t('art_scene_failed')}
                                     </div>
                                 )}
                             </div>
                             <div className="flex-[1_1_300px] min-w-0">
-                                <div className={`${MONO_LABEL} mb-2`}>Portraits · {portraitCount}</div>
+                                <div className={`${MONO_LABEL} mb-2`}>{t('art_portraits')} · {portraitCount}</div>
                                 <div className="grid grid-cols-[repeat(auto-fit,minmax(56px,1fr))] gap-x-2.5 gap-y-3">
                                     {cast.map(entry => {
                                         const framing = draft && !imageUrlFn ? draftFraming(draft, entry.key) : undefined;
@@ -249,8 +253,8 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                                                     <button
                                                         type="button"
                                                         onClick={() => onPortraitClick(entry)}
-                                                        aria-label={`Reframe ${entry.name}'s portrait`}
-                                                        title={`Reframe ${entry.name}'s portrait`}
+                                                        aria-label={t('art_reframe', { name: entry.name })}
+                                                        title={t('art_reframe', { name: entry.name })}
                                                         className="p-0 border-none bg-transparent rounded-full cursor-pointer transition-all duration-[120ms] hover:scale-[1.08] hover:shadow-[0_0_0_2px_var(--accent)] focus-visible:shadow-[0_0_0_2px_var(--accent)] outline-none"
                                                     >
                                                         {portrait}
@@ -264,11 +268,11 @@ export default function IllustrationsPanel({ draft, cast, castChanged, styleChan
                             </div>
                         </div>
                         <p className="m-0 text-[12px] leading-[1.5] text-[var(--fg-3)]">
-                            All portraits come from one drawn sheet &mdash; click any of them to move its crop frame. Redrawing in the same style keeps the old set, and every character can be switched back on their card.
+                            {t('art_note')}
                         </p>
                         {(castChanged || styleChanged) && (
                             <p className="m-0 text-[12px] leading-[1.5] text-[var(--fg-2)]">
-                                {castChanged && styleChanged ? 'Names and art style changed' : castChanged ? 'Names changed' : 'Art style changed'} since these were drawn. Redraw to match &mdash; otherwise the game draws a fresh set when it starts.
+                                {t(castChanged && styleChanged ? 'art_changed_both' : castChanged ? 'art_changed_names' : 'art_changed_style')}
                             </p>
                         )}
                         {error && <p className="m-0 text-[12px] text-[var(--danger)]">{error}</p>}

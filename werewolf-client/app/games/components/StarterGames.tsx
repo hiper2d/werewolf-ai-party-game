@@ -12,12 +12,14 @@ import {readLocalDeviceId} from '@/app/utils/device-local';
 import DeviceCheckNote from '@/app/components/DeviceCheckNote';
 import {starterCardPictureUrl, starterIntroKey, starterTableLine, type StarterCard} from '@/app/utils/starter-games';
 import RoleCard from '@/app/games/[id]/components/RoleCard';
+import {UI_TEXT_EN, type UiTextKey} from '@/app/i18n/en';
+import {useUiText} from '@/app/i18n/use-ui-text';
+import {preferredLanguage, rememberLanguage} from '@/app/i18n/preferred-language';
 import {GAME_ROLES} from '@/app/api/game-models';
 import {INPUT_LIMITS} from '@/app/utils/input-limits';
 import {validatePlayerName} from '@/app/utils/name-utils';
 import {DEFAULT_GAME_LANGUAGE, GAME_LANGUAGES} from '@/app/ai/game-language';
 
-const LANGUAGE_STORAGE_KEY = 'starterLanguage';
 const SIZE_STORAGE_KEY = 'starterPlayers';
 
 /**
@@ -52,17 +54,11 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
     const [language, setLanguage] = useState(DEFAULT_GAME_LANGUAGE);
     // After mount (the server cannot know): the last pick, else the browser's language.
     useEffect(() => {
-        const codes = offeredCodes.split(',');
-        let saved: string | null = null;
-        try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY); } catch { /* private mode */ }
-        const wanted = [saved, ...(navigator.languages ?? [navigator.language])]
-            .map(code => (code ?? '').toLowerCase().split('-')[0])
-            .find(code => codes.includes(code));
-        if (wanted) setLanguage(wanted);
+        setLanguage(preferredLanguage(offeredCodes.split(',')));
     }, [offeredCodes]);
     const chooseLanguage = (code: string) => {
         setLanguage(code);
-        try { localStorage.setItem(LANGUAGE_STORAGE_KEY, code); } catch { /* private mode */ }
+        rememberLanguage(code);
     };
 
     // The table size, for an account (a guest always plays the smallest): every size some
@@ -165,6 +161,16 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
         router.push(`/games/${introGameId}`);
     }, [introGameId, introBegun, router]);
     const introCard = intro ? cards.find(card => card.id === intro.templateId) : undefined;
+    // The role card is in the language the story is dealt in (its own when it has no
+    // translation); the text is fetched as soon as the language is known.
+    const cardLanguage = (card: StarterCard) => card.languages?.includes(language) ? language : card.languages?.[0];
+    const {t} = useUiText(introCard ? cardLanguage(introCard) : language);
+    const tableLine = (table: StarterCard['tables'][number]) => {
+        const english = starterTableLine(table.players, table.werewolfCount, table.specialRoles);
+        // The fixed tables are translated as whole lines; an odd one is described in English.
+        const key = `card_table_${table.players}` as UiTextKey;
+        return UI_TEXT_EN[key] === english ? t(key) : english;
+    };
 
     // The stories are ONE row that scrolls sideways: three cards on a wide screen, two on a
     // medium one, one on a phone with the edge of the next showing. `shown` is which cards
@@ -278,8 +284,9 @@ export default function StarterGames({cards, defaultName, guest = false, backdro
                     own
                     locked
                     backdropSrc={starterCardPictureUrl(introCard, pictureOf(introCard))}
-                    note={<>{introCard.title}. {starterTableLine(tableOf(introCard).players, tableOf(introCard).werewolfCount, tableOf(introCard).specialRoles)}</>}
-                    actionLabel={!intro.begun ? 'Begin' : intro.gameId ? 'Opening…' : 'Setting the table…'}
+                    language={cardLanguage(introCard)}
+                    note={<>{introCard.title}. {tableLine(tableOf(introCard))}</>}
+                    actionLabel={t(!intro.begun ? 'card_begin' : intro.gameId ? 'card_opening' : 'card_setting_table')}
                     actionDisabled={intro.begun === true}
                     onClose={() => setIntro(current => current ? {...current, begun: true} : current)}
                 />,

@@ -11,7 +11,8 @@
  *      app/ai/game-text/locales/<code>.json, rendered through `gameText()` from
  *      app/ai/game-text. The locale test keeps every file complete; adding or editing an
  *      English line means running scripts/translate-game-text.ts.
- * The app chrome (buttons, modals, the rules page) stays English: it is not game content.
+ * Since 2026-12-24 the new-game form with its preview, the role cards and the rules page are
+ * shown in the language too (app/i18n). The rest of the site stays English.
  *
  * Player names are identifiers (one word of letters and digits in ANY script — name-utils.ts)
  * and are never translated or inflected; a non-English cast is named in the game's own

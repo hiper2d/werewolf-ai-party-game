@@ -30,15 +30,17 @@ import SelectDropdown from '@/app/components/SelectDropdown';
 import {ART_STYLE_MAX_LENGTH, sanitizeArtStyle} from "@/app/utils/art-style";
 import {INPUT_LIMITS} from "@/app/utils/input-limits";
 import {ttsService} from "@/app/services/tts-service";
-import {getVoiceConfig, getDefaultVoiceProvider, SUPPORTED_VOICE_PROVIDERS, VOICE_PROVIDER_DESCRIPTIONS, VOICE_PROVIDER_DISPLAY_NAMES, VoiceProvider} from "@/app/ai/voice-config";
+import {getVoiceConfig, getDefaultVoiceProvider, SUPPORTED_VOICE_PROVIDERS, VOICE_PROVIDER_DISPLAY_NAMES, VoiceProvider} from "@/app/ai/voice-config";
 import {DEFAULT_GAME_LANGUAGE, GAME_LANGUAGES} from "@/app/ai/game-language";
+import type {UiTextKey} from "@/app/i18n/en";
+import {useUiText} from "@/app/i18n/use-ui-text";
+import {preferredLanguage, rememberLanguage} from "@/app/i18n/preferred-language";
+import {FORM_DEFAULTS, translateDefault} from "@/app/games/newgame/form-defaults";
 import {previewEdits} from '@/app/games/newgame/preview-edits';
 
 // Marks `lastSavedDraftRef` right after a saved preview was opened: the form's first state
 // is what the server already has.
 const RESTORED_DRAFT = '\u0000restored';
-const RANDOM_NAMES = ['Bob', 'John', 'Alex', 'Sam', 'Max', 'Leo', 'Kai', 'Finn'];
-const RANDOM_THEMES = ['Dracula', 'Sherlock Holmes', 'Cthulhu Mythos', 'Treasure Island', 'Spaceship Crew', 'Wild West Town'];
 
 function pickRandom<T>(arr: T[]): T {
     return arr[Math.floor(Math.random() * arr.length)];
@@ -72,18 +74,11 @@ const botNameErrorsFor = (humanName: string, botNames: string[]): {[key: number]
     return errors;
 };
 
-const validateTheme = (theme: string): string | null => {
-    if (!theme.trim()) {
-        return "Theme cannot be empty";
-    }
-    return null;
-};
-
 const AVAILABLE_ROLES = [GAME_ROLES.DOCTOR, GAME_ROLES.DETECTIVE, GAME_ROLES.MANIAC];
-const ROLE_TOOLTIPS: Record<string, string> = {
-    [GAME_ROLES.DOCTOR]: 'Each night, protects one player from werewolf attacks. Cannot protect the same player two nights in a row. Has a one-time ability to kill instead of protect.',
-    [GAME_ROLES.DETECTIVE]: 'Each night, investigates one player to learn if they are evil (werewolf or maniac) or innocent. Cannot investigate the same player twice. Has a one-time ability to kill a player instead of investigating.',
-    [GAME_ROLES.MANIAC]: 'Each night, abducts one player — blocking all their actions and any actions targeting them. Abductions are secret. If the maniac dies at night, the abducted victim dies too. Aligned with villagers.',
+const ROLE_INFO_KEYS: Record<string, UiTextKey> = {
+    [GAME_ROLES.DOCTOR]: 'form_doctor_info',
+    [GAME_ROLES.DETECTIVE]: 'form_detective_info',
+    [GAME_ROLES.MANIAC]: 'form_maniac_info',
 };
 const ROLE_GLYPHS: Record<string, React.ReactNode> = {
     doctor: (
@@ -107,12 +102,28 @@ export default function CreateNewGamePage() {
     const router = useRouter();
 
     // All hooks must be called before any conditional returns
-    const [name, setName] = useState(() => pickRandom(RANDOM_NAMES));
-    const [theme, setTheme] = useState(() => pickRandom(RANDOM_THEMES));
+    const [name, setName] = useState(() => pickRandom(FORM_DEFAULTS[DEFAULT_GAME_LANGUAGE].names));
+    const [theme, setTheme] = useState(() => pickRandom(FORM_DEFAULTS[DEFAULT_GAME_LANGUAGE].themes));
     const [description, setDescription] = useState('');
     // The language the whole game is played in (story, bots, Game Master). Fixed once the
     // preview is generated: the story and the translated fixed lines are made for it.
+    // The form itself is shown in it too, and an untouched name and theme follow it.
     const [language, setLanguage] = useState<string>(DEFAULT_GAME_LANGUAGE);
+    const {t, lang: shownLanguage} = useUiText(language);
+    const switchLanguage = (next: string) => {
+        setName(current => translateDefault('names', current, language, next));
+        setTheme(current => translateDefault('themes', current, language, next));
+        setLanguage(next);
+    };
+    // A new form starts in the last picked language, else the browser's. A saved preview
+    // brings its own.
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get('draft')) return;
+        const preferred = preferredLanguage();
+        setName(current => translateDefault('names', current, DEFAULT_GAME_LANGUAGE, preferred));
+        setTheme(current => translateDefault('themes', current, DEFAULT_GAME_LANGUAGE, preferred));
+        setLanguage(preferred);
+    }, []);
     // Free-text drawing direction for avatars/illustrations — image prompts only,
     // never the story prompts. Stays editable after the preview is generated, so
     // the live value (not the one baked into gameData) is what createGame gets.
@@ -292,10 +303,10 @@ export default function CreateNewGamePage() {
         const nameValidationError = validateName(name);
         setNameError(nameValidationError);
 
-        const themeValidationError = validateTheme(theme);
+        const themeValidationError = theme.trim() ? null : t('form_theme_empty');
         setThemeError(themeValidationError);
 
-        let playersAiValidationError = selectedPlayerAiTypes.length === 0 ? 'At least one AI model must be selected' : null;
+        let playersAiValidationError = selectedPlayerAiTypes.length === 0 ? t('form_models_empty') : null;
 
         if (!playersAiValidationError && userTier === USER_TIERS.FREE) {
             const requiredBots = Math.max(0, playerCount - 1);
@@ -659,12 +670,12 @@ export default function CreateNewGamePage() {
     // "Your Role" options. Villager and Werewolf are always available; the special roles
     // are only selectable when their corresponding special role is enabled above.
     const humanRoleOptions = [
-        { value: RANDOM_ROLE, label: 'Random' },
-        { value: GAME_ROLES.VILLAGER, label: 'Villager' },
-        { value: GAME_ROLES.WEREWOLF, label: 'Werewolf' },
-        { value: GAME_ROLES.MANIAC, label: 'Maniac', disabled: !specialRoles.includes(GAME_ROLES.MANIAC) },
-        { value: GAME_ROLES.DOCTOR, label: 'Doctor', disabled: !specialRoles.includes(GAME_ROLES.DOCTOR) },
-        { value: GAME_ROLES.DETECTIVE, label: 'Detective', disabled: !specialRoles.includes(GAME_ROLES.DETECTIVE) },
+        { value: RANDOM_ROLE, label: t('form_random') },
+        { value: GAME_ROLES.VILLAGER, label: t('role_villager_name') },
+        { value: GAME_ROLES.WEREWOLF, label: t('role_werewolf_name') },
+        { value: GAME_ROLES.MANIAC, label: t('role_maniac_name'), disabled: !specialRoles.includes(GAME_ROLES.MANIAC) },
+        { value: GAME_ROLES.DOCTOR, label: t('role_doctor_name'), disabled: !specialRoles.includes(GAME_ROLES.DOCTOR) },
+        { value: GAME_ROLES.DETECTIVE, label: t('role_detective_name'), disabled: !specialRoles.includes(GAME_ROLES.DETECTIVE) },
     ];
 
     const handleGeneratePreview = async () => {
@@ -985,13 +996,13 @@ export default function CreateNewGamePage() {
     const werewolfPercent = playerCount > 0 ? Math.round(werewolfCount / playerCount * 100) : 0;
 
     return (
-        <div className="flex flex-col w-full h-full max-w-[1040px] mx-auto pt-6 sm:pt-10 pb-16 gap-7">
+        <div lang={shownLanguage} className="flex flex-col w-full h-full max-w-[1040px] mx-auto pt-6 sm:pt-10 pb-16 gap-7">
             {/* Form card */}
             <div className="bg-[var(--bg-1)] border border-[var(--line-1)] rounded-[var(--radius-xl)] shadow-card">
                 <div className="flex items-center justify-between gap-3 flex-wrap px-[clamp(16px,3vw,28px)] py-[18px] border-b border-[var(--line-1)]">
                     <div className="flex items-baseline gap-3 flex-wrap min-w-0">
-                        <h1 className="m-0 text-lg font-semibold text-[var(--fg-0)]">Create New Game</h1>
-                        <span className={monoMeta}>{playerCount} players · {werewolfCount} {werewolfCount === 1 ? 'wolf' : 'wolves'} · {specialRoles.length} special {specialRoles.length === 1 ? 'role' : 'roles'}</span>
+                        <h1 className="m-0 text-lg font-semibold text-[var(--fg-0)]">{t('form_title')}</h1>
+                        <span className={monoMeta}>{t('form_players', {count: playerCount})} · {t('form_wolves', {count: werewolfCount})} · {t(specialRoles.length === 1 ? 'form_special_one' : 'form_special_many', {count: specialRoles.length})}</span>
                     </div>
                     <button
                         type="button"
@@ -999,22 +1010,22 @@ export default function CreateNewGamePage() {
                         onClick={handleGeneratePreview}
                         disabled={!isFormValid || isLoading}
                     >
-                        {isLoading ? 'Generating…' : gameData ? 'Regenerate Preview' : 'Generate Preview'}
+                        {isLoading ? t('form_generating') : gameData ? t('form_regenerate_preview') : t('form_generate')}
                     </button>
                 </div>
 
                 <form id="create-game-form" className="flex flex-col" onSubmit={e => e.preventDefault()}>
                     {/* Setting */}
                     <div className={`${SECTION} border-b border-[var(--line-1)]`}>
-                        <div className={SECTION_LABEL}>Setting</div>
+                        <div className={SECTION_LABEL}>{t('form_setting')}</div>
                         <div className={SECTION_BODY}>
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                                 <div>
-                                    <label className={labelStyle}>Your name</label>
+                                    <label className={labelStyle}>{t('form_your_name')}</label>
                                     <input
                                         className={`${inputStyle} ${nameError ? '!border-[var(--danger)]' : ''}`}
                                         type="text"
-                                        placeholder="Your name"
+                                        placeholder={t('form_your_name')}
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         maxLength={INPUT_LIMITS.playerName}
@@ -1023,11 +1034,11 @@ export default function CreateNewGamePage() {
                                     {nameError && <p className="text-[var(--danger)] text-[12px] mt-1">{nameError}</p>}
                                 </div>
                                 <div>
-                                    <label className={labelStyle}>Game title</label>
+                                    <label className={labelStyle}>{t('form_game_title')}</label>
                                     <input
                                         className={`${inputStyle} ${themeError ? '!border-[var(--danger)]' : ''}`}
                                         type="text"
-                                        placeholder="Theme or setting"
+                                        placeholder={t('form_theme_placeholder')}
                                         value={theme}
                                         onChange={(e) => setTheme(e.target.value)}
                                         maxLength={INPUT_LIMITS.gameTitle}
@@ -1040,12 +1051,12 @@ export default function CreateNewGamePage() {
                             <div className="flex flex-wrap gap-3 items-start">
                                 <div className="min-w-0 flex-[999_1_280px]">
                                     <div className="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
-                                        <label className="text-[12px] font-medium text-[var(--fg-1)]">Instructions for the Game Master</label>
-                                        <span className="text-[11px] text-[var(--fg-3)]">optional</span>
+                                        <label className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_instructions')}</label>
+                                        <span className="text-[11px] text-[var(--fg-3)]">{t('form_optional')}</span>
                                     </div>
                                     <textarea
                                         className={`${inputStyle} min-h-[58px] resize-y leading-[1.5]`}
-                                        placeholder="A single family with old grudges. A horror twist. All characters female…"
+                                        placeholder={t('form_instructions_placeholder')}
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
                                         maxLength={INPUT_LIMITS.gmInstructions}
@@ -1054,28 +1065,28 @@ export default function CreateNewGamePage() {
                                 </div>
                                 <div className="min-w-0 flex-[1_1_180px]">
                                     <div className="flex items-center gap-1.5 mb-1.5">
-                                        <label className={labelStyle + ' !mb-0'}>Language</label>
-                                        <InfoButton label="Language info" size={16}>
-                                            The language the whole game is played in: the story, every character, the Game Master and the bots. Names stay as written. Fixed once the preview is generated — regenerate to switch. Smaller, faster models hold a language less reliably over long passages.
+                                        <label className={labelStyle + ' !mb-0'}>{t('form_language')}</label>
+                                        <InfoButton label={t('form_language')} size={16}>
+                                            {t('form_language_info')}
                                         </InfoButton>
                                     </div>
                                     <SelectDropdown
                                         options={GAME_LANGUAGES.map(l => ({ value: l.code, label: l.native, secondaryLabel: l.code === DEFAULT_GAME_LANGUAGE ? undefined : l.name }))}
                                         value={language}
-                                        onChange={setLanguage}
+                                        onChange={next => { switchLanguage(next); rememberLanguage(next); }}
                                         disabled={!!gameData}
                                     />
                                 </div>
                             </div>
                             <div>
                                 <div className="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
-                                    <label className="text-[12px] font-medium text-[var(--fg-1)]">Art style</label>
-                                    <span className="text-[11px] text-[var(--fg-3)]">optional · sets how portraits and scenes are drawn</span>
+                                    <label className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_art_style')}</label>
+                                    <span className="text-[11px] text-[var(--fg-3)]">{t('form_art_style_note')}</span>
                                 </div>
                                 <input
                                     className={inputStyle}
                                     type="text"
-                                    placeholder="90s anime cel animation, muted watercolor, gritty noir comic…"
+                                    placeholder={t('form_art_style_placeholder')}
                                     value={artStyle}
                                     onChange={(e) => { setArtStyle(e.target.value); setArtStyleNotice(null); }}
                                     maxLength={ART_STYLE_MAX_LENGTH}
@@ -1089,31 +1100,31 @@ export default function CreateNewGamePage() {
 
                     {/* The table */}
                     <div className={`${SECTION} border-b border-[var(--line-1)]`}>
-                        <div className={SECTION_LABEL}>The table</div>
+                        <div className={SECTION_LABEL}>{t('form_table')}</div>
                         <div className={SECTION_BODY}>
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
                                 <div>
-                                    <label className={labelStyle}>Players</label>
+                                    <label className={labelStyle}>{t('form_players_label')}</label>
                                     <SelectDropdown
-                                        options={playerOptions.map(count => ({ value: String(count), label: `${count} players`, displayLabel: String(count) }))}
+                                        options={playerOptions.map(count => ({ value: String(count), label: t('form_players', {count}), displayLabel: String(count) }))}
                                         value={String(playerCount)}
                                         onChange={(val) => setPlayerCount(Number(val))}
                                     />
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-1.5 mb-1.5">
-                                        <label className="text-[12px] font-medium text-[var(--fg-1)]">Werewolves</label>
+                                        <label className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_werewolves_label')}</label>
                                         <span className={monoMeta}>{werewolfPercent}%</span>
-                                        <InfoButton label="Werewolf count hint" size={16}>For a balanced game, werewolves should be about 20–30% of all players.</InfoButton>
+                                        <InfoButton label={t('form_werewolves_label')} size={16}>{t('form_werewolves_info')}</InfoButton>
                                     </div>
                                     <SelectDropdown
-                                        options={Array.from({length: maxWerewolves - MIN_WEREWOLVES + 1}, (_, i) => ({ value: String(MIN_WEREWOLVES + i), label: `${MIN_WEREWOLVES + i} werewolves`, displayLabel: String(MIN_WEREWOLVES + i) }))}
+                                        options={Array.from({length: maxWerewolves - MIN_WEREWOLVES + 1}, (_, i) => ({ value: String(MIN_WEREWOLVES + i), label: t('form_werewolves_option', {count: MIN_WEREWOLVES + i}), displayLabel: String(MIN_WEREWOLVES + i) }))}
                                         value={String(werewolfCount)}
                                         onChange={(val) => setWerewolfCount(Number(val))}
                                     />
                                 </div>
                                 <div>
-                                    <label className={labelStyle}>Your role</label>
+                                    <label className={labelStyle}>{t('form_your_role')}</label>
                                     <SelectDropdown
                                         options={humanRoleOptions}
                                         value={humanPlayerRole}
@@ -1122,17 +1133,17 @@ export default function CreateNewGamePage() {
                                 </div>
                             </div>
                             <div>
-                                <label className={labelStyle}>Special roles</label>
+                                <label className={labelStyle}>{t('form_special_roles')}</label>
                                 <div className="flex flex-wrap items-center gap-2">
                                     {AVAILABLE_ROLES.map(role => {
                                         const isSelected = specialRoles.includes(role);
-                                        const roleName = role.charAt(0).toUpperCase() + role.slice(1);
+                                        const roleName = t(`role_${role}_name` as UiTextKey);
                                         return (
                                             <React.Fragment key={role}>
                                                 <button
                                                     type="button"
                                                     aria-pressed={isSelected}
-                                                    title={ROLE_TOOLTIPS[role]}
+                                                    title={t(ROLE_INFO_KEYS[role])}
                                                     onClick={() => setSpecialRoles(isSelected ? specialRoles.filter(r => r !== role) : [...specialRoles, role])}
                                                     className={`flex items-center gap-2 pl-2 pr-3 py-[7px] rounded-[var(--radius-md)] border text-[13px] font-medium whitespace-nowrap transition-all duration-[120ms] ${
                                                         isSelected
@@ -1145,11 +1156,11 @@ export default function CreateNewGamePage() {
                                                     </span>
                                                     {roleName}
                                                 </button>
-                                                <InfoButton label={`${roleName} role info`}>{ROLE_TOOLTIPS[role]}</InfoButton>
+                                                <InfoButton label={roleName}>{t(ROLE_INFO_KEYS[role])}</InfoButton>
                                             </React.Fragment>
                                         );
                                     })}
-                                    <span className="text-[12px] text-[var(--fg-3)]">Click to toggle</span>
+                                    <span className="text-[12px] text-[var(--fg-3)]">{t('form_click_to_toggle')}</span>
                                 </div>
                             </div>
                         </div>
@@ -1157,19 +1168,20 @@ export default function CreateNewGamePage() {
 
                     {/* The bots */}
                     <div className={SECTION}>
-                        <div className={SECTION_LABEL}>The bots</div>
+                        <div className={SECTION_LABEL}>{t('form_bots')}</div>
                         <div className={SECTION_BODY}>
                             {/* The model picker opens a search + provider-chip
                                 popover the width of its trigger, so it gets the
                                 whole row; halving it on a tablet wrapped the
                                 chips into a tall narrow list. */}
                             <div>
-                                <label className={labelStyle}>Models bots are drawn from</label>
+                                <label className={labelStyle}>{t('form_models_label')}</label>
                                 <AIModelSelect
                                     options={playerModelOptions}
                                     selectedOptions={selectedPlayerAiTypes}
                                     onChange={setSelectedPlayerAiTypes}
-                                    placeholder="Select AI models for bots..."
+                                    placeholder={t('form_models_placeholder')}
+                                    countLabel={count => t('form_models_selected', {count})}
                                     className="w-full"
                                     hasError={!!playersAiError}
                                     disabled={!isTierLoaded}
@@ -1179,7 +1191,7 @@ export default function CreateNewGamePage() {
                                 {playersAiError && <p className="text-[var(--danger)] text-[12px] mt-1">{playersAiError}</p>}
                             </div>
                             <div className="max-w-[420px]">
-                                <label className={labelStyle}>Game Master model</label>
+                                <label className={labelStyle}>{t('form_gm_model')}</label>
                                 <ModelSelectDropdown
                                     options={gmModelOptions}
                                     value={gameMasterAiType}
@@ -1188,38 +1200,38 @@ export default function CreateNewGamePage() {
                             </div>
                             <div className="flex items-center gap-5 flex-wrap pt-0.5">
                                 <div className="flex items-center gap-2.5">
-                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">Bot mode</span>
+                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_bot_mode')}</span>
                                     <SegmentedControl<GameMode>
                                         value={gameMode}
-                                        options={[{ value: GAME_MODES.ROLEPLAY, label: 'Role-play' }, { value: GAME_MODES.TACTICAL, label: 'Plain' }]}
+                                        options={[{ value: GAME_MODES.ROLEPLAY, label: t('form_mode_roleplay') }, { value: GAME_MODES.TACTICAL, label: t('form_mode_plain') }]}
                                         onChange={setGameMode}
                                     />
-                                    <InfoButton label="Bot mode info">
-                                        Role-play: bots are their characters — stories, grudges and motives drive whom they trust and vote for, alongside game evidence. Plain: the character is a facade over a strategist; only votes, claims and contradictions may drive suspicion.
+                                    <InfoButton label={t('form_bot_mode')}>
+                                        {t('form_bot_mode_info')}
                                     </InfoButton>
                                 </div>
                                 <div className="flex items-center gap-2.5">
-                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">Voices</span>
+                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_voices')}</span>
                                     <SegmentedControl<VoiceProvider>
                                         value={voiceProvider}
                                         options={[getDefaultVoiceProvider(), ...SUPPORTED_VOICE_PROVIDERS.filter(p => p !== getDefaultVoiceProvider())].map(p => ({ value: p, label: VOICE_PROVIDER_DISPLAY_NAMES[p] }))}
                                         onChange={setVoiceProvider}
                                         disabled={!!gameData}
                                     />
-                                    <InfoButton label="Voices info">
-                                        The voice set every character is cast from. {VOICE_PROVIDER_DISPLAY_NAMES.openai}: {VOICE_PROVIDER_DESCRIPTIONS.openai} {VOICE_PROVIDER_DISPLAY_NAMES.google}: {VOICE_PROVIDER_DESCRIPTIONS.google}
-                                        {' '}Fixed for the game once the preview is generated — regenerate to switch. Individual voices and styles stay editable on each character card in the game.
+                                    <InfoButton label={t('form_voices')}>
+                                        {t('form_voices_info')} {VOICE_PROVIDER_DISPLAY_NAMES.openai}: {t('form_voices_openai')} {VOICE_PROVIDER_DISPLAY_NAMES.google}: {t('form_voices_google')}
+                                        {' '}{t('form_voices_info_fixed')}
                                     </InfoButton>
                                 </div>
                                 <div className="flex items-center gap-2.5">
-                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">Reply length</span>
+                                    <span className="text-[12px] font-medium text-[var(--fg-1)]">{t('form_reply_length')}</span>
                                     <SegmentedControl<'short' | 'long'>
                                         value={longReplies ? 'long' : 'short'}
-                                        options={[{ value: 'short', label: 'Short' }, { value: 'long', label: 'Long' }]}
+                                        options={[{ value: 'short', label: t('form_short') }, { value: 'long', label: t('form_long') }]}
                                         onChange={v => setLongReplies(v === 'long')}
                                     />
-                                    <InfoButton label="Reply length info">
-                                        Short: bots keep day-discussion replies to one or two sentences. Long: bots write longer, more detailed replies — more to read, more flavor.
+                                    <InfoButton label={t('form_reply_length')}>
+                                        {t('form_reply_length_info')}
                                     </InfoButton>
                                 </div>
                             </div>
@@ -1228,7 +1240,7 @@ export default function CreateNewGamePage() {
                 </form>
             </div>
 
-            {isPreviewing && <GeneratingStatus progress={previewProgress} />}
+            {isPreviewing && <GeneratingStatus progress={previewProgress} language={language} />}
 
             {spendLimitNotice && (
                 <SpendLimitModal message={spendLimitNotice} onClose={() => setSpendLimitNotice(null)} />
@@ -1265,19 +1277,19 @@ export default function CreateNewGamePage() {
             {gameData && (
                 <div className="flex flex-col gap-[22px]">
                     <div className="flex items-center gap-3 flex-wrap">
-                        <h2 className="m-0 text-[20px] font-semibold tracking-[-0.01em] text-[var(--fg-0)]">Preview</h2>
+                        <h2 className="m-0 text-[20px] font-semibold tracking-[-0.01em] text-[var(--fg-0)]">{t('pre_title')}</h2>
                         <span className={monoMeta}>
-                            story · {gameData.bots.length} characters · ready to start
-                            {draftSaveState === 'saved' && ' · saved as a draft in your game list'}
-                            {draftSaveState === 'saving' && ' · saving the draft…'}
-                            {draftSaveState === 'failed' && ' · draft not saved'}
+                            {t('pre_meta', {count: gameData.bots.length})}
+                            {draftSaveState === 'saved' && ` · ${t('pre_saved')}`}
+                            {draftSaveState === 'saving' && ` · ${t('pre_saving')}`}
+                            {draftSaveState === 'failed' && ` · ${t('pre_not_saved')}`}
                         </span>
                         <span className="flex-1" />
                         <button type="button" className={secondaryButton} onClick={handleGeneratePreview} disabled={!isFormValid || isLoading}>
-                            {isLoading ? 'Generating…' : 'Regenerate'}
+                            {isLoading ? t('form_generating') : t('pre_regenerate')}
                         </button>
                         <button type="button" className={primaryButton} onClick={handleCreateGame} disabled={isLoading}>
-                            {isLoading ? 'Processing…' : 'Create Game'}
+                            {isLoading ? t('pre_processing') : t('pre_create')}
                         </button>
                     </div>
 
@@ -1285,22 +1297,22 @@ export default function CreateNewGamePage() {
                         {/* Opening story */}
                         <div className={`${CARD} gap-2`}>
                             <div className="flex items-center gap-2">
-                                <span className={monoLabel}>Opening story</span>
+                                <span className={monoLabel}>{t('pre_opening_story')}</span>
                                 <span className="flex-1" />
                                 <button
                                     type="button"
                                     className={`${iconButton} !w-[26px] !h-[26px] !rounded-[var(--radius-sm)]`}
                                     onClick={() => isSpeaking ? handleStopTTS() : handlePlayStory(gameData.scene, gmVoice, gameData.gameMasterVoiceStyle)}
                                     disabled={!gameData.scene}
-                                    title={isSpeaking ? 'Stop speaking' : 'Play game story'}
-                                    aria-label={isSpeaking ? 'Stop speaking' : 'Play game story'}
+                                    title={isSpeaking ? t('pre_stop_speaking') : t('pre_play_story')}
+                                    aria-label={isSpeaking ? t('pre_stop_speaking') : t('pre_play_story')}
                                 >
                                     <PlayIcon playing={isSpeaking} />
                                 </button>
                             </div>
                             <textarea
                                 id="gameStory"
-                                aria-label="Opening story"
+                                aria-label={t('pre_opening_story')}
                                 className={`${inputStyle} flex-1 min-h-[132px] resize-y leading-[1.6] py-2.5`}
                                 value={gameData.scene}
                                 onChange={(e) => handleStoryChange(e.target.value)}
@@ -1311,12 +1323,12 @@ export default function CreateNewGamePage() {
                         {/* Game Master */}
                         <div className={`${CARD} gap-3`}>
                             <div className="flex items-center gap-2">
-                                <span className={`${monoLabel} !text-[var(--gm-fg)]`}>Game Master</span>
+                                <span className={`${monoLabel} !text-[var(--gm-fg)]`}>{t('pre_game_master')}</span>
                                 <span className="flex-1" />
-                                <span className="font-mono text-[10px] uppercase text-[var(--fg-3)]">{VOICE_PROVIDER_DISPLAY_NAMES[gameData.voiceProvider] || gameData.voiceProvider} voice</span>
+                                <span className="font-mono text-[10px] uppercase text-[var(--fg-3)]">{t('pre_provider_voice', {provider: VOICE_PROVIDER_DISPLAY_NAMES[gameData.voiceProvider] || gameData.voiceProvider})}</span>
                             </div>
                             <div>
-                                <label className={labelStyle}>Model</label>
+                                <label className={labelStyle}>{t('pre_model')}</label>
                                 <ModelSelectDropdown
                                     options={getPreviewModelOptions(gameData.gameMasterAiType).filter(o => isAllowedAsGameMaster(o.model))}
                                     value={gameData.gameMasterAiType}
@@ -1326,23 +1338,23 @@ export default function CreateNewGamePage() {
                             </div>
                             <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2.5">
                                 <div>
-                                    <label className={labelStyle}>Voice</label>
+                                    <label className={labelStyle}>{t('pre_voice')}</label>
                                     <SelectDropdown
-                                        options={gmVoices.map(voice => ({ value: voice.id, label: voice.id, secondaryLabel: voice.gender }))}
+                                        options={gmVoices.map(voice => ({ value: voice.id, label: voice.id, secondaryLabel: t(voice.gender === 'female' ? 'pre_female' : 'pre_male') }))}
                                         value={gmVoice}
                                         onChange={(val) => setGameData({ ...gameData, gameMasterVoice: val })}
                                     />
                                 </div>
                                 {gameData.gameMasterVoiceStyle !== undefined && (
                                     <div>
-                                        <label className={labelStyle}>Voice style</label>
+                                        <label className={labelStyle}>{t('pre_voice_style')}</label>
                                         <input
                                             type="text"
                                             className={inputStyle}
                                             value={gameData.gameMasterVoiceStyle}
                                             onChange={(e) => setGameData({ ...gameData, gameMasterVoiceStyle: e.target.value })}
                                             maxLength={INPUT_LIMITS.voiceStyle}
-                                            placeholder="e.g., grave storyteller, low and unhurried"
+                                            placeholder={t('pre_gm_voice_placeholder')}
                                         />
                                     </div>
                                 )}
@@ -1353,26 +1365,26 @@ export default function CreateNewGamePage() {
                     {/* Invite friends: they take places in this cast before the game starts. */}
                     <div className={`${CARD} gap-2.5`} data-testid="invite-friends">
                         <div className="flex items-center gap-3 flex-wrap">
-                            <span className={monoLabel}>Play with friends</span>
+                            <span className={monoLabel}>{t('pre_friends')}</span>
                             <span className="text-[12px] text-[var(--fg-2)]">
                                 {shareToken
                                     ? claimed.length > 0
-                                        ? `${claimed.length} ${claimed.length === 1 ? 'friend has' : 'friends have'} joined. They get their seats when you create the game.`
-                                        : 'Send the link. A friend who opens it takes a free place in the cast and writes their own character.'
-                                    : 'Optional. Friends with an account take places in the cast before the game starts.'}
+                                        ? t(claimed.length === 1 ? 'pre_friends_joined_one' : 'pre_friends_joined_many', {count: claimed.length})
+                                        : t('pre_friends_send')
+                                    : t('pre_friends_optional')}
                             </span>
                             <span className="flex-1" />
                             {!shareToken && (
                                 <button type="button" className={secondaryButton} onClick={() => handleShare()} disabled={shareBusy || isLoading}>
-                                    {shareBusy ? 'Making the link…' : 'Invite friends'}
+                                    {shareBusy ? t('pre_making_link') : t('pre_invite')}
                                 </button>
                             )}
                         </div>
                         {shareToken && sharedDraftId && (
                             <div className="flex items-center gap-2 flex-wrap">
-                                <input type="text" readOnly aria-label="Invite link" className={`${inputStyle} flex-[1_1_260px] font-mono !text-[11px]`} value={inviteLink()} onFocus={e => e.currentTarget.select()} />
-                                <button type="button" className={secondaryButton} onClick={() => copyInvite()}>{copied === 'all' ? 'Copied' : 'Copy link'}</button>
-                                <button type="button" className={secondaryButton} onClick={() => handleShare(true)} disabled={shareBusy} title="The old link stops working. Friends who already joined keep their places.">New link</button>
+                                <input type="text" readOnly aria-label={t('pre_invite_link')} className={`${inputStyle} flex-[1_1_260px] font-mono !text-[11px]`} value={inviteLink()} onFocus={e => e.currentTarget.select()} />
+                                <button type="button" className={secondaryButton} onClick={() => copyInvite()}>{copied === 'all' ? t('pre_copied') : t('pre_copy_link')}</button>
+                                <button type="button" className={secondaryButton} onClick={() => handleShare(true)} disabled={shareBusy} title={t('pre_new_link_note')}>{t('pre_new_link')}</button>
                             </div>
                         )}
                         {shareError && <p className="m-0 text-[12px] text-[var(--danger)]">{shareError}</p>}
@@ -1383,6 +1395,7 @@ export default function CreateNewGamePage() {
                         known so paid users never see the locked card flash. */}
                     {isTierLoaded && (
                         <IllustrationsPanel
+                            language={language}
                             draft={draft}
                             cast={cast}
                             castChanged={!!draft && draft.status !== 'generating' && !draftMatchesNames}
@@ -1397,6 +1410,7 @@ export default function CreateNewGamePage() {
                     )}
 
                     <CastList
+                        language={language}
                         bots={gameData.bots}
                         humanName={gameData.name}
                         botPortrait={index => portraitFor(sanitizePlayerName(gameData.bots[index].name))}
@@ -1409,7 +1423,7 @@ export default function CreateNewGamePage() {
                         onRemovePlayer={handleRemovePlayer}
                         onBotAiChange={handleBotAiChange}
                         modelOptionsFor={getPreviewModelOptions}
-                        voiceOptions={getVoiceConfig(gameData.voiceProvider).getVoices().map(voice => ({ value: voice.id, label: voice.id, secondaryLabel: voice.gender }))}
+                        voiceOptions={getVoiceConfig(gameData.voiceProvider).getVoices().map(voice => ({ value: voice.id, label: voice.id, secondaryLabel: t(voice.gender === 'female' ? 'pre_female' : 'pre_male') }))}
                         isSpeaking={isSpeaking}
                         onPlay={handlePlayStory}
                         onStop={handleStopTTS}
@@ -1418,10 +1432,10 @@ export default function CreateNewGamePage() {
                     {/* Bottom actions */}
                     <div className="flex justify-end gap-3 pt-2">
                         <button type="button" className={secondaryButton} onClick={handleGeneratePreview} disabled={!isFormValid || isLoading}>
-                            {isLoading ? 'Generating…' : 'Regenerate'}
+                            {isLoading ? t('form_generating') : t('pre_regenerate')}
                         </button>
                         <button type="button" className={primaryButton} onClick={handleCreateGame} disabled={isLoading}>
-                            {isLoading ? 'Processing…' : 'Create Game'}
+                            {isLoading ? t('pre_processing') : t('pre_create')}
                         </button>
                     </div>
                 </div>

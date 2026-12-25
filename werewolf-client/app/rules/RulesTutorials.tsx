@@ -1,14 +1,18 @@
 'use client';
 
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import SelectDropdown from "@/app/components/SelectDropdown";
+import {DEFAULT_GAME_LANGUAGE, GAME_LANGUAGES} from "@/app/ai/game-language";
 import {PLAY_STYLE_CONFIGS} from "@/app/api/game-models";
+import type {UiTextKey} from "@/app/i18n/en";
+import {preferredLanguage, rememberLanguage} from "@/app/i18n/preferred-language";
+import {type UiText, useUiText} from "@/app/i18n/use-ui-text";
 import {ROLE_DETAILS} from "@/app/rules/role-details";
 
+/** Title and description: `tut_<id>_title` / `tut_<id>_desc` in app/i18n/en.ts. */
 interface TutorialVideo {
     id: string;
-    title: string;
-    description: string;
     youtubeId: string | null;
     duration: string | null;
 }
@@ -21,22 +25,16 @@ const OVERVIEW_VIDEO = {
 const TUTORIALS: TutorialVideo[] = [
     {
         id: 'create-a-game',
-        title: 'How to Create a Game',
-        description: 'Set player count, pick the AI opponents, and choose special roles.',
         youtubeId: 'nwHEuNbRXXQ',
         duration: '1:30',
     },
     {
         id: 'full-game',
-        title: 'Watch a Full Day and Night',
-        description: 'A real round against 11 AI bots — the day discussion, the vote, and the night phase.',
         youtubeId: 'cPpwOJtGilQ',
         duration: '5:44',
     },
     {
         id: 'special-roles',
-        title: 'Special Roles, Explained',
-        description: 'Detective, Doctor, and the rest — when they act and how they swing a round.',
         youtubeId: null,
         duration: null,
     },
@@ -106,7 +104,7 @@ function RuleNumber({n}: { n: number }) {
     );
 }
 
-function RulesTab() {
+function RulesTab({t}: { t: UiText }) {
     return (
         <div>
             <VideoPlayer youtubeId={OVERVIEW_VIDEO.youtubeId} title={OVERVIEW_VIDEO.title} autoplay={false}/>
@@ -114,42 +112,37 @@ function RulesTab() {
             <div className="mt-[30px] flex flex-col gap-[26px]">
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={1}/> The idea
+                        <RuleNumber n={1}/> {t('rules_idea')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        Werewolf is a game of social deduction. The group is secretly split into two teams and plays
-                        in alternating Day and Night phases until one team is wiped out. Villagers don&apos;t know who
-                        the wolves are — wolves know everyone.
+                        {t('rules_idea_1')}
                     </p>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        In this version, your fellow players are AI bots pretending to be humans. Each bot has a
-                        secret role, personal goals, and a unique personality — and none of them know which other
-                        players are AI. You join the game alongside them and try to survive while uncovering the
-                        werewolves hiding among you.
+                        {t('rules_idea_2')}
                     </p>
                 </div>
 
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={2}/> The two teams
+                        <RuleNumber n={2}/> {t('rules_teams')}
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5 ml-8">
                         <div className="border border-[var(--line-1)] rounded-lg bg-[var(--bg-1)] px-4 py-3.5">
                             <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--accent-text)]">
                                 <span className="w-2 h-2 rounded-full bg-[var(--accent)] shadow-[0_0_7px_var(--accent-line)]"/>
-                                Village
+                                {t('rules_village')}
                             </div>
                             <p className="mt-[7px] text-[13px] text-[var(--fg-2)] leading-[1.55]">
-                                The majority. Find and vote out every Werewolf to win.
+                                {t('rules_village_text')}
                             </p>
                         </div>
                         <div className="border border-[var(--line-1)] rounded-lg bg-[var(--bg-1)] px-4 py-3.5">
                             <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--danger)]">
                                 <span className="w-2 h-2 rounded-full bg-[var(--danger)] shadow-[0_0_7px_var(--danger-line)]"/>
-                                Werewolves
+                                {t('rules_werewolves')}
                             </div>
                             <p className="mt-[7px] text-[13px] text-[var(--fg-2)] leading-[1.55]">
-                                The hidden minority. Survive until you equal the Villagers in number.
+                                {t('rules_werewolves_text')}
                             </p>
                         </div>
                     </div>
@@ -157,54 +150,44 @@ function RulesTab() {
 
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={3}/> How a round works
+                        <RuleNumber n={3}/> {t('rules_round')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        The game starts with a Day and alternates between Day and Night until one team wins.
+                        {t('rules_round_lead')}
                     </p>
                     <ul className="mt-2 ml-8 pl-[18px] list-disc text-[14px] text-[var(--fg-1)] leading-[1.6] space-y-1.5">
                         <li>
-                            <b className="text-[var(--fg-0)]">Day — discussion.</b> All alive players debate who the
-                            werewolves are. There are no limits on what you can say, and it doesn&apos;t have to be
-                            true — nobody has to believe you either. After a certain number of messages you can call
-                            the vote; it also starts automatically when the discussion reaches a message limit.
+                            <b className="text-[var(--fg-0)]">{t('rules_discussion')}</b> {t('rules_discussion_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">Day — voting.</b> Each alive player votes for exactly
-                            one other alive player, in a fixed order — nobody is allowed to skip. The player with the
-                            most votes is eliminated and their role is revealed. In case of a tie, the Game Master
-                            decides who dies randomly.
+                            <b className="text-[var(--fg-0)]">{t('rules_voting')}</b> {t('rules_voting_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">Night.</b> Everyone &quot;sleeps,&quot; and special
-                            roles act in a fixed order: Maniac, then Werewolves, then Doctor, then Detective. When
-                            all roles have acted, the Game Master announces who died with a short summary of the
-                            night, and the next day begins.
+                            <b className="text-[var(--fg-0)]">{t('rules_night')}</b> {t('rules_night_text')}
                         </li>
                     </ul>
                 </div>
 
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={4}/> Winning
+                        <RuleNumber n={4}/> {t('rules_winning')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        The Village wins the moment no Werewolves remain — the villagers, Doctor, Detective, and
-                        Maniac all win together. The Werewolves win as soon as they reach parity — when their numbers
-                        equal the Villagers&apos;, the village can no longer out-vote them.
+                        {t('rules_winning_text')}
                     </p>
                 </div>
 
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={5}/> Special roles
+                        <RuleNumber n={5}/> {t('rules_roles')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        Optional roles add hidden information and twists — turn them on when you create a game.
-                        Here is every role and what it can do:
+                        {t('rules_roles_lead')}
                     </p>
                     <div className="flex flex-col gap-3 mt-2.5 ml-8">
-                        {ROLE_DETAILS.map(role => (
+                        {ROLE_DETAILS.map(role => {
+                            const line = (part: string) => t(`role_${role.name.toLowerCase()}_${part}` as UiTextKey);
+                            return (
                             <div key={role.name}
                                  className="border border-[var(--line-1)] rounded-lg bg-[var(--bg-1)] px-4 py-3.5">
                                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -216,48 +199,49 @@ function RulesTab() {
                                                 ? 'bg-[var(--danger)] shadow-[0_0_7px_var(--danger-line)]'
                                                 : 'bg-[var(--accent)] shadow-[0_0_7px_var(--accent-line)]'
                                         }`}/>
-                                        {role.name}
+                                        {line('name')}
                                     </span>
                                     <span className={`font-mono text-[10px] uppercase tracking-[0.06em] border rounded px-1.5 py-px ${
                                         role.team === 'werewolf'
                                             ? 'text-[var(--danger)] border-[var(--danger-line)]'
                                             : 'text-[var(--fg-2)] border-[var(--line-2)]'
                                     }`}>
-                                        {role.team === 'werewolf' ? 'Werewolf team' : 'Village team'}
+                                        {t(role.team === 'werewolf' ? 'rules_werewolf_team' : 'rules_village_team')}
                                     </span>
                                     {role.nightOrder && (
                                         <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--fg-2)] border border-[var(--line-2)] rounded px-1.5 py-px">
-                                            {role.nightOrder}
+                                            {line('order')}
                                         </span>
                                     )}
                                 </div>
                                 <p className="mt-[7px] text-[13px] text-[var(--fg-1)] leading-[1.55]">
-                                    {role.body}
+                                    {line('body')}
                                 </p>
                                 {role.oneTimeAbility && (
                                     <p className="mt-1.5 text-[13px] text-[var(--fg-1)] leading-[1.55]">
-                                        <b className="text-[var(--fg-0)]">One-time ability:</b> {role.oneTimeAbility}
+                                        <b className="text-[var(--fg-0)]">{t('role_ability_label')}</b> {line('ability')}
                                     </p>
                                 )}
                             </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
 
                 <div>
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={6}/> Play styles
+                        <RuleNumber n={6}/> {t('rules_styles')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        Each AI bot is assigned a play style that shapes its personality and strategy during the game.
+                        {t('rules_styles_lead')}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5 ml-8">
-                        {Object.entries(PLAY_STYLE_CONFIGS).map(([key, style]) => (
+                        {Object.keys(PLAY_STYLE_CONFIGS).map(key => (
                             <div key={key}
                                  className="border border-[var(--line-1)] rounded-lg bg-[var(--bg-1)] px-4 py-3.5">
-                                <div className="text-[13px] font-semibold text-[var(--fg-0)]">{style.name}</div>
+                                <div className="text-[13px] font-semibold text-[var(--fg-0)]">{t(`style_${key}_name` as UiTextKey)}</div>
                                 <p className="mt-[7px] text-[13px] text-[var(--fg-2)] leading-[1.55]">
-                                    {style.uiDescription}
+                                    {t(`style_${key}_desc` as UiTextKey)}
                                 </p>
                             </div>
                         ))}
@@ -266,47 +250,29 @@ function RulesTab() {
 
                 <div id="friends">
                     <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-[var(--fg-0)]">
-                        <RuleNumber n={7}/> Playing with friends
+                        <RuleNumber n={7}/> {t('rules_friends')}
                     </h3>
                     <p className="mt-2 ml-8 text-[14px] text-[var(--fg-1)] leading-[1.62] max-w-[66ch]">
-                        A game can have several people in it. Each friend takes the place of one character, and the
-                        rest of the table stays AI. Any signed-in account can host and join, on Free or on Paid.
+                        {t('rules_friends_lead')}
                     </p>
                     <ul className="mt-2 ml-8 pl-[18px] list-disc text-[14px] text-[var(--fg-1)] leading-[1.6] space-y-1.5">
                         <li>
-                            <b className="text-[var(--fg-0)]">Inviting.</b> Before the game exists, press Invite
-                            friends on the preview: friends who open the link pick a character and write its name,
-                            story and voice. In a running game, open a living bot&apos;s card and make a link for
-                            its place. A link works once, and a friend needs an account to join.
+                            <b className="text-[var(--fg-0)]">{t('rules_inviting')}</b> {t('rules_inviting_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">The host runs the table.</b> The player marked with a
-                            crown starts the vote and moves the game between phases; the bots answer from the
-                            host&apos;s screen. Everybody else talks, votes and acts at night on their own screen.
-                            If the host is away for two minutes, another player can take over as host.
+                            <b className="text-[var(--fg-0)]">{t('rules_host')}</b> {t('rules_host_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">What is different.</b> Everybody can write while the
-                            bots are talking, one message every five seconds. Nobody learns another player&apos;s
-                            role. Rewinds and night replays are for solo games only. A player who is eliminated
-                            watches the rest of the game; a player who leaves is replaced by a bot.
+                            <b className="text-[var(--fg-0)]">{t('rules_different')}</b> {t('rules_different_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">Who pays.</b> A player on Paid pays for the game&apos;s
-                            AI, and everybody on Free plays free: they are marked with a coin as the table&apos;s
-                            sponsor. Several Paid players split the cost equally. When nobody at the table is on
-                            Paid, the cost is split equally between everybody, each from their own free play. Click
-                            the crown or the coin to see who shares the cost; the host can take a player off the
-                            bill.
+                            <b className="text-[var(--fg-0)]">{t('rules_pays')}</b> {t('rules_pays_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">When the game waits.</b> A player who pays and has
-                            been away for two minutes, or has run out of balance or free play, pauses the game until
-                            they come back, add funds, or the host takes them off the bill.
+                            <b className="text-[var(--fg-0)]">{t('rules_waits')}</b> {t('rules_waits_text')}
                         </li>
                         <li>
-                            <b className="text-[var(--fg-0)]">Models.</b> The game uses the models of the
-                            host&apos;s plan, whoever pays: a game hosted on Free stays on the low-cost models.
+                            <b className="text-[var(--fg-0)]">{t('rules_models')}</b> {t('rules_models_text')}
                         </li>
                     </ul>
                 </div>
@@ -315,20 +281,22 @@ function RulesTab() {
     );
 }
 
-function TutorialsTab() {
+function TutorialsTab({t, translated}: { t: UiText; translated: boolean }) {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const active = (selectedId && TUTORIALS.find(t => t.id === selectedId)) || READY_TUTORIALS[0];
 
     return (
         <div>
             {active?.youtubeId && (
-                <VideoPlayer youtubeId={active.youtubeId} title={active.title} autoplay={selectedId !== null}/>
+                <VideoPlayer youtubeId={active.youtubeId} title={t(`tut_${active.id}_title` as UiTextKey)} autoplay={selectedId !== null}/>
             )}
+
+            {translated && <p className="mt-2.5 text-[12px] text-[var(--fg-2)]">{t('rules_videos_english')}</p>}
 
             <div className="mt-[26px] flex flex-col gap-2.5">
                 <div className="flex items-center justify-between font-mono text-[11px] tracking-[0.1em] uppercase text-[var(--fg-2)] mb-0.5">
-                    <span>In this series</span>
-                    <span>{TUTORIALS.length} videos</span>
+                    <span>{t('tut_series')}</span>
+                    <span>{t('tut_count', {count: TUTORIALS.length})}</span>
                 </div>
 
                 {TUTORIALS.map(tutorial => {
@@ -374,9 +342,9 @@ function TutorialsTab() {
                             </div>
 
                             <div className="flex-1 min-w-0 self-center">
-                                <div className="text-[14px] font-semibold text-[var(--fg-0)]">{tutorial.title}</div>
-                                <div className="text-[13px] text-[var(--fg-2)] mt-[3px] line-clamp-2">{tutorial.description}</div>
-                                <div className="flex items-center gap-[9px] mt-2">
+                                <div className="text-[14px] font-semibold text-[var(--fg-0)]">{t(`tut_${tutorial.id}_title` as UiTextKey)}</div>
+                                <div className="text-[13px] text-[var(--fg-2)] mt-[3px] line-clamp-2">{t(`tut_${tutorial.id}_desc` as UiTextKey)}</div>
+                                <div className="flex flex-wrap items-center gap-x-[9px] gap-y-1 mt-2">
                                     {isReady && tutorial.duration && (
                                         <>
                                             <span className="font-mono text-[11px] text-[var(--fg-2)]">{tutorial.duration}</span>
@@ -385,15 +353,15 @@ function TutorialsTab() {
                                     )}
                                     {isActive ? (
                                         <span className="text-[10px] uppercase tracking-[0.05em] text-[var(--accent-text)] border border-[var(--accent-line)] bg-[var(--accent-soft)] rounded px-1.5 py-px">
-                                            Playing
+                                            {t('tut_playing')}
                                         </span>
                                     ) : isReady ? (
                                         <span className="text-[10px] uppercase tracking-[0.05em] text-[var(--fg-2)] border border-[var(--line-2)] rounded px-1.5 py-px">
-                                            Tutorial
+                                            {t('tut_tutorial')}
                                         </span>
                                     ) : (
                                         <span className="text-[10px] uppercase tracking-[0.05em] text-[var(--fg-3)] border border-[var(--line-2)] rounded px-1.5 py-px">
-                                            Coming soon
+                                            {t('tut_soon')}
                                         </span>
                                     )}
                                 </div>
@@ -412,6 +380,12 @@ export default function RulesTutorials() {
     const searchParams = useSearchParams();
     const activeTab: 'rules' | 'tutorials' = searchParams.get('tab') === 'tutorials' ? 'tutorials' : 'rules';
 
+    // The page has no game to take a language from: the last one picked anywhere, else the
+    // browser's. The server renders English (what search engines read).
+    const [language, setLanguage] = useState(DEFAULT_GAME_LANGUAGE);
+    useEffect(() => setLanguage(preferredLanguage()), []);
+    const {t, lang} = useUiText(language);
+
     const setTab = (tab: 'rules' | 'tutorials') => {
         router.replace(tab === 'rules' ? pathname : `${pathname}?tab=tutorials`, {scroll: false});
     };
@@ -425,26 +399,36 @@ export default function RulesTutorials() {
 
     return (
         <div className="h-full overflow-auto text-[var(--fg-0)]">
-            <div className="max-w-[860px] mx-auto w-full px-7 pt-[38px] pb-[60px]">
-                <div>
+            <div lang={lang} className="max-w-[860px] mx-auto w-full px-7 pt-[38px] pb-[60px]">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-[1_1_300px]">
                     <div className="font-mono text-[11px] tracking-[0.12em] uppercase text-[var(--fg-2)] mb-2">
-                        Rules &amp; Tutorials
+                        {t('rules_kicker')}
                     </div>
-                    <h1 className="text-[27px] font-bold tracking-[-0.02em]">Learn to play Werewolf</h1>
+                    <h1 className="text-[27px] font-bold tracking-[-0.02em]">{t('rules_title')}</h1>
                     <p className="text-[14px] text-[var(--fg-2)] mt-[7px] max-w-[60ch]">
-                        Watch short video walkthroughs, then dig into the full written rules — everything in one place.
+                        {t('rules_lead')}
                     </p>
+                </div>
+                <div className="flex-[0_0_190px]">
+                    <div className="mb-1.5 text-[12px] font-medium text-[var(--fg-1)]">{t('rules_language')}</div>
+                    <SelectDropdown
+                        options={GAME_LANGUAGES.map(l => ({value: l.code, label: l.native, secondaryLabel: l.code === DEFAULT_GAME_LANGUAGE ? undefined : l.name}))}
+                        value={language}
+                        onChange={code => { setLanguage(code); rememberLanguage(code); }}
+                    />
+                </div>
                 </div>
 
                 <div className="inline-flex gap-1 my-0 mt-[18px] mb-[26px] p-1 bg-[var(--bg-2)] border border-[var(--line-2)] rounded-full"
                      role="tablist">
                     <button type="button" role="tab" aria-selected={activeTab === 'rules'}
                             className={tabClass(activeTab === 'rules')} onClick={() => setTab('rules')}>
-                        <BookIcon className="w-[15px] h-[15px]"/> Rules
+                        <BookIcon className="w-[15px] h-[15px]"/> {t('rules_tab_rules')}
                     </button>
                     <button type="button" role="tab" aria-selected={activeTab === 'tutorials'}
                             className={tabClass(activeTab === 'tutorials')} onClick={() => setTab('tutorials')}>
-                        <FilmIcon className="w-[15px] h-[15px]"/> Tutorials
+                        <FilmIcon className="w-[15px] h-[15px]"/> {t('rules_tab_tutorials')}
                         <span className={`font-mono text-[10px] rounded-full px-1.5 leading-4 border ${
                             activeTab === 'tutorials'
                                 ? 'text-[var(--accent-text)] border-[var(--accent-line)]'
@@ -455,7 +439,7 @@ export default function RulesTutorials() {
                     </button>
                 </div>
 
-                {activeTab === 'rules' ? <RulesTab/> : <TutorialsTab/>}
+                {activeTab === 'rules' ? <RulesTab t={t}/> : <TutorialsTab t={t} translated={lang !== DEFAULT_GAME_LANGUAGE}/>}
             </div>
         </div>
     );
