@@ -3,6 +3,12 @@
 Status: **parked** (2026-12-13, Alex). Order decided: first polish the web version and finish
 the current work (multiplayer), then mobile. Nothing here is built.
 
+Route chosen 2026-12-24 (Alex): stay on Next.js and wrap the bundled screens with Capacitor;
+React Native only if Apple rejects the app as a wrapped website or the web view feels wrong
+on a real phone. The store-approval risk was discussed that day: it is about a shell that
+loads a URL and about payments, account deletion and sign-in, not about Capacitor itself
+(from memory, still "check").
+
 This is the record of a discussion on 2026-12-11/13, not a finished design. Store rules and
 prices are from memory and were NOT checked against the current guidelines: verify every
 item marked "check" before acting on it.
