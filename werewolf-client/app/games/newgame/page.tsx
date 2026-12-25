@@ -105,8 +105,9 @@ export default function CreateNewGamePage() {
     const [name, setName] = useState(() => pickRandom(FORM_DEFAULTS[DEFAULT_GAME_LANGUAGE].names));
     const [theme, setTheme] = useState(() => pickRandom(FORM_DEFAULTS[DEFAULT_GAME_LANGUAGE].themes));
     const [description, setDescription] = useState('');
-    // The language the whole game is played in (story, bots, Game Master). Fixed once the
-    // preview is generated: the story and the translated fixed lines are made for it.
+    // The language the NEXT preview is written in (story, bots, Game Master). An existing
+    // preview keeps the one it was made in (gameData.language, what createGame gets) until
+    // it is regenerated.
     // The form itself is shown in it too, and an untouched name and theme follow it.
     const [language, setLanguage] = useState<string>(DEFAULT_GAME_LANGUAGE);
     const {t, lang: shownLanguage} = useUiText(language);
@@ -157,6 +158,7 @@ export default function CreateNewGamePage() {
     );
     const [isFormValid, setIsFormValid] = useState(false);
     const [gameData, setGameData] = useState<GamePreviewWithGeneratedBots | null>(null);
+    const previewLanguage = gameData ? gameData.language ?? DEFAULT_GAME_LANGUAGE : null;
     // The preview exactly as it came back, so Create can count what was edited on it.
     const previewBaselineRef = useRef<GamePreviewWithGeneratedBots | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -1074,8 +1076,12 @@ export default function CreateNewGamePage() {
                                         options={GAME_LANGUAGES.map(l => ({ value: l.code, label: l.native, secondaryLabel: l.code === DEFAULT_GAME_LANGUAGE ? undefined : l.name }))}
                                         value={language}
                                         onChange={next => { switchLanguage(next); rememberLanguage(next); }}
-                                        disabled={!!gameData}
                                     />
+                                    {previewLanguage && previewLanguage !== language && (
+                                        <p className="mt-1.5 mb-0 text-[12px] text-[var(--fg-3)]">
+                                            {t('form_language_stale', {language: GAME_LANGUAGES.find(l => l.code === previewLanguage)?.native ?? previewLanguage})}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                             <div>

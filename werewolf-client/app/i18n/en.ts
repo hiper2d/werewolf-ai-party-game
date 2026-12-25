@@ -92,6 +92,7 @@ const FORM_TEXT = {
     form_instructions_placeholder: 'A single family with old grudges. A horror twist. All characters female…',
     form_language: 'Language',
     form_language_info: 'The language the whole game is played in: the story, every character, the Game Master and the bots. Names stay as written. Fixed once the preview is generated — regenerate to switch. Smaller, faster models hold a language less reliably over long passages.',
+    form_language_stale: 'This preview is in: {language}. Regenerate it to switch the game.',
     form_art_style: 'Art style',
     form_art_style_note: 'optional · sets how portraits and scenes are drawn',
     form_art_style_placeholder: '90s anime cel animation, muted watercolor, gritty noir comic…',
