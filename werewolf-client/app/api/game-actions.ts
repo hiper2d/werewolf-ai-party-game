@@ -61,11 +61,13 @@ import {recordFeatureEvent} from "@/app/api/feature-events";
 import {normalizeSpendings} from "@/app/utils/spending-utils";
 import {messageDocId, serializeMessageForFirestore} from "@/app/api/message-serialization";
 import {assertStarterModels} from "@/app/utils/starter-limits";
-import {LLM_CONSTANTS, assertAllowedAsGameMaster, configureStoryAgent, isAllowedAsGameMaster, SupportedAiModels} from "@/app/ai/ai-models";
+import {LLM_CONSTANTS, configureStoryAgent, SupportedAiModels} from "@/app/ai/ai-models";
 import {
     cheapFirstDealOrder,
     consumeModelUsage,
-    getCandidateModelsForTier,
+    assertGameMasterForTier,
+    getGameMasterCandidateModelsForTier,
+    isAllowedAsGameMasterForTier,
     getRandomPoolForTier,
     getPerGameModelLimit,
     hasCapacity,
@@ -444,15 +446,15 @@ export async function previewGame(gamePreview: GamePreview, progressId?: string)
             : [];
         // Only models fast enough to be the Game Master (not `excludedFromGmAndRandom`).
         const pool = selectedModels.length > 0
-            ? selectedModels.filter(model => isAllowedAsGameMaster(model) && hasCapacity(model, tier, usageCounts))
-            : getCandidateModelsForTier(tier).filter(model => isAllowedAsGameMaster(model) && hasCapacity(model, tier, usageCounts));
+            ? selectedModels.filter(model => isAllowedAsGameMasterForTier(model, tier) && hasCapacity(model, tier, usageCounts))
+            : getGameMasterCandidateModelsForTier(tier).filter(model => hasCapacity(model, tier, usageCounts));
         if (pool.length === 0) {
             throw new Error('No AI models are available for the game master on your current tier. Please adjust your selection or upgrade your plan.');
         }
         resolvedGmAiType = pool[Math.floor(Math.random() * pool.length)];
     }
     // Before any story token is spent: a slow Game Master fails or stalls story generation.
-    assertAllowedAsGameMaster(resolvedGmAiType);
+    assertGameMasterForTier(resolvedGmAiType, tier);
 
     consumeModelUsage(resolvedGmAiType, tier, usageCounts, 'as the game master');
 
@@ -716,7 +718,7 @@ export async function createGame(gamePreview: GamePreviewWithGeneratedBots, shar
     try {
         const { tier, apiKeys } = await getUserTierAndApiKeys(session.user.email);
         validateModelUsageForTier(tier, gamePreview.gameMasterAiType, gamePreview.bots.map(bot => bot.playerAiType));
-        assertAllowedAsGameMaster(gamePreview.gameMasterAiType);
+        assertGameMasterForTier(gamePreview.gameMasterAiType, tier);
         // The preview was guarded too, but the avatar draw that follows creation is
         // image spend of its own; refuse here rather than draw past the cap.
         if (tier === USER_TIERS.FREE) {
@@ -1254,7 +1256,7 @@ export async function updateGameMasterModel(gameId: string, newAiType: string): 
         const bots = (gameData?.bots || []) as Bot[];
         assertProviderNotBlocked({ providerBlocks: gameData?.providerBlocks }, newAiType);
         const { apiKeys: currentApiKeys } = await getUserTierAndApiKeys(session.user.email);
-        assertAllowedAsGameMaster(newAiType);
+        assertGameMasterForTier(newAiType, gameTier);
         validateModelUsageForTier(gameTier, newAiType, bots.map((bot: Bot) => bot.aiType), [gameData?.gameMasterAiType, ...bots.map((bot: Bot) => bot.aiType)].filter(Boolean));
         assertStarterModels(gameData, [newAiType]);
 
@@ -1572,7 +1574,7 @@ export async function retryWithModelOverride(gameId: string, model: string, enab
     // Enforce the same tier/usage rules as a permanent model change, with the
     // override substituted for the target's model.
     const gmModel = target === GAME_MASTER ? model : game.gameMasterAiType;
-    if (target === GAME_MASTER) assertAllowedAsGameMaster(model);
+    if (target === GAME_MASTER) assertGameMasterForTier(model, gameTier);
     const botModels = game.bots.map(b => (b.name === target ? model : b.aiType));
     const { apiKeys } = await getUserTierAndApiKeys(session.user.email);
     validateModelUsageForTier(gameTier, gmModel, botModels, [game.gameMasterAiType, ...game.bots.map(b => b.aiType)]);
@@ -1906,7 +1908,7 @@ export async function reassignProviderModels(gameId: string, providerKey: string
     const updatedBots = bots.map(bot => providerKeyOf(bot.aiType) === providerKey ? { ...bot, aiType: newModel } : bot);
     const gameMasterAiType = providerKeyOf(gameData?.gameMasterAiType) === providerKey ? newModel : gameData?.gameMasterAiType;
     // Only when the GM itself moves: an existing slow GM on another provider is left alone.
-    if (gameMasterAiType !== gameData?.gameMasterAiType) assertAllowedAsGameMaster(gameMasterAiType);
+    if (gameMasterAiType !== gameData?.gameMasterAiType) assertGameMasterForTier(gameMasterAiType, gameTier);
     validateModelUsageForTier(gameTier, gameMasterAiType, updatedBots.map(bot => bot.aiType), [gameData?.gameMasterAiType, ...bots.map(bot => bot.aiType)].filter(Boolean));
     assertStarterModels(gameData, [newModel]);
 

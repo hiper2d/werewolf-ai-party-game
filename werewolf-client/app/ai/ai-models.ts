@@ -297,6 +297,7 @@ export function freeTierFromBand(band: CostBand): CostBand {
 // model's `freeTier` is derived from it below: available with no per-game cap, or not available.
 // A game created before the change keeps the models it holds (`validateModelUsageForTier`,
 // `held`). An entry in COST_BAND_OVERRIDES replaces the measured band for a model.
+// Exception since 2026-12-26: FREE_TRIAL_MODELS below, one bot each per Free game.
 //
 // Claude Sonnet 5.5 (2026-11-02): paid tier only, by decision. Its measured turn (1.97¢ over
 // 937 turns) sits just under the 2¢ ceiling of the 1-bot band, but it was ~93% of the
@@ -337,6 +338,23 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
 // expect the 3-bot band once it has 100 measured turns. Same NOTE as Hydrogen: until 2026-12-16
 // a 30-day run still averages in 3.8 Max turns under this id — do not write a `qwen-max` row
 // from a window that starts before 2026-11-16.
+
+/**
+ * Models above the Cheap band that a Free game may seat as ONE bot each, to collect measured
+ * turns (2026-12-26, Alex's decision). The cost band is untouched: they stay in their group on
+ * the Models page, Random still deals them after the cheap ones, and a starter game never gets
+ * them. Never the Game Master of a Free game (`isAllowedAsGameMasterForTier`). Expected cost per
+ * bot in an average Free game (~11 turns): Helium ~15¢, Sonnet ~21¢, Wonder ~48¢ (estimate).
+ * Once a model has MEASURED_TURN_COSTS_MIN_CALLS turns, decide again and take it off this list.
+ */
+export const FREE_TRIAL_MODELS: readonly string[] = [
+    LLM_CONSTANTS.CLAUDE_SONNET,
+    LLM_CONSTANTS.GEMINI_FLASH,
+    LLM_CONSTANTS.MUSE_WONDER,
+];
+for (const modelId of FREE_TRIAL_MODELS) {
+    SupportedAiModels[modelId].freeTier = { available: true, maxBotsPerGame: 1 };
+}
 for (const [modelId, config] of Object.entries(SupportedAiModels)) {
     config.freeTier = config.freeTier ?? freeTierFromBand(getCostBand(modelId));
 }

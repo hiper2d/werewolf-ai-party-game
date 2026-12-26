@@ -23,7 +23,7 @@ import GeneratingStatus from '@/app/games/newgame/components/GeneratingStatus';
 import {iconButton, InfoButton, inputStyle, labelStyle, monoLabel, monoMeta, PlayIcon, primaryButton, secondaryButton, SegmentedControl} from '@/app/games/newgame/components/form-ui';
 import ReframeModal from '@/app/components/ReframeModal';
 import {LLM_CONSTANTS, SupportedAiModels, getModelDisplayName, isAllowedAsGameMaster, isExcludedFromGmAndRandom, modelHasTag, modelIsFast} from "@/app/ai/ai-models";
-import {FREE_TIER_UNLIMITED, getCandidateModelsForTier, getGameMasterCandidateModelsForTier, getModelPickerOptions, getPerGameModelLimit} from "@/app/ai/model-limit-utils";
+import {FREE_TIER_UNLIMITED, getCandidateModelsForTier, getGameMasterCandidateModelsForTier, getModelPickerOptions, getPerGameModelLimit, isAllowedAsGameMasterForTier} from "@/app/ai/model-limit-utils";
 import AIModelSelect from '@/app/components/AIModelSelect';
 import ModelSelectDropdown from '@/app/components/ModelSelectDropdown';
 import SelectDropdown from '@/app/components/SelectDropdown';
@@ -1336,7 +1336,7 @@ export default function CreateNewGamePage() {
                             <div>
                                 <label className={labelStyle}>{t('pre_model')}</label>
                                 <ModelSelectDropdown
-                                    options={getPreviewModelOptions(gameData.gameMasterAiType).filter(o => isAllowedAsGameMaster(o.model))}
+                                    options={getPreviewModelOptions(gameData.gameMasterAiType).filter(o => isAllowedAsGameMasterForTier(o.model, userTier))}
                                     value={gameData.gameMasterAiType}
                                     onChange={(value) => handleGameMasterAiChange(value)}
                                     className="w-full"

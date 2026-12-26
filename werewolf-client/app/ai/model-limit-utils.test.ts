@@ -6,6 +6,7 @@ import {
     MEASURED_TURN_COSTS,
     MEASURED_TURN_COSTS_MIN_CALLS,
     FREE_TIER_TURN_COST_BANDS,
+    FREE_TRIAL_MODELS,
     bandTurnCost,
     getCostBand,
     modelIsCheap,
@@ -18,7 +19,10 @@ import {
 } from './ai-models';
 import { USER_TIERS } from '@/app/api/game-models';
 import {
+    assertGameMasterForTier,
     cheapFirstDealOrder,
+    getStarterModels,
+    isAllowedAsGameMasterForTier,
     consumeModelUsage,
     turnCostRank,
     getCandidateModelsForTier,
@@ -87,18 +91,21 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         expect([UNLIMITED, LIMITED_3, SINGLE_1, UNAVAILABLE].map(modelIsCheap)).toEqual([true, false, false, false]);
     });
 
-    it('the Free tier is exactly the cheapest band, with no per-game cap', () => {
+    it('the Free tier is the cheapest band with no per-game cap, plus one bot each of the trial models', () => {
         for (const [id, config] of Object.entries(SupportedAiModels)) {
             const cheapest = getCostBand(id).available && getCostBand(id).maxBotsPerGame === -1;
             expect({ id, freeTier: config.freeTier }).toEqual({
                 id,
-                freeTier: cheapest ? { available: true, maxBotsPerGame: -1 } : { available: false, maxBotsPerGame: 0 },
+                freeTier: FREE_TRIAL_MODELS.includes(id) ? { available: true, maxBotsPerGame: 1 }
+                    : cheapest ? { available: true, maxBotsPerGame: -1 } : { available: false, maxBotsPerGame: 0 },
             });
         }
-        // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash).
+        // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash),
+        // and the three trial models.
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
             LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
+            LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.MUSE_WONDER,
         ].sort());
     });
 
@@ -125,8 +132,9 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         expect(getCostBand(LLM_CONSTANTS.CLAUDE_SONNET)).toEqual({ available: false, maxBotsPerGame: 0 });
         // GPT-6.1 Terra: the second band by decision, though its measured turn sits just over 1¢.
         expect(getCostBand(LLM_CONSTANTS.GPT)).toEqual({ available: true, maxBotsPerGame: 3 });
-        // Both are Paid since the Free tier became the cheapest band only.
-        expect(SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
+        // Terra is Paid since the Free tier became the cheapest band only; Sonnet keeps its band
+        // and is on Free as a trial model.
+        expect(SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier).toEqual({ available: true, maxBotsPerGame: 1 });
         expect(SupportedAiModels[LLM_CONSTANTS.GPT].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
     });
 
@@ -428,11 +436,12 @@ describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)'
         expect(isAllowedAsGameMaster('mistral-medium')).toBe(true);
     });
 
-    it('GM candidates are the tier candidates minus the blocked set, on every tier', () => {
+    it('GM candidates are the tier candidates minus the blocked set, and on Free minus the trial models', () => {
         for (const tier of [USER_TIERS.FREE, USER_TIERS.PAID]) {
             const gm = getGameMasterCandidateModelsForTier(tier);
             expect(gm.length).toBeGreaterThan(0);
-            expect(gm).toEqual(getCandidateModelsForTier(tier).filter(m => !isExcludedFromGmAndRandom(m)));
+            expect(gm).toEqual(getCandidateModelsForTier(tier).filter(m => !isExcludedFromGmAndRandom(m)
+                && !(tier === USER_TIERS.FREE && FREE_TRIAL_MODELS.includes(m))));
         }
     });
 
@@ -440,6 +449,37 @@ describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)'
         expect(() => assertAllowedAsGameMaster(LLM_CONSTANTS.QWEN_FLASH)).toThrow('Qwen3.8 Flash is too slow to be the Game Master.');
         expect(() => assertAllowedAsGameMaster(LLM_CONSTANTS.RANDOM)).not.toThrow();
         expect(() => assertAllowedAsGameMaster(LLM_CONSTANTS.CLAUDE_HAIKU)).not.toThrow();
+    });
+});
+
+describe('trial models on Free: one bot each per game (2026-12-26)', () => {
+    const CHEAP = LLM_CONSTANTS.DEEPSEEK_FLASH;
+
+    it.each([...FREE_TRIAL_MODELS])('%s: one bot, never two, never the Game Master, not in a starter game', model => {
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [model, CHEAP])).not.toThrow();
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [model, model])).toThrow(/only be used once per game/);
+        expect(isAllowedAsGameMasterForTier(model, USER_TIERS.FREE)).toBe(false);
+        expect(() => assertGameMasterForTier(model, USER_TIERS.FREE)).toThrow(/only play as a bot on the free tier/);
+        expect(() => assertGameMasterForTier(model, USER_TIERS.PAID)).not.toThrow();
+        expect(getStarterModels()).not.toContain(model);
+    });
+
+    it('all three can sit at one table', () => {
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [...FREE_TRIAL_MODELS, CHEAP])).not.toThrow();
+    });
+
+    it('a game that already held two keeps both, and cannot add a third or swap one in on top of a held one', () => {
+        const [model] = FREE_TRIAL_MODELS;
+        const held = [CHEAP, model, model, CHEAP];
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [model, model, LLM_CONSTANTS.GPT_MINI], held)).not.toThrow();
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [model, model, model], held)).toThrow(/only be used once per game/);
+        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [model, model], [CHEAP, model, CHEAP])).toThrow(/only be used once per game/);
+    });
+
+    it('every other model may be the Free Game Master when it is on Free and fast enough', () => {
+        expect(() => assertGameMasterForTier(CHEAP, USER_TIERS.FREE)).not.toThrow();
+        expect(() => assertGameMasterForTier(LLM_CONSTANTS.RANDOM, USER_TIERS.FREE)).not.toThrow();
+        expect(() => assertGameMasterForTier(LLM_CONSTANTS.QWEN_FLASH, USER_TIERS.FREE)).toThrow(/too slow/);
     });
 });
 

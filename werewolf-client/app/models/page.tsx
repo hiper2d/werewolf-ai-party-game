@@ -54,7 +54,7 @@ export default function ModelsPage() {
                 <h1 className="m-0 font-bold tracking-[-0.03em] leading-[1.02] text-[clamp(34px,5vw,50px)] text-[var(--fg-0)]">Models</h1>
                 <p className="mt-3.5 text-[clamp(15px,1.8vw,17px)] text-[var(--fg-2)] leading-[1.55] max-w-[60ch]">
                     Every model you can seat at the table — what it costs to run, and where it&apos;s available. Free plays on the
-                    cheapest group, any number of bots; Paid unlocks the whole catalog.
+                    cheapest group, any number of bots, plus one bot each of a few larger models; Paid unlocks the whole catalog.
                 </p>
             </header>
 
@@ -66,8 +66,9 @@ export default function ModelsPage() {
                             <h3 className="m-0 mb-2 text-base font-semibold tracking-[-0.01em] text-[var(--fg-0)]">Which models are on Free</h3>
                             <p className="m-0 mb-3.5 text-[13.5px] text-[var(--fg-2)] leading-[1.6]">
                                 The metric is what <strong className="text-[var(--fg-1)] font-semibold">one bot turn costs</strong>: the context the
-                                model reads, the reply it writes and the hidden thinking it does first, all billed. The Free group isn&apos;t hand-picked:
-                                it&apos;s every model whose turn costs no more than the line in the table, so it stays in step with real cost.
+                                model reads, the reply it writes and the hidden thinking it does first, all billed. The Free group is every model
+                            whose turn costs no more than the first line in the table. A few larger models are on Free too, one bot
+                            each per game, while we measure what they cost in real games.
                             </p>
                             <p className="m-0 text-[13.5px] text-[var(--fg-2)] leading-[1.6]">
                                 <strong className="text-[var(--fg-1)] font-semibold">Why not the sticker price:</strong> every model here reasons before

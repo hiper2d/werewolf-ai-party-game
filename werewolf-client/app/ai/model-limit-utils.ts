@@ -1,4 +1,4 @@
-import {LLM_CONSTANTS, SupportedAiModels, getCostBand, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
+import {LLM_CONSTANTS, SupportedAiModels, assertAllowedAsGameMaster, getCostBand, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
 import {UserTier, USER_TIERS} from '@/app/api/game-models';
 
 export const FREE_TIER_UNLIMITED = Number.POSITIVE_INFINITY;
@@ -78,9 +78,28 @@ export function consumeModelUsage(
     usageCounts[resolved] = used + 1;
 }
 
-/** Models the tier can use that are also allowed to be the Game Master (not `excludedFromGmAndRandom`). */
+/**
+ * May this model be the Game Master on this tier: not `excludedFromGmAndRandom`, and on Free not
+ * one with a per-game bot cap (FREE_TRIAL_MODELS). A Game Master writes the whole story, every
+ * night and the summaries, many times what one bot costs.
+ */
+export function isAllowedAsGameMasterForTier(modelName: string, tier: UserTier): boolean {
+    if (!isAllowedAsGameMaster(modelName)) return false;
+    const cap = SupportedAiModels[resolveModelId(modelName)]?.freeTier?.maxBotsPerGame ?? 0;
+    return tier !== USER_TIERS.FREE || cap <= 0;
+}
+
+/** Throws when a NEW Game Master choice breaks the rule above. Free-tier availability itself is validateModelUsageForTier's. */
+export function assertGameMasterForTier(modelName: string, tier: UserTier): void {
+    assertAllowedAsGameMaster(modelName);
+    if (modelName !== LLM_CONSTANTS.RANDOM && !isAllowedAsGameMasterForTier(modelName, tier)) {
+        throw new Error(`The AI model ${resolveModelId(modelName)} can only play as a bot on the free tier, not as the game master.`);
+    }
+}
+
+/** Models the tier can use that may also be its Game Master. */
 export function getGameMasterCandidateModelsForTier(tier: UserTier): string[] {
-    return getCandidateModelsForTier(tier).filter(isAllowedAsGameMaster);
+    return getCandidateModelsForTier(tier).filter(model => isAllowedAsGameMasterForTier(model, tier));
 }
 
 /**
@@ -211,9 +230,9 @@ export function validateModelUsageForTier(
     botModels: string[],
     /**
      * The models the game held BEFORE this change (Game Master and bots). A free game created
-     * when a model was still on the Free tier keeps it: a model that is no longer available is
-     * accepted as long as the change does not add to how many times the game holds it. Omit for
-     * a new game.
+     * when a model was still on the Free tier (or had a higher cap) keeps it: a model that is no
+     * longer available, or capped, is accepted as long as the change does not add to how many
+     * times the game holds it. Omit for a new game.
      */
     held: string[] = []
 ): void {
@@ -241,8 +260,10 @@ export function validateModelUsageForTier(
     const usage: Record<string, number> = {};
     const consume = (model: string, context: string) => {
         const resolved = model === LLM_CONSTANTS.RANDOM ? model : resolveModelId(model);
-        if (heldLeft[resolved] > 0 && SupportedAiModels[resolved] && getPerGameModelLimit(resolved, tier) === 0) {
+        if (heldLeft[resolved] > 0 && SupportedAiModels[resolved] && getPerGameModelLimit(resolved, tier) !== FREE_TIER_UNLIMITED) {
             heldLeft[resolved] -= 1;
+            // A held seat still fills the cap, so nothing can be added on top of it.
+            usage[resolved] = (usage[resolved] ?? 0) + 1;
             return;
         }
         consumeModelUsage(model, tier, usage, context);

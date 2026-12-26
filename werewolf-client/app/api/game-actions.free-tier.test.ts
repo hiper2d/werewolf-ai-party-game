@@ -11,10 +11,10 @@ describe('free tier model limits', () => {
         ).not.toThrow();
     });
 
-    // Since 2026-12-15 the Free tier is the cheapest band only. Gemini 4 Hydrogen (once one bot
-    // per free game) and DeepSeek Pro (once three) are Paid.
+    // Since 2026-12-15 the Free tier is the cheapest band only (plus the trial models): GLM-5.4
+    // (once one bot per free game) and DeepSeek Pro (once three) are Paid.
     it('refuses the models that used to be capped per game, even once', () => {
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_FLASH, [])).toThrow('not available on the free tier');
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.GLM, [])).toThrow('not available on the free tier');
         expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.DEEPSEEK_PRO])).toThrow('not available on the free tier');
         expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.GPT])).toThrow('not available on the free tier');
     });
@@ -34,9 +34,9 @@ describe('free tier model limits', () => {
         ).toThrow('not available on the free tier');
     });
 
-    it('keeps Sonnet 5.5 on the paid tier only, by decision (2026-11-02), though its measured turn is in the 1-bot band', () => {
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_SONNET, [])).toThrow();
-        expect(getCandidateModelsForTier('free')).not.toContain(LLM_CONSTANTS.CLAUDE_SONNET);
+    it('lets Sonnet play as one bot of a Free game (2026-12-26; Paid only from 2026-11-02 until then)', () => {
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.CLAUDE_SONNET])).not.toThrow();
+        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, Array(2).fill(LLM_CONSTANTS.CLAUDE_SONNET))).toThrow('only be used once per game');
         expect(() => validateModelUsageForTier('paid', LLM_CONSTANTS.CLAUDE_SONNET, [LLM_CONSTANTS.CLAUDE_SONNET])).not.toThrow();
     });
 
@@ -50,7 +50,7 @@ describe('free tier model limits', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(candidates).toHaveLength(9);
+        expect(candidates).toHaveLength(12);
         expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });

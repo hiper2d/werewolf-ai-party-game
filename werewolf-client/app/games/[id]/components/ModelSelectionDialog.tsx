@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { LLM_CONSTANTS, SupportedAiModels, getModelDisplayName, getModelTags, isAllowedAsGameMaster, type ModelTag } from '@/app/ai/ai-models';
-import { getModelPickerOptions, isStarterModel } from '@/app/ai/model-limit-utils';
+import { LLM_CONSTANTS, SupportedAiModels, getModelDisplayName, getModelTags, type ModelTag } from '@/app/ai/ai-models';
+import { getModelPickerOptions, isAllowedAsGameMasterForTier, isStarterModel } from '@/app/ai/model-limit-utils';
 import { GAME_MASTER, UserTier, USER_TIERS, type ProviderBlock } from '@/app/api/game-models';
 import { providerBlockMessage } from '@/app/api/provider-blocks';
 import { useUIControls } from '../context/UIControlsContext';
@@ -70,9 +70,9 @@ export default function ModelSelectionDialog({
                 const apiKeyName = SupportedAiModels[option.model]?.apiKeyName;
                 return !(apiKeyName && blockedProviders?.[apiKeyName]);
             })
-            // Models too slow to be the Game Master (`excludedFromGmAndRandom` in the model config) are not offered
-            // for the GM; the server rejects them too.
-            .filter(option => botName !== GAME_MASTER || isAllowedAsGameMaster(option.model));
+            // Models too slow to be the Game Master (`excludedFromGmAndRandom` in the model config), or
+            // bots only on the Free tier, are not offered for the GM; the server rejects them too.
+            .filter(option => botName !== GAME_MASTER || isAllowedAsGameMasterForTier(option.model, gameTier));
     }, [gameTier, usageCounts, currentModel, blockedProviders, botName, starterGame]);
 
     const blockedNotices = useMemo(() => Object.values(blockedProviders ?? {}).map(providerBlockMessage), [blockedProviders]);

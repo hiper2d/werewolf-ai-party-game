@@ -23,6 +23,7 @@ interface CatalogModel {
     inputPrice: number;       // input $/1M (cache-miss)
     cachedPrice: number | null; // cached input $/1M, when the model has a cache-hit rate
     price: number;            // listed output $/1M
+    freeBots: number;         // bots per Free game: -1 any number, 0 not on Free
     turnCost: TurnCost;       // what one bot turn costs: measured from real games, or estimated from the sticker prices
 }
 
@@ -34,39 +35,37 @@ const fmtCents = (usd: number): string => `${parseFloat((usd * 100).toFixed(2))}
 interface BandMeta {
     id: BandId;
     capLabel: string;   // header pill label
-    cap: string;        // per-row cap tag
     range: string;
     desc: string;
-    availability: 'free' | 'paid';
     pill: string;       // tailwind classes for pill / cap-tag surface
     dot: string;        // tailwind class for the status dot bg
 }
 
 const BAND_META: Record<BandId, BandMeta> = {
     unlim: {
-        id: 'unlim', capLabel: 'Cheap', cap: 'Free', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)} / turn`,
-        desc: 'Free and Paid: any number of bots, on every tier.', availability: 'free',
+        id: 'unlim', capLabel: 'Cheap', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.UNLIMITED_MAX)} / turn`,
+        desc: 'Free and Paid: any number of bots, on every tier.',
         pill: 'text-[var(--good-fg)] border-[var(--good-line)] bg-[var(--good-soft)]', dot: 'bg-[var(--good-fg)]',
     },
     three: {
-        id: 'three', capLabel: 'Medium', cap: 'Paid', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.LIMITED_MAX)} / turn`,
-        desc: 'Paid only.', availability: 'paid',
+        id: 'three', capLabel: 'Medium', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.LIMITED_MAX)} / turn`,
+        desc: 'Paid only.',
         pill: 'text-[var(--accent-text)] border-[var(--accent-line)] bg-[var(--accent-soft)]', dot: 'bg-[var(--accent)]',
     },
     one: {
-        id: 'one', capLabel: 'A Bit Expensive', cap: 'Paid', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)} / turn`,
-        desc: 'Paid only.', availability: 'paid',
+        id: 'one', capLabel: 'A Bit Expensive', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)} / turn`,
+        desc: 'Paid, except where a model is marked Free.',
         pill: 'text-[var(--warn-fg)] border-[var(--warn-line)] bg-[var(--warn-soft)]', dot: 'bg-[var(--warn-fg)]',
     },
     paid: {
-        id: 'paid', capLabel: 'Expensive', cap: 'Paid', range: `> ${fmtCents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)} / turn`,
-        desc: 'Paid only.', availability: 'paid',
+        id: 'paid', capLabel: 'Expensive', range: `> ${fmtCents(FREE_TIER_TURN_COST_BANDS.SINGLE_MAX)} / turn`,
+        desc: 'Paid, except where a model is marked Free.',
         pill: 'text-[var(--fg-1)] border-[var(--line-3)] bg-[var(--bg-3)]', dot: 'bg-[var(--fg-2)]',
     },
 };
 
 // The four cost bands by name (Alex, 2026-12-15): Cheap, Medium, A Bit Expensive, Expensive.
-// The Free tier plays the Cheap band only; the band says what a model costs, not a per-game cap.
+// The Free tier plays the Cheap band, plus one bot each of FREE_TRIAL_MODELS; the band says what a model costs, not a per-game cap.
 const BAND_ORDER: BandId[] = ['unlim', 'three', 'one', 'paid'];
 
 function policyToBand(maxBots: number, available: boolean): BandId {
@@ -91,6 +90,7 @@ function buildBands(): Record<BandId, CatalogModel[]> {
             inputPrice: pricing.inputPrice,
             cachedPrice: pricing.cacheHitPrice ?? null,
             price: pricing.outputPrice,
+            freeBots: config.freeTier?.available ? config.freeTier.maxBotsPerGame : 0,
             turnCost,
         });
     }
@@ -149,7 +149,8 @@ function Band({ meta, models }: { meta: BandMeta; models: CatalogModel[] }) {
                                         </span>
                                     </td>
                                     <td className="px-5 py-[14px] border-b border-[var(--line-1)] text-right align-middle">
-                                        <span className={`font-mono text-[10.5px] tracking-[0.03em] uppercase px-[9px] py-[3px] rounded-full whitespace-nowrap border ${meta.pill}`}>{meta.cap}</span>
+                                        <span className={`font-mono text-[10.5px] tracking-[0.03em] uppercase px-[9px] py-[3px] rounded-full whitespace-nowrap border ${m.freeBots !== 0 ? BAND_META.unlim.pill : meta.pill}`}>{m.freeBots !== 0 ? 'Free' : 'Paid'}</span>
+                                        {m.freeBots > 0 && <span className="block text-[11px] text-[var(--fg-3)] font-mono mt-1 whitespace-nowrap">{m.freeBots} {m.freeBots === 1 ? 'bot' : 'bots'} per game</span>}
                                     </td>
                                 </tr>
                             ))}
@@ -165,10 +166,12 @@ export default function ModelsCatalog() {
     const bands = useMemo(buildBands, []);
     const [filter, setFilter] = useState<Filter>('all');
 
-    const shownIds = BAND_ORDER.filter((id) =>
-        filter === 'all' ? true : filter === 'free' ? BAND_META[id].availability === 'free' : BAND_META[id].availability === 'paid'
-    );
-    const count = shownIds.reduce((n, id) => n + bands[id].length, 0);
+    // By model, not by band: a few models above the Cheap band are on Free too.
+    const shown = BAND_ORDER.map((id) => ({
+        id,
+        models: bands[id].filter((m) => filter === 'all' || (filter === 'free') === (m.freeBots !== 0)),
+    }));
+    const count = shown.reduce((n, band) => n + band.models.length, 0);
 
     const seg = (id: Filter, label: string) => (
         <button
@@ -192,7 +195,7 @@ export default function ModelsCatalog() {
                 </div>
                 <span className="text-[12.5px] text-[var(--fg-3)] font-mono whitespace-nowrap">{count} models</span>
             </div>
-            {shownIds.map((id) => <Band key={id} meta={BAND_META[id]} models={bands[id]} />)}
+            {shown.map(({ id, models }) => <Band key={id} meta={BAND_META[id]} models={models} />)}
             <p className="mt-6 text-[12.5px] leading-[1.6] text-[var(--fg-3)]">
                 <span className="font-mono text-[var(--fg-2)]">Per turn</span> is what one bot reply costs on average:
                 the conversation context it reads, the reply it writes, and the hidden thinking tokens a reasoning model

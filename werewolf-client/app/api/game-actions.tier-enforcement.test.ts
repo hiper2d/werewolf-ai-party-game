@@ -313,71 +313,52 @@ describe('previewGame tier enforcement', () => {
             expect(updateUserMonthlySpending).not.toHaveBeenCalled();
         });
 
-        it('rejects when a single-use model is consumed by the GM and requested for a bot', async () => {
+        it('refuses a model with a per-game cap as the Game Master, before any story call', async () => {
             mockTier(USER_TIERS.FREE);
             setupDbForPreview(0);
             stubAgentReturning(1);
-            // Every 1-bot model today is also too slow to be the Game Master, so make a
-            // GM-capable model single-use for this test only.
-            const terra = SupportedAiModels[LLM_CONSTANTS.GPT];
-            const saved = terra.freeTier;
-            terra.freeTier = { available: true, maxBotsPerGame: 1 };
-            try {
-                await expect(
-                    previewGame(
-                        makePreview({
-                            playerCount: 2, // 1 bot
-                            gameMasterAiType: LLM_CONSTANTS.GPT,
-                            playersAiType: [LLM_CONSTANTS.GPT],
-                        })
-                    )
-                ).rejects.toThrow(
-                    'No AI models are available for additional bots on the free tier with the current selection.'
-                );
-            } finally {
-                terra.freeTier = saved;
-            }
+            capOnFreeTier(LLM_CONSTANTS.GPT, 1);
+
+            await expect(
+                previewGame(makePreview({
+                    playerCount: 2,
+                    gameMasterAiType: LLM_CONSTANTS.GPT,
+                    playersAiType: [LLM_CONSTANTS.DEEPSEEK_FLASH],
+                }))
+            ).rejects.toThrow('can only play as a bot on the free tier');
+            expect(AgentFactory.createAgent).not.toHaveBeenCalled();
         });
 
-        it('rejects when a capped model (GPT-6.1 Terra, max 3) is exhausted across GM + bots', async () => {
+        it('rejects when a capped model cannot cover all the bots', async () => {
             mockTier(USER_TIERS.FREE);
             setupDbForPreview(0);
-            stubAgentReturning(3);
+            stubAgentReturning(4);
             capOnFreeTier(LLM_CONSTANTS.GPT, 3);
 
             await expect(
-                previewGame(
-                    makePreview({
-                        playerCount: 4, // 3 bots; GM + 3 bots = 4 > cap of 3
-                        gameMasterAiType: LLM_CONSTANTS.GPT,
-                        playersAiType: [LLM_CONSTANTS.GPT],
-                    })
-                )
+                previewGame(makePreview({
+                    playerCount: 5, // 4 bots > cap of 3
+                    gameMasterAiType: LLM_CONSTANTS.DEEPSEEK_FLASH,
+                    playersAiType: [LLM_CONSTANTS.GPT],
+                }))
             ).rejects.toThrow(
                 'No AI models are available for additional bots on the free tier with the current selection.'
             );
         });
 
-        it('allows a capped model exactly up to its per-game limit (GM + 2 bots = 3 Terra uses)', async () => {
+        it('allows a capped model exactly up to its per-game limit', async () => {
             mockTier(USER_TIERS.FREE);
             setupDbForPreview(0);
-            stubAgentReturning(2);
+            stubAgentReturning(3);
             capOnFreeTier(LLM_CONSTANTS.GPT, 3);
 
-            const result = await previewGame(
-                makePreview({
-                    playerCount: 3, // 2 bots
-                    gameMasterAiType: LLM_CONSTANTS.GPT,
-                    playersAiType: [LLM_CONSTANTS.GPT],
-                })
-            );
+            const result = await previewGame(makePreview({
+                playerCount: 4, // 3 bots
+                gameMasterAiType: LLM_CONSTANTS.DEEPSEEK_FLASH,
+                playersAiType: [LLM_CONSTANTS.GPT],
+            }));
 
-            expect(result.gameMasterAiType).toBe(LLM_CONSTANTS.GPT);
-            expect(result.bots).toHaveLength(2);
-            expect(result.bots.map(b => b.playerAiType)).toEqual([
-                LLM_CONSTANTS.GPT,
-                LLM_CONSTANTS.GPT,
-            ]);
+            expect(result.bots.map(b => b.playerAiType)).toEqual(Array(3).fill(LLM_CONSTANTS.GPT));
         });
 
         it('enforces the daily game-creation limit for free tier', async () => {
