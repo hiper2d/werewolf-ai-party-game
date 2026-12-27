@@ -105,15 +105,20 @@ describe('assertTableCanPay', () => {
     it('waits for a lone Paid payer who is away, also when the host is on Free', async () => {
         docs.set('games/g1', shared());
         docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
-        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 300_000}, state: 'away'}}});
+        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 700_000}, state: 'away'}}});
         const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
         expect(blocked.message).toContain('have been away');
+        // Once the game is over nobody is waited for.
+        for (const gameState of ['GAME_OVER', 'AFTER_GAME_DISCUSSION']) {
+            docs.set('games/g1', {...shared(), gameState});
+            await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+        }
     });
 
     it('holds the game for a payer who has been away, until the host takes them off the bill', async () => {
         const game = shared();
         docs.set('games/g1', game);
-        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 300_000}, state: 'away'}}});
+        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 700_000}, state: 'away'}}});
         const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
         expect(blocked.message).toContain('have been away');
         expect(mockGuard).not.toHaveBeenCalled();

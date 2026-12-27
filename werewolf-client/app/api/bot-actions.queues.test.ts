@@ -589,6 +589,34 @@ describe('GM bot selection via talkToAll (human message, empty queue)', () => {
         expect(setGameErrorState).not.toHaveBeenCalled();
     });
 
+    test('a failed selection gives the saved message back with the error, and Retry selects again without saving it twice', async () => {
+        const game = makeGame();
+        (getGame as jest.Mock).mockResolvedValue(game);
+        dbDocGame = game;
+        mockAskWithZodSchema.mockRejectedValue(new Error('The game is waiting for Bo: they share the bill and have been away from the game.'));
+
+        const failed = await talkToAll(GAME_ID, 'Hello bots');
+
+        expect(failed.messages).toEqual([expect.objectContaining({ authorName: HUMAN_NAME, msg: 'Hello bots' })]);
+        expect(failed.game.errorState?.error).toContain('waiting for Bo');
+        expect(failed.game.errorState?.context?.action).toBe('bot_selection');
+
+        gmSelects(['Alice', 'Bob']);
+        await keepBotsGoing(GAME_ID);
+
+        expect(mockUpdate).toHaveBeenCalledWith({ gameStateProcessQueue: ['Alice', 'Bob'] });
+        const human = (addMessageToChatAndSaveToDb as jest.Mock).mock.calls.filter(([m]) => m.messageType === MessageType.HUMAN_PLAYER_MESSAGE);
+        expect(human).toHaveLength(1);
+    });
+
+    test('keepBotsGoing failing to select is retried as a selection too', async () => {
+        const game = makeGame();
+        (getGame as jest.Mock).mockResolvedValue(game);
+        mockAskWithZodSchema.mockRejectedValue(new Error('timeout'));
+        await keepBotsGoing(GAME_ID);
+        expect(setGameErrorState).toHaveBeenCalledWith(GAME_ID, expect.objectContaining({ context: expect.objectContaining({ action: 'bot_selection' }) }));
+    });
+
     test('GM selecting a dead bot drops it and tops the selection up to MIN (no error)', async () => {
         const game = makeGame();
         (getGame as jest.Mock).mockResolvedValue(game);

@@ -6,6 +6,7 @@ import { isProviderBlockedError } from '@/app/api/provider-blocks';
 import { logger } from '@/app/utils/logger';
 import { gameForSession, responseForSession } from '@/app/api/game-session-view';
 import { findSuspectMessages } from '@/app/api/content-hide';
+import { selectionFailureOf } from '@/app/api/selection-failure';
 import type { SuspectMessage } from '@/app/utils/content-hide';
 
 /**
@@ -177,7 +178,11 @@ export function withErrorHandling<T extends any[]>(
         }
       }
 
+      // The speakers were never chosen: Retry runs the selection again (app/api/selection-failure.ts).
+      const selectionFailure = selectionFailureOf(error);
+
       const context: Record<string, any> = {
+        ...(selectionFailure ? { action: 'bot_selection' } : {}),
         ...baseContext,
         function: fnName,
         gameId,
@@ -226,6 +231,12 @@ export function withErrorHandling<T extends any[]>(
       // so the UI still surfaces the real error instead of a write error.
       try {
         const errorGame = await setGameErrorState(gameId, systemError);
+        const saved = selectionFailure?.savedMessages ?? [];
+        // The person's message was saved before the failure: every screen gets it now.
+        const fullGame = saved.length > 0 ? await getGame(gameId).catch(() => null) : null;
+        if (fullGame) {
+          return await responseForSession({ game: { ...fullGame, errorState: systemError }, messages: saved });
+        }
         return { game: errorGame, messages: [] };
       } catch (persistError) {
         logger.error(`Failed to persist error state for ${fnName}`, {

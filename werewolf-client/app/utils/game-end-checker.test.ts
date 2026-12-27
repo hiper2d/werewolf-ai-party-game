@@ -78,7 +78,7 @@ describe('GameEndChecker', () => {
 
             expect(result.isEnded).toBe(true);
             expect(result.winner).toBe('werewolves');
-            expect(result.reason).toContain('Werewolves');
+            expect(result.reason).toContain('The werewolves');
         });
 
         it('should end the game when alive werewolves outnumber alive non-werewolves', () => {
@@ -159,6 +159,8 @@ describe('GameEndChecker', () => {
             expect(result.isEnded).toBe(true);
             expect(result.winner).toBe('villagers');
             expect(result.reason).toContain('All werewolves have been eliminated');
+            // In the game's language: the line goes into the chat.
+            expect(checker.check({ ...game, language: 'ru' }).reason).toBe('Все оборотни устранены! Мирные жители победили.');
         });
 
         it('should declare villagers winners even when only the human survives', () => {
@@ -213,7 +215,7 @@ describe('GameEndChecker', () => {
 
             expect(result.isEnded).toBe(true);
             expect(result.winner).toBeUndefined();
-            expect(result.reason).toBe('The human player has been eliminated');
+            expect(result.reason).toBe('The human player has been eliminated from the game.');
         });
 
         it('should take priority over the villagers-win condition', () => {
@@ -232,7 +234,7 @@ describe('GameEndChecker', () => {
 
             expect(result.isEnded).toBe(true);
             expect(result.winner).toBeUndefined();
-            expect(result.reason).toBe('The human player has been eliminated');
+            expect(result.reason).toBe('The human player has been eliminated from the game.');
         });
 
         it('should take priority over the werewolves-win condition', () => {
@@ -250,7 +252,7 @@ describe('GameEndChecker', () => {
 
             expect(result.isEnded).toBe(true);
             expect(result.winner).toBeUndefined();
-            expect(result.reason).toBe('The human player has been eliminated');
+            expect(result.reason).toBe('The human player has been eliminated from the game.');
         });
 
         it('detects human death via humanPlayerIsAlive (the human is not a bot entry)', () => {
@@ -270,7 +272,7 @@ describe('GameEndChecker', () => {
             const result = checker.check(game);
 
             expect(result.isEnded).toBe(true);
-            expect(result.reason).toBe('The human player has been eliminated');
+            expect(result.reason).toBe('The human player has been eliminated from the game.');
         });
 
         it('treats the human as alive when humanPlayerIsAlive is absent (legacy games)', () => {

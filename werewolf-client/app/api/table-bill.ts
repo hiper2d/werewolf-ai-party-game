@@ -3,7 +3,7 @@ import type {Game} from '@/app/api/game-models';
 import {USER_TIERS} from '@/app/api/game-models';
 import {GAME_PRESENCE_COLLECTION} from '@/app/api/game-live';
 import {assertFreeSpendWithinLimit} from '@/app/api/user-actions';
-import {awayPayer, billBlockMessage, billSeatsOf, sponsorsAmong} from '@/app/utils/bill';
+import {awayPayer, billBlockMessage, billSeatsOf, sponsorsAmong, waitsForPayers} from '@/app/utils/bill';
 import {presenceFromStored} from '@/app/games/[id]/presence';
 import type {PresenceDoc} from '@/app/games/[id]/presence';
 import {isFreeSpendLimitError} from '@/app/api/errors';
@@ -19,7 +19,7 @@ import {logger} from '@/app/utils/logger';
  * here, and a seat whose stored `paid` no longer matches is rewritten, so the money and the
  * page follow a top-up or a switch back to Free within one turn:
  *   - a payer away from their screen too long holds the game up (nobody pays for a game
- *     they are not at);
+ *     they are not at), except once the game is over;
  *   - a Free payer must be inside their own daily and monthly limits, a Paid payer must
  *     have a balance.
  * The host's own refusal is thrown as it is (their screen shows the usual popup). Another
@@ -35,7 +35,8 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
         return assertFreeSpendWithinLimit(callerEmail);
     }
     const snap = await db.collection('games').doc(gameId).get();
-    const onBill = snap.exists ? billSeatsOf(snap.data() as Game) : [];
+    const game = snap.data() as Game | undefined;
+    const onBill = snap.exists && game ? billSeatsOf(game) : [];
     if (onBill.length === 0) {
         if (soloUntil.size > 500) soloUntil.clear();
         soloUntil.set(gameId, now + SOLO_CACHE_MS);
@@ -54,7 +55,7 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
     }
     const payers = sponsorsAmong(seats);
 
-    if (payers.some(payer => !payer.host)) {
+    if (waitsForPayers(game!) && payers.some(payer => !payer.host)) {
         let presence: PresenceDoc | null = null;
         try {
             presence = presenceFromStored((await db.collection(GAME_PRESENCE_COLLECTION).doc(gameId).get()).data());

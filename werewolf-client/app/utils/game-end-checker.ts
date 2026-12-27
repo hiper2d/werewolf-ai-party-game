@@ -8,6 +8,7 @@ import { gameText, GameTextKey, roleName } from '@/app/ai/game-text';
 export interface WinConditionResult {
     isEnded: boolean;
     winner?: 'werewolves' | 'villagers' | 'tie';
+    /** Shown in the chat and beside the Game Over button, so it is in the game's language. */
     reason: string;
 }
 
@@ -76,7 +77,7 @@ class HumanEliminatedChecker implements WinConditionChecker {
             return {
                 isEnded: true,
                 winner: undefined,
-                reason: 'The human player has been eliminated'
+                reason: gameText(game, 'game_over_human_body')
             };
         }
         return null;
@@ -111,7 +112,7 @@ class VillagersWinChecker implements WinConditionChecker {
             return {
                 isEnded: true,
                 winner: 'villagers',
-                reason: 'All werewolves have been eliminated! Villagers win!'
+                reason: gameText(game, 'game_over_villagers_body')
             };
         }
         return null;
@@ -146,7 +147,7 @@ class WerewolvesWinChecker implements WinConditionChecker {
             return {
                 isEnded: true,
                 winner: 'werewolves',
-                reason: 'Werewolves equal or outnumber villagers! Werewolves win!'
+                reason: gameText(game, 'game_over_werewolves_body')
             };
         }
         return null;

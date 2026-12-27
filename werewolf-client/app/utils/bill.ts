@@ -1,4 +1,5 @@
 import type {Game} from "@/app/api/game-models";
+import {GAME_STATES} from "@/app/api/game-models";
 import {hostEmailOf, isPlayerAlive, isSharedGame} from "@/app/utils/cast";
 import type {PresenceDoc} from "@/app/games/[id]/presence";
 import {PRESENCE_STALE_MS} from "@/app/games/[id]/presence";
@@ -30,7 +31,8 @@ import {PRESENCE_STALE_MS} from "@/app/games/[id]/presence";
  *
  * WHO HOLDS THE GAME UP: a payer who cannot pay (`assertTableCanPay`), and a payer who has
  * been away from their screen for `PAYER_AWAY_AFTER_MS`: nobody is charged for a game they
- * are not at. The host takes them off the bill, or they come back.
+ * are not at. The host takes them off the bill, or they come back. Once the game is over
+ * nobody is waited for (`waitsForPayers`): the after-game chat goes on without them.
  */
 
 type Billed = Pick<Game, 'ownerEmail' | 'humanPlayerName' | 'humanPlayerRole' | 'humanPlayerIsAlive' | 'bots' | 'seats'> & Pick<Partial<Game>, 'hostEmail'>;
@@ -108,8 +110,12 @@ export function splitShares(costUSD: number, count: number): number[] {
     return [(total - share * (count - 1)) / 1e6, ...Array(count - 1).fill(share / 1e6)];
 }
 
-/** A payer away this long holds the game up (the same wait as before a host takeover). */
-export const PAYER_AWAY_AFTER_MS = 120_000;
+/**
+ * A payer away this long holds the game up; until then they stay on the bill and pay their
+ * share. Ten minutes since 2026-12-26 (was two): a hidden tab counts as away, so friends on
+ * phones stopped the table every time one of them opened another app.
+ */
+export const PAYER_AWAY_AFTER_MS = 600_000;
 
 /**
  * The first payer who has been away too long, never the host (the host's screen is the one
@@ -125,6 +131,11 @@ export function awayPayer(payers: Payer[], presence: Pick<PresenceDoc, 's'> | nu
         const here = entry.state === 'here' && now - entry.at < PRESENCE_STALE_MS;
         return !here && now - entry.at >= PAYER_AWAY_AFTER_MS;
     });
+}
+
+/** Is an away payer waited for? Not once the game is over: people leave, and the talk that is left is small. */
+export function waitsForPayers(game: Pick<Game, 'gameState'>): boolean {
+    return game.gameState !== GAME_STATES.GAME_OVER && game.gameState !== GAME_STATES.AFTER_GAME_DISCUSSION;
 }
 
 export type BillBlockReason = 'away' | 'funds';
@@ -143,6 +154,12 @@ export function billBlockMessage(character: string, reason: BillBlockReason): st
 
 export function isBillBlockError(text: string | undefined | null): boolean {
     return !!text && text.includes(BLOCK_PREFIX) && text.includes('share the bill');
+}
+
+/** The character a bill stop is waiting for, for the host's "Continue without" button; null for any other error. */
+export function billBlockCharacter(text: string | undefined | null): string | null {
+    if (!isBillBlockError(text)) return null;
+    return text!.slice(text!.indexOf(BLOCK_PREFIX) + BLOCK_PREFIX.length).split(': they share the bill')[0].trim() || null;
 }
 
 /** The line the chat gets when the host changes who shares the bill. */

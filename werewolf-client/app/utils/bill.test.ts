@@ -1,4 +1,4 @@
-import {awayPayer, billBlockMessage, billOf, joinCostLine, isBillBlockError, isTableSpend, PAYER_AWAY_AFTER_MS, payersOf, splitShares} from './bill';
+import {awayPayer, billBlockCharacter, billBlockMessage, billOf, joinCostLine, isBillBlockError, isTableSpend, PAYER_AWAY_AFTER_MS, payersOf, splitShares} from './bill';
 
 const NOW = 1_800_000_000_000;
 const game = (over: Record<string, any> = {}): any => ({
@@ -95,25 +95,32 @@ describe('a payer who is away', () => {
     const payers = payersOf(game());
     const here = (at: number) => ({at, state: 'here' as const});
 
-    it('holds the game up after two minutes, never the host', () => {
+    it('holds the game up after ten minutes, never the host', () => {
         expect(awayPayer(payers, {s: {u2: here(NOW - 1000), u3: here(NOW - 1000)}}, NOW)).toBeUndefined();
-        expect(awayPayer(payers, {s: {u2: {at: NOW - 30_000, state: 'away'}, u3: here(NOW)}}, NOW)).toBeUndefined();
+        expect(awayPayer(payers, {s: {u2: {at: NOW - 300_000, state: 'away'}, u3: here(NOW)}}, NOW)).toBeUndefined();
         expect(awayPayer(payers, {s: {u2: {at: NOW - PAYER_AWAY_AFTER_MS, state: 'away'}, u3: here(NOW)}}, NOW)?.character).toBe('Bo');
         // a page that stopped reporting
-        expect(awayPayer(payers, {s: {u2: here(NOW - 200_000), u3: here(NOW)}}, NOW)?.character).toBe('Bo');
+        expect(awayPayer(payers, {s: {u2: here(NOW - 700_000), u3: here(NOW)}}, NOW)?.character).toBe('Bo');
         // the host's entry is never read
         expect(awayPayer(payers, {s: {u1: {at: NOW - 900_000, state: 'away'}, u2: here(NOW), u3: here(NOW)}}, NOW)).toBeUndefined();
     });
 
-    it('gives a player who has not opened the game two minutes from joining', () => {
+    it('gives a player who has not opened the game ten minutes from joining', () => {
         const fresh = payersOf(game({seats: {...game().seats, u3: {email: 'cy@example.com', character: 'Cy', payer: true, joinedAt: NOW - 5000}}}));
         expect(awayPayer(fresh, {s: {u2: here(NOW)}}, NOW)).toBeUndefined();
-        expect(awayPayer(fresh, {s: {u2: here(NOW)}}, NOW + PAYER_AWAY_AFTER_MS)?.character).toBe('Cy');
+        expect(awayPayer(fresh, {s: {u2: here(NOW + PAYER_AWAY_AFTER_MS)}}, NOW + PAYER_AWAY_AFTER_MS)?.character).toBe('Cy');
     });
 
     it('has a message every seat may read', () => {
         expect(isBillBlockError(billBlockMessage('Bo', 'away'))).toBe(true);
         expect(isBillBlockError(billBlockMessage('Bo', 'funds'))).toBe(true);
         expect(isBillBlockError('The game has stopped on an error. The host can retry.')).toBe(false);
+    });
+
+    it('gives the name back for the host\'s button', () => {
+        expect(billBlockCharacter(billBlockMessage('Лоэн', 'away'))).toBe('Лоэн');
+        expect(billBlockCharacter(`Router failed: ${billBlockMessage('Bo', 'funds')}`)).toBe('Bo');
+        expect(billBlockCharacter('Some other error')).toBeNull();
+        expect(billBlockCharacter(undefined)).toBeNull();
     });
 });

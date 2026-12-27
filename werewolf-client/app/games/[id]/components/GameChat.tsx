@@ -39,7 +39,8 @@ import { voiceForAuthor } from "@/app/utils/game-voice";
 import { sttService } from "@/app/services/stt-service";
 import { getVoiceConfig, LEGACY_VOICE_PROVIDER } from "@/app/ai/voice-config";
 import { getModelDisplayName, getModelProviderName } from "@/app/ai/ai-models";
-import { isBillBlockError } from '@/app/utils/bill';
+import { billBlockCharacter, isBillBlockError } from '@/app/utils/bill';
+import { setSeatPayer } from '@/app/api/seat-actions';
 import { freeSpendLimitScope, freeSpendLimitWindow, isFreeSpendLimitError, isInsufficientBalanceError, isModelRefusalError, isProviderBudgetDepletedError, isProviderBusyError, modelRefusalReason } from "@/app/api/errors";
 import { actorsOnProvider, isProviderBlockedError, providerDisplayName, providerKeyOf, refusalReasonLabel } from "@/app/api/provider-blocks";
 import { isHiddenRoleRetry } from "@/app/api/retry-model";
@@ -1469,8 +1470,10 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         }
     };
 
+    const [billError, setBillError] = useState<string | null>(null);
     const handleDismissError = async () => {
         voiceLimitRef.current = false;
+        setBillError(null);
         // A GM-router failure throws BEFORE the process queue is written, so clearing the error
         // is not enough to resume: the auto-processing effect below is gated on a non-empty
         // queue and would never fire. Re-run the selection step explicitly instead. Read the
@@ -1497,6 +1500,28 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
             setNewMessage('');
             console.log('🔁 RE-RUNNING GM BOT SELECTION after router failure');
             onRetryBotSelection();
+        }
+    };
+
+    // "Continue without <name>" on a bill stop: takes the player off the bill (the same switch
+    // as the bill dialog), then goes on like Retry.
+    const [billBusy, setBillBusy] = useState(false);
+    const handleContinueWithout = async (character: string) => {
+        setBillBusy(true);
+        setBillError(null);
+        try {
+            const result = await runAction(() => setSeatPayer(gameId, character, false));
+            if (!result) return; // another action holds the lock
+            if (!result.ok) {
+                setBillError(result.error);
+                return;
+            }
+            onGameStateChange?.({ game: result.game, messages: [] });
+            await handleDismissError();
+        } catch {
+            setBillError('Could not change who shares the bill. Try again.');
+        } finally {
+            setBillBusy(false);
         }
     };
 
@@ -2587,6 +2612,45 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                                 <div className="text-[12px] mt-1 text-[var(--fg-1)]">{isBillBlockError(game.errorState.error)
                                     ? game.errorState.error
                                     : 'Nothing is lost. The host can retry from their screen, and the game goes on here by itself.'}</div>
+                            </div>
+                        );
+                    }
+                    // The host's screen, a payer holds the game up: no model failed, so the
+                    // way on is taking them off the bill, or Retry once they are back.
+                    const waitingFor = billBlockCharacter(game.errorState.error);
+                    if (waitingFor) {
+                        const hostIsShort = waitingFor === game.table?.hostCharacter;
+                        return (
+                            <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
+                                <div className="flex flex-wrap items-start gap-3">
+                                    <div className="flex-1 min-w-[200px]">
+                                        <div className="text-[13px] font-medium text-[var(--fg-0)]">The game is paused</div>
+                                        <div className="text-[12px] mt-1 text-[var(--fg-1)] break-words">
+                                            {hostIsShort
+                                                ? 'You have no free play or balance left. Add funds on your profile page, then press Retry.'
+                                                : `${game.errorState.error} Taken off the bill, ${waitingFor} still plays, and the others cover their share.`}
+                                        </div>
+                                        {billError && <div role="alert" className="text-[12px] mt-1 text-[var(--danger)]">{billError}</div>}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {!hostIsShort && (
+                                            <button
+                                                onClick={() => handleContinueWithout(waitingFor)}
+                                                disabled={billBusy}
+                                                className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-110 text-[12px] font-medium transition-all duration-[120ms] disabled:opacity-60"
+                                            >
+                                                {billBusy ? 'One moment...' : `Continue without ${waitingFor}`}
+                                            </button>
+                                        )}
+                                        <button
+                                            onClick={handleDismissError}
+                                            disabled={billBusy}
+                                            className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--bg-3)] border border-[var(--line-3)] text-[var(--fg-0)] hover:bg-[var(--bg-4)] text-[12px] font-medium transition-all duration-[120ms] disabled:opacity-60"
+                                        >
+                                            Retry
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         );
                     }

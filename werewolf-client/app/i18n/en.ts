@@ -270,7 +270,7 @@ const RULES_TEXT = {
     rules_pays: 'Who pays.',
     rules_pays_text: 'A player on Paid pays for the game\'s AI, and everybody on Free plays free: they are marked with a coin as the table\'s sponsor. Several Paid players split the cost equally. When nobody at the table is on Paid, the cost is split equally between everybody, each from their own free play. Click the crown or the coin to see who shares the cost; the host can take a player off the bill.',
     rules_waits: 'When the game waits.',
-    rules_waits_text: 'A player who pays and has been away for two minutes, or has run out of balance or free play, pauses the game until they come back, add funds, or the host takes them off the bill.',
+    rules_waits_text: 'A player who pays and has been away for ten minutes, or has run out of balance or free play, pauses the game until they come back, add funds, or the host takes them off the bill.',
     rules_models: 'Models.',
     rules_models_text: 'The game uses the models of the host\'s plan, whoever pays: a game hosted on Free stays on the low-cost models.',
 

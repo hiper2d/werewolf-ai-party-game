@@ -66,6 +66,7 @@ import {
     getEffectiveModel
 } from "@/app/utils/bot-utils";
 import {checkGameEndConditions} from "@/app/utils/game-utils";
+import {markSelectionFailure} from "@/app/api/selection-failure";
 import {getProviderSignatureFields} from "@/app/ai/ai-models";
 import {recordBotTokenUsage, recordGameMasterTokenUsage} from "@/app/api/cost-tracking";
 import {ensureUserCanAccessGame} from "@/app/api/tier-guards";
@@ -596,7 +597,8 @@ async function keepBotsGoingImpl(gameId: string): Promise<GameActionResponse> {
         await consumeModelOverride(gameId, game);
 
         // Ask the GM which bots should continue the conversation (without human input)
-        const selectedBots = await selectRespondingBots(game, apiKeys, session.user.email);
+        const selectedBots = await selectRespondingBots(game, apiKeys, session.user.email)
+            .catch(error => { throw markSelectionFailure(error); });
 
         await db.collection('games').doc(gameId).update({
             gameStateProcessQueue: selectedBots
@@ -721,7 +723,14 @@ async function handleHumanPlayerMessage(
     // Ask the GM which bots should respond. selectRespondingBots reads the saved
     // day messages (including the message just persisted above), clamps invalid
     // names, and enforces BOT_SELECTION_CONFIG.MIN — so we never set an empty queue.
-    const selectedBots = await selectRespondingBots(game, apiKeys, userEmail);
+    let selectedBots: string[];
+    try {
+        selectedBots = await selectRespondingBots(game, apiKeys, userEmail);
+    } catch (error) {
+        // The message is already in the chat: it goes back with the error, so the sender's
+        // box is emptied and nobody sends it a second time.
+        throw markSelectionFailure(error, [savedUserMessage]);
+    }
 
     // Update game state with selected bots queue
     if (!db) {
