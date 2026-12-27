@@ -530,9 +530,9 @@ export const STRICT_TARGET_NAME_INSTRUCTION: string = `
 - Do NOT add surnames, titles, house names, or any other words. For example, write "Pansy", never "Pansy Parkinson".
 - Do NOT invent names or pick anyone who is not on the list above.`;
 
-export const BOT_DAY_SUMMARY_PROMPT: string = `**End of Day %day_number% - Write Your Notes For Today**
+export const BOT_DAY_SUMMARY_PROMPT: string = `**End of Day %day_number% - Write Today's Recap**
 
-%bot_name%, the day has ended. Everything you saw today is in this conversation: the public discussion, the vote, the night, and (if you have a night role) your private night messages. Write your notes for Day %day_number%: one new entry that carries forward what you will need tomorrow. Your notes from earlier days stay in your context exactly as you wrote them (under each day in the Game History), so this entry covers today only.
+%bot_name%, the day has ended. Everything you saw today is in this conversation: the public discussion, the vote, the night, and (if you have a night role) the night messages addressed to you. Write your recap of Day %day_number%: one new entry that carries forward what you will need tomorrow. Your notes from earlier days stay in your context exactly as you wrote them (under each day in the Game History), so this entry covers today only.
 
 **WHAT IS RECORDED FOR YOU SEPARATELY - do NOT restate it:**
 - Every vote (who voted for whom, in what order, and why)

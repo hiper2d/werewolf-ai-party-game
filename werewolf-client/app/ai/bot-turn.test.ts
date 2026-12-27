@@ -111,7 +111,7 @@ describe('shared bot answer schema', () => {
 // these prompts is checked by the live suite: npm run test:live -- claude-turns
 describe('what a bot is sent', () => {
     it('never asks for the model\'s reasoning or thinking: Anthropic refuses such a request', () => {
-        const forbidden = /(private|hidden|inner|internal|your) (reasoning|thinking|chain of thought)\b(?! consistently)/i;
+        const forbidden = /((private|hidden|inner|internal|your) (reasoning|thinking|chain of thought)|private notes)\b(?! consistently)/i;
         const prompts = Object.entries(botPrompts).filter((e): e is [string, string] => typeof e[1] === 'string');
         expect(prompts.length).toBeGreaterThan(5);
         for (const [name, text] of prompts) {

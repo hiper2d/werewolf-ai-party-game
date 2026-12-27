@@ -204,7 +204,9 @@ export function isModelRefusalError(text: string | undefined | null): boolean {
 
 /** The provider's own label for the refusal ("PROHIBITED_CONTENT", "SAFETY", "refusal"), if the text is one. */
 export function modelRefusalReason(text: string | undefined | null): string | undefined {
-    return text ? MODEL_REFUSAL_RE.exec(text)?.[1] : undefined;
+    if (!text) return undefined;
+    // Anthropic's category says more than its bare "refusal" (library 0.55.1)
+    return /refused to answer \(stop_reason: refusal, category: ([A-Za-z_]+)\)/.exec(text)?.[1] ?? MODEL_REFUSAL_RE.exec(text)?.[1];
 }
 
 /**

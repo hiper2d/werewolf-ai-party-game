@@ -23,7 +23,8 @@ export function providerDisplayName(providerKey: string): string {
 
 /** Human reading of a provider label: PROHIBITED_CONTENT → "prohibited content". */
 export function refusalReasonLabel(reason: string | undefined): string | undefined {
-    if (!reason || reason === 'refusal') {
+    // `reasoning_extraction` is about our prompt's wording, nothing the player wrote: not shown
+    if (!reason || reason === 'refusal' || reason === 'reasoning_extraction') {
         return undefined;
     }
     if (reason === 'DataInspectionFailed') {

@@ -209,6 +209,9 @@ describe('model refusal detection', () => {
         expect(modelRefusalReason(gemini)).toBe('PROHIBITED_CONTENT');
         expect(modelRefusalReason(geminiCandidate)).toBe('SAFETY');
         expect(modelRefusalReason(anthropic)).toBe('refusal');
+        const withCategory = 'claude-opus-5-6 refused to answer (stop_reason: refusal, category: reasoning_extraction)';
+        expect(isModelRefusalError(withCategory)).toBe(true);
+        expect(modelRefusalReason(withCategory)).toBe('reasoning_extraction');
         expect(modelRefusalReason(qwen)).toBe('DataInspectionFailed');
     });
 
