@@ -3,7 +3,7 @@
 import {assertNoStarterRewind} from "@/app/utils/starter-limits";
 import {GUEST_WALL_MESSAGE, isGuestEmail} from "@/app/utils/guest";
 import { db } from "@/firebase/server";
-import { askBotText } from "@/app/ai/bot-turn";
+import { askBotText, replaysOwnTurnsAsJson } from "@/app/ai/bot-turn";
 import {
     Game,
     GAME_STATES,
@@ -1520,7 +1520,7 @@ async function summarizePastDayImpl(gameId: string): Promise<GameActionResponse>
         // result, how to answer) closes the request's block, where every other turn has it.
         // This command is not saved: the day's messages are compacted by this very call.
         summaryMessage.turnTail = buildBotTurnTail(bot, currentGame, 'summary');
-        const history = convertToAIMessages(bot.name, [...botMessages, summaryMessage]);
+        const history = convertToAIMessages(bot.name, [...botMessages, summaryMessage], replaysOwnTurnsAsJson(summaryModel.aiType));
 
         // Get summary as plain text
         const [summaryResponse, , tokenUsage] = await askBotText(agent, history, summaryModel.aiType);

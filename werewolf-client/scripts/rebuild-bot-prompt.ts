@@ -7,6 +7,7 @@ import { db } from '../firebase/server';
 import { GM_COMMAND_REPLY_TO_DISCUSSION } from '../app/ai/prompts/gm-commands';
 import { format } from '../app/ai/prompts/utils';
 import { convertToAIMessages } from '../app/utils/message-utils';
+import { replaysOwnTurnsAsJson } from '../app/ai/bot-turn';
 import { GAME_MASTER, GameMessage, MessageType, Game } from '../app/api/game-models';
 import { getBotMessages, getGame } from '../app/api/game-actions';
 import { buildBotSystemPrompt, buildBotTurnTail } from '../app/utils/bot-utils';
@@ -27,7 +28,7 @@ import * as fs from 'fs';
   };
   const botMessages = await getBotMessages(gameId, bot.name, game.currentDay);
   gmMessage.turnTail = buildBotTurnTail(bot, game, 'table');
-  const history = convertToAIMessages(bot.name, [...botMessages, gmMessage]);
+  const history = convertToAIMessages(bot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(bot.aiType));
 
   let out = `# ${bot.name} day-${game.currentDay} discussion-reply prompt (rebuilt ${new Date().toISOString()})\n`;
   out += `# model: ${bot.aiType}   gameState: ${game.gameState}   botMessages: ${botMessages.length}   history turns: ${history.length}\n\n`;

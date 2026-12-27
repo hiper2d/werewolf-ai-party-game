@@ -20,7 +20,7 @@ import { buildBotSystemPrompt, buildBotTurnTail, getEffectiveModel } from "@/app
 import { ManiacActionZodSchema } from "@/app/ai/prompts/zod-schemas";
 import { invalidTargetExplanation, repeatTargetExplanation, selfSelectionExplanation } from "@/app/api/retry-hint";
 import { normalizeTargetName } from "@/app/api/target-resolution";
-import { askBotChoice } from "@/app/ai/bot-turn";
+import { askBotChoice, replaysOwnTurnsAsJson } from "@/app/ai/bot-turn";
 import { recordBotTokenUsage } from "@/app/api/cost-tracking";
 import { getProviderSignatureFields } from "@/app/ai/ai-models";
 
@@ -153,7 +153,7 @@ export class ManiacProcessor extends BaseRoleProcessor {
             // it closes the command's block now and is saved with it, so the bot's next call
             // replays exactly what this one sent (the provider prompt cache matches on that).
             gmMessage.turnTail = buildBotTurnTail(maniacBot, this.game, 'night');
-            const history = convertToAIMessages(maniacBot.name, [...botMessages, gmMessage]);
+            const history = convertToAIMessages(maniacBot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(maniacModel.aiType));
 
             // The shared answer schema (bot-turn.ts), read back into this role's stored shape
             const [maniacAnswer, thinking, tokenUsage, thinkingSignature] = await askBotChoice(agent, history);

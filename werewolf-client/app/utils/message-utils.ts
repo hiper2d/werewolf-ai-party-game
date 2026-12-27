@@ -119,7 +119,37 @@ function flushGmMessages(
     };
 }
 
-export function convertToAIMessages(currentBotName: string, messages: GameMessage[]): AIMessage[] {
+/**
+ * The bot's own earlier turn in the shape the model wrote it: the shared answer schema
+ * (BotTurnZodSchema in app/ai/bot-turn.ts), same keys in the same order. Null for a message
+ * that was not a schema answer.
+ */
+function ownTurnAsJson(message: GameMessage): string | null {
+    const msg = message.msg as any;
+    if (!msg || typeof msg !== 'object') return null;
+    const turn = (comment?: string, target?: string, action?: string, story?: string) =>
+        JSON.stringify({ comment: comment ?? '', target: target ?? '', action: action ?? '', story: story ?? '' });
+    switch (message.messageType) {
+        case MessageType.BOT_ANSWER:
+        case MessageType.BOT_WELCOME:
+            return turn(unwrapJsonReply(msg.reply));
+        case MessageType.VOTE_MESSAGE:
+            return turn(msg.why, msg.who);
+        case MessageType.WEREWOLF_ACTION:
+        case MessageType.DOCTOR_ACTION:
+        case MessageType.DETECTIVE_ACTION:
+        case MessageType.MANIAC_ACTION:
+            return turn(msg.reasoning, msg.target, msg.action_type, msg.narrativeHint);
+        default:
+            return null;
+    }
+}
+
+/**
+ * @param ownTurnsAsJson - replay the bot's own turns as the JSON it answered with instead of
+ *   readable text; the caller asks `replaysOwnTurnsAsJson(aiType)` (app/ai/bot-turn.ts)
+ */
+export function convertToAIMessages(currentBotName: string, messages: GameMessage[], ownTurnsAsJson: boolean = false): AIMessage[] {
     let otherPlayerMessages: { name: string, message: string }[] = [];
     let gmMessages: Array<string> = [];
     // Turn tails of the GM commands waiting in gmMessages (GameMessage.turnTail)
@@ -198,6 +228,9 @@ export function convertToAIMessages(currentBotName: string, messages: GameMessag
                 content = `🗳️ Votes for ${voteMsg.who}: "${voteMsg.why}"`;
             } else {
                 content = message.msg as string;
+            }
+            if (ownTurnsAsJson) {
+                content = ownTurnAsJson(message) ?? content;
             }
             // Thinking content and provider signatures are stored uniformly on every
             // assistant-authored msg object, whatever its message type.

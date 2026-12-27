@@ -1,5 +1,5 @@
 import { LLM_CONSTANTS } from '@hiper2d/ai-agents';
-import { askBotChoice, askBotText, botAnswerFormatLine, BotTurnZodSchema, resolveBotAction, usesSharedSchema } from './bot-turn';
+import { askBotChoice, askBotText, botAnswerFormatLine, BotTurnZodSchema, replaysOwnTurnsAsJson, resolveBotAction, usesSharedSchema } from './bot-turn';
 import { BotResponseError } from '@/app/api/game-models';
 
 const agent = (schemaAnswer: unknown, text = '') => ({
@@ -25,6 +25,15 @@ describe('shared bot answer schema', () => {
         }
         for (const id of [LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.GROK, LLM_CONSTANTS.GLM, LLM_CONSTANTS.MUSE_SPARK]) {
             expect(usesSharedSchema(id)).toBe(false);
+        }
+    });
+
+    it('replays own turns as JSON on Claude only', () => {
+        for (const id of [LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.CLAUDE_OPUS]) {
+            expect(replaysOwnTurnsAsJson(id)).toBe(true);
+        }
+        for (const id of [LLM_CONSTANTS.GPT, LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.DEEPSEEK_FLASH]) {
+            expect(replaysOwnTurnsAsJson(id)).toBe(false);
         }
     });
 

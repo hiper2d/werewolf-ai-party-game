@@ -17,7 +17,7 @@
  * described in the prompt by their agents, for turns that need a choice.
  */
 import { z } from 'zod';
-import { AbstractAgent, AIMessage, enforcesSchema, TokenUsage } from '@hiper2d/ai-agents';
+import { AbstractAgent, AIMessage, API_KEY_CONSTANTS, enforcesSchema, SupportedAiModels, TokenUsage } from '@hiper2d/ai-agents';
 import { resolveModelId } from '@/app/ai/ai-models';
 import { BotResponseError } from '@/app/api/game-models';
 import { invalidActionExplanation } from '@/app/api/retry-hint';
@@ -48,6 +48,17 @@ type AskResult<T> = [T, string, TokenUsage | undefined, string | undefined];
 /** Whether this model answers EVERY turn through the shared schema (see the file comment). */
 export function usesSharedSchema(aiType: string): boolean {
     return enforcesSchema(resolveModelId(aiType));
+}
+
+/**
+ * Whether the bot's own earlier turns go back to this model as the JSON it wrote, not as prose.
+ * Claude only. Sonnet 5.6 copies the shape of its earlier turns: with prose in the history it
+ * starts its answer as prose, the enforced schema forbids that, and the call ends with
+ * `schema_enforcement_failed` and no text. Two stored turns of a production game replayed
+ * 2026-12-27: 13 of 20 finished calls failed with prose, 0 of 17 with JSON.
+ */
+export function replaysOwnTurnsAsJson(aiType: string): boolean {
+    return SupportedAiModels[resolveModelId(aiType)]?.apiKeyName === API_KEY_CONSTANTS.ANTHROPIC;
 }
 
 /** Unused fields arrive as "" (asked for), sometimes "null" or "none"; all read as null. */

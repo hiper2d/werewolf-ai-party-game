@@ -31,7 +31,7 @@ import {
 } from "@/app/ai/prompts/gm-commands";
 import {BOT_VOTE_PROMPT} from "@/app/ai/prompts/bot-prompts";
 import {HUMAN_SUGGESTION_PROMPT} from "@/app/ai/prompts/gm-prompts";
-import {askBotChoice, askBotText} from "@/app/ai/bot-turn";
+import {askBotChoice, askBotText, replaysOwnTurnsAsJson } from "@/app/ai/bot-turn";
 import {invalidTargetExplanation, selfSelectionExplanation} from "@/app/api/retry-hint";
 import {normalizeTargetName} from "@/app/api/target-resolution";
 import {AgentFactory} from "@/app/ai/agent-factory";
@@ -346,7 +346,7 @@ function shouldTriggerAutoVote(game: Game): boolean {
             // it closes the command's block now and is saved with it, so the bot's next call
             // replays exactly what this one sent (the provider prompt cache matches on that).
             gmMessage.turnTail = buildBotTurnTail(bot, game, 'table');
-            const history = convertToAIMessages(bot.name, [...botMessages, gmMessage]);
+            const history = convertToAIMessages(bot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(welcomeModel.aiType));
             const [answer, thinking, tokenUsage, thinkingSignature] = await askBotText(agent, history, welcomeModel.aiType);
 
             if (!answer) {
@@ -816,7 +816,7 @@ async function processNextBotInQueue(
     // it closes the command's block now and is saved with it, so the bot's next call
     // replays exactly what this one sent (the provider prompt cache matches on that).
     gmMessage.turnTail = buildBotTurnTail(bot, game, 'table');
-    const history = convertToAIMessages(bot.name, [...botMessages, gmMessage]);
+    const history = convertToAIMessages(bot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(replyModel.aiType));
     const [botReply, thinking, tokenUsage, thinkingSignature] = await askBotText(agent, history, replyModel.aiType);
     if (!botReply) {
         throw new BotResponseError(
@@ -1217,7 +1217,7 @@ async function voteImpl(gameId: string): Promise<GameActionResponse> {
             // it closes the command's block now and is saved with it, so the bot's next call
             // replays exactly what this one sent (the provider prompt cache matches on that).
             gmMessage.turnTail = buildBotTurnTail(bot, currentGame, 'vote');
-            const history = convertToAIMessages(bot.name, [...botMessages, gmMessage]);
+            const history = convertToAIMessages(bot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(voteModel.aiType));
             
             let voteResponse: any;
             let thinking: string;

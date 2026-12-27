@@ -351,6 +351,21 @@ Below are messages from the other players you haven't yet seen, listed in order:
       });
     });
 
+    // Sonnet 5.6 copies the shape of its earlier turns: prose here made it break the schema.
+    it.each([
+      ['BOT_ANSWER', MessageType.BOT_ANSWER, { reply: 'Bob is "odd".' }, { comment: 'Bob is "odd".', target: '', action: '', story: '' }],
+      ['VOTE_MESSAGE', MessageType.VOTE_MESSAGE, { who: 'Bob', why: 'Shifty.' }, { comment: 'Shifty.', target: 'Bob', action: '', story: '' }],
+      ['DOCTOR_ACTION', MessageType.DOCTOR_ACTION, { target: 'Eve', reasoning: 'Wolf.', action_type: 'kill', narrativeHint: null }, { comment: 'Wolf.', target: 'Eve', action: 'kill', story: '' }],
+      ['MANIAC_ACTION', MessageType.MANIAC_ACTION, { target: 'Eve', reasoning: 'Block.', narrativeHint: 'Fog.' }, { comment: 'Block.', target: 'Eve', action: '', story: 'Fog.' }],
+    ])('replays own %s as the shared-schema JSON when asked, keeping others readable', (_name, type, msg, expected) => {
+      const messages = [from(BOT, msg, type as string), gm('Go on.', MessageType.GM_COMMAND), from(OTHER_BOT, { reply: 'A speaks.' }, MessageType.BOT_ANSWER)];
+
+      const result = convertToAIMessages(BOT, messages, true);
+
+      expect(result[0].content).toBe(JSON.stringify(expected));
+      expect(result[1].content).toContain('**1. Bot A:** A speaks.');
+    });
+
     it('propagates thinking and provider signatures onto the assistant turn', () => {
       const messages: GameMessage[] = [
         from(BOT, {

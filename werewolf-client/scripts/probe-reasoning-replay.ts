@@ -16,7 +16,7 @@
 import * as fs from 'fs';
 import { db } from '../firebase/server';
 import { AgentFactory } from '../app/ai/agent-factory';
-import { askBotText } from '../app/ai/bot-turn';
+import { askBotText, replaysOwnTurnsAsJson } from '../app/ai/bot-turn';
 import { convertToAIMessages } from '../app/utils/message-utils';
 import { Bot, Game } from '../app/api/game-models';
 import { getBotMessages, getGame } from '../app/api/game-actions';
@@ -43,7 +43,7 @@ const BRIEF = '\n\nThink briefly: settle your read in a few lines, write the rep
     for (const at of arg('--at')!.split(',')) {
         const cut = Date.parse(at);
         const before = all.filter(m => (m.timestamp ?? 0) < cut - 50);
-        const history = convertToAIMessages(bot.name, before);
+        const history = convertToAIMessages(bot.name, before, replaysOwnTurnsAsJson(bot.aiType));
         const reasoningOf = (m: any) => REASONING_FIELDS.map(f => m[f]).filter(Boolean).join('');
         const traces = history.filter(m => m.role === 'assistant' && reasoningOf(m));
         const traceChars = traces.reduce((s, m) => s + reasoningOf(m).length, 0);

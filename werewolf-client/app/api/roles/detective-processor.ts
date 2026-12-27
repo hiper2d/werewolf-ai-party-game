@@ -20,7 +20,7 @@ import {buildBotSystemPrompt, buildBotTurnTail, getEffectiveModel} from "@/app/u
 import {DetectiveActionZodSchema} from "@/app/ai/prompts/zod-schemas";
 import { invalidTargetExplanation, repeatTargetExplanation, selfSelectionExplanation } from "@/app/api/retry-hint";
 import { normalizeTargetName } from "@/app/api/target-resolution";
-import { askBotChoice, resolveBotAction } from "@/app/ai/bot-turn";
+import { askBotChoice, resolveBotAction, replaysOwnTurnsAsJson } from "@/app/ai/bot-turn";
 import {recordBotTokenUsage} from "@/app/api/cost-tracking";
 import {getProviderSignatureFields} from "@/app/ai/ai-models";
 
@@ -265,7 +265,7 @@ export class DetectiveProcessor extends BaseRoleProcessor {
             // it closes the command's block now and is saved with it, so the bot's next call
             // replays exactly what this one sent (the provider prompt cache matches on that).
             gmMessage.turnTail = buildBotTurnTail(detectiveBot, this.game, 'night');
-            const history = convertToAIMessages(detectiveBot.name, [...botMessages, gmMessage]);
+            const history = convertToAIMessages(detectiveBot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(detectiveModel.aiType));
 
             // The shared answer schema (bot-turn.ts), read back into this role's stored shape
             const [detectiveAnswer, thinking, tokenUsage, thinkingSignature] = await askBotChoice(agent, history);

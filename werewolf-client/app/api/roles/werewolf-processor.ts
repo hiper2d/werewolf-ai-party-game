@@ -23,7 +23,7 @@ import {
 } from "@/app/ai/prompts/bot-prompts";
 import {format} from "@/app/ai/prompts/utils";
 import {BotAnswerZod, WerewolfActionZod} from "@/app/ai/prompts/zod-schemas";
-import { askBotChoice, askBotText } from "@/app/ai/bot-turn";
+import { askBotChoice, askBotText, replaysOwnTurnsAsJson } from "@/app/ai/bot-turn";
 import { invalidTargetExplanation, repeatTargetExplanation, selfSelectionExplanation } from "@/app/api/retry-hint";
 import { normalizeTargetName } from "@/app/api/target-resolution";
 import {recordBotTokenUsage} from "@/app/api/cost-tracking";
@@ -249,7 +249,7 @@ export class WerewolfProcessor extends BaseRoleProcessor {
             // it closes the command's block now and is saved with it, so the bot's next call
             // replays exactly what this one sent (the provider prompt cache matches on that).
             gmMessage.turnTail = buildBotTurnTail(werewolfBot, this.game, isLastWerewolf ? 'night' : 'night_talk');
-            const history = convertToAIMessages(werewolfBot.name, [...botMessages, gmMessage]);
+            const history = convertToAIMessages(werewolfBot.name, [...botMessages, gmMessage], replaysOwnTurnsAsJson(werewolfModel.aiType));
 
             // The shared answer schema (bot-turn.ts), read back into the stored shapes: the
             // pack's decision is a choice, the night chat is a text turn.
