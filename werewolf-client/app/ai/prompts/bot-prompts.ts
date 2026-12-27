@@ -429,7 +429,7 @@ Consider:
 - Who has been most suspicious of werewolves during discussions?
 - Strategic value of eliminating this player
 
-Your answer is a JSON object: the name in "target", your private reasoning in "comment".
+Your answer is a JSON object: the name in "target", one or two sentences on why you chose them in "comment" (only your pack will see it).
 
 **Optional — "story":** you may add one short in-world sentence describing how your night action looks or feels (mood and imagery only). The Game Master may weave it anonymously into the morning story. It MUST NOT name any player, describe a location tied to a player, or hint at anyone's role — including your own. Skip it if nothing evocative comes to mind.`;
 
@@ -454,7 +454,7 @@ Consider:
 
 **Remember:** Keep your role as Doctor completely secret. Never reveal your protection choices or role to other players during day discussions.
 
-Your answer is a JSON object: the name in "target", your private reasoning in "comment".
+Your answer is a JSON object: the name in "target", one or two sentences on why you chose them in "comment" (the other players will not see it).
 
 **Optional — "story":** you may add one short in-world sentence describing how your night action looks or feels (mood and imagery only). The Game Master may weave it anonymously into the morning story. It MUST NOT name any player, describe a location tied to a player, or hint at anyone's role — including your own. Skip it if nothing evocative comes to mind.`;
 
@@ -481,7 +481,7 @@ export const BOT_MANIAC_ACTION_PROMPT: string = `🎭 **Night Phase - Maniac Abd
 
 **Your Goal:** Use your abduction strategically to help the village team win while staying alive.
 
-Your answer is a JSON object: the name in "target", your private reasoning in "comment".
+Your answer is a JSON object: the name in "target", one or two sentences on why you chose them in "comment" (the other players will not see it).
 
 **Optional — "story":** you may add one short in-world sentence describing how your night action looks or feels (mood and imagery only). The Game Master may weave it anonymously into the morning story. It MUST NOT name any player, describe a location tied to a player, or hint at anyone's role — including your own. Skip it if nothing evocative comes to mind.`;
 
@@ -514,7 +514,7 @@ Consider:
 
 **Remember:** Keep your role as Detective completely secret. Never directly reveal your investigation results or role to other players during day discussions. Use the information strategically to guide voting and discussions.
 
-Your answer is a JSON object: the name in "target", the action in "action", your private reasoning in "comment".
+Your answer is a JSON object: the name in "target", the action in "action", one or two sentences on why you chose them in "comment" (the other players will not see it).
 
 **Optional — "story":** you may add one short in-world sentence describing how your night action looks or feels (mood and imagery only). The Game Master may weave it anonymously into the morning story. It MUST NOT name any player, describe a location tied to a player, or hint at anyone's role — including your own. Skip it if nothing evocative comes to mind.`;
 

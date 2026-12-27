@@ -3,7 +3,7 @@
 // run them deliberately with `npm run test:live` (after agent changes, before
 // SDK upgrades, before releases).
 const LIVE_TEST_PATTERN =
-  'app/ai/(all-models|tts/tts-tiers\\.integration)\\.test\\.ts';
+  'app/ai/(all-models|claude-turns|tts/tts-tiers\\.integration)\\.test\\.ts';
 
 module.exports = {
   preset: 'ts-jest',

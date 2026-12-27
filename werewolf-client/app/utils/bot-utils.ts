@@ -333,7 +333,10 @@ export function generateBotTurnState(bot: Bot, game: Game): string {
         .filter(b => !b.isAlive)
         .map(b => `${b.name} (${b.role})`)
         .join(", ");
-    let state = `## Current Game State\n**Alive Players:** ${getAlivePlayerNames(game, bot.name)}\n**Dead Players:** ${dead || 'none'}`;
+    // The bot itself is named first: with only the others listed, Haiku took itself for dead
+    // and passed its night turn (2026-12-27).
+    const alive = [...(bot.isAlive ? [`${bot.name} (you)`] : []), getAlivePlayerNames(game, bot.name)].filter(Boolean).join(', ');
+    let state = `## Current Game State\n**Alive Players:** ${alive}\n**Dead Players:** ${dead || 'none'}`;
     const tonight = formatOwnNightAction(bot, today);
     if (tonight) {
         state += `\n\n## Tonight (Night ${today})\n${tonight}`;

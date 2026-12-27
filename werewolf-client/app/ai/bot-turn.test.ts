@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { LLM_CONSTANTS } from '@hiper2d/ai-agents';
+import * as botPrompts from '@/app/ai/prompts/bot-prompts';
 import { askBotChoice, askBotText, botAnswerFormatLine, BotTurnZodSchema, replaysOwnTurnsAsJson, resolveBotAction, usesSharedSchema } from './bot-turn';
 import { BotResponseError } from '@/app/api/game-models';
 
@@ -101,5 +104,31 @@ describe('shared bot answer schema', () => {
             expect(botAnswerFormatLine(id, 'vote')).toContain('ONE name you vote for in `target`');
             expect(botAnswerFormatLine(id, 'night')).toContain('`action`: one of the actions the command lists');
         }
+    });
+});
+
+// Two production failures of 2026-12-27, kept from coming back. What the models really do with
+// these prompts is checked by the live suite: npm run test:live -- claude-turns
+describe('what a bot is sent', () => {
+    it('never asks for the model\'s reasoning or thinking: Anthropic refuses such a request', () => {
+        const forbidden = /(private|hidden|inner|internal|your) (reasoning|thinking|chain of thought)\b(?! consistently)/i;
+        const prompts = Object.entries(botPrompts).filter((e): e is [string, string] => typeof e[1] === 'string');
+        expect(prompts.length).toBeGreaterThan(5);
+        for (const [name, text] of prompts) {
+            expect([name, forbidden.exec(text)?.[0]]).toEqual([name, undefined]);
+        }
+        for (const kind of ['reply', 'notes', 'vote', 'night'] as const) {
+            expect(botAnswerFormatLine(LLM_CONSTANTS.CLAUDE_OPUS, kind)).not.toMatch(forbidden);
+        }
+        expect('your private reasoning in "comment"').toMatch(forbidden);
+    });
+
+    it('builds every bot history with replaysOwnTurnsAsJson', () => {
+        const api = join(process.cwd(), 'app/api');
+        const calls = readdirSync(api, { recursive: true }).map(String)
+            .filter(f => f.endsWith('.ts') && !f.includes('.test.'))
+            .flatMap(f => readFileSync(join(api, f), 'utf8').split('\n').filter(line => /convertToAIMessages\(\w+\.name/.test(line)));
+        expect(calls.length).toBeGreaterThanOrEqual(8);
+        expect(calls.filter(line => !line.includes('replaysOwnTurnsAsJson('))).toEqual([]);
     });
 });

@@ -145,11 +145,14 @@ export function resolveBotAction<T extends string>(answer: BotTurnAnswer, allowe
 export type BotAnswerKind = 'reply' | 'notes' | 'vote' | 'night';
 
 const JSON_HEAD = '**ANSWER FORMAT:** a JSON object with exactly four fields: `comment`, `target`, `action`, `story`. ';
+// Ask for a short explanation, never for the model's "reasoning", "thinking" or "private notes":
+// Anthropic reads that as extracting its hidden thinking and refuses the request
+// (`reasoning_extraction`; Opus 5.6 refused all four night roles until 2026-12-27).
 const JSON_FIELDS: Record<BotAnswerKind, string> = {
     reply: 'Put your reply in `comment` as plain prose (no quotation marks around it, no JSON inside it). Set `target`, `action` and `story` to "" (an empty string).',
     notes: 'Put your notes in `comment` as plain prose. Set `target`, `action` and `story` to "" (an empty string).',
     vote: 'Put the ONE name you vote for in `target`, copied exactly from the candidate list, and your brief reason in `comment`. Set `action` and `story` to "" (an empty string).',
-    night: 'Put the ONE name you choose in `target`, copied exactly from the list of targets, and your private reasoning in `comment`. `action`: one of the actions the command lists, or "" (an empty string) when it lists none or you take the default. `story`: the optional one-sentence hint the command describes, or "".',
+    night: 'Put the ONE name you choose in `target`, copied exactly from the list of targets, and one or two sentences on why you chose them in `comment`. `action`: one of the actions the command lists, or "" (an empty string) when it lists none or you take the default. `story`: the optional one-sentence hint the command describes, or "".',
 };
 
 /**

@@ -180,12 +180,12 @@ describe('bot prompt layout — stable through a day', () => {
 
     it('carries the alive/dead lists and tonight\'s role result in the turn state', () => {
         const morningState = generateBotTurnState(mira(morning()), morning());
-        expect(morningState).toContain('**Alive Players:** Harry, Ron, Leo');
+        expect(morningState).toContain('**Alive Players:** Mira (you), Harry, Ron, Leo');
         expect(morningState).toContain('**Dead Players:** Viktor (villager)');
         expect(morningState).not.toContain('Investigated');
 
         const nightState = generateBotTurnState(mira(afterNight()), afterNight());
-        expect(nightState).toContain('**Alive Players:** Harry, Leo');
+        expect(nightState).toContain('**Alive Players:** Mira (you), Harry, Leo');
         expect(nightState).toContain('**Dead Players:** Ron (doctor), Viktor (villager)');
         expect(nightState).toContain('## Tonight (Night 2)\n**Your night action:** Investigated **Ron** → ✓ Innocent');
         expect(nightState).not.toContain('Investigated **Harry**');
@@ -280,14 +280,14 @@ describe('bot prompt layout — stable through a day', () => {
         expect(buildBotTurnTail(mira(g), g, 'night_talk')).toContain('Put your reply in `comment`');
         expect(buildBotTurnTail(mira(g), g, 'summary')).toMatch(/Put your notes in `comment` as plain prose\. Set `target`, `action` and `story` to "" \(an empty string\)\.$/);
         expect(buildBotTurnTail(mira(g), g, 'vote')).toContain('ONE name you vote for in `target`');
-        expect(buildBotTurnTail(mira(g), g, 'night')).toContain('private reasoning in `comment`');
+        expect(buildBotTurnTail(mira(g), g, 'night')).toContain('one or two sentences on why you chose them in `comment`');
 
         // No schema enforcement ('x' is not a catalog model): text turns stay prose, choices use the fields
         const text = morning();
         expect(buildBotTurnTail(mira(text), text, 'table')).toContain('plain prose only');
         expect(buildBotTurnTail(mira(text), text, 'night_talk')).toContain('plain prose only');
         expect(buildBotTurnTail(mira(text), text, 'vote')).toContain('ONE name you vote for in `target`');
-        expect(buildBotTurnTail(mira(text), text, 'night')).toContain('private reasoning in `comment`');
+        expect(buildBotTurnTail(mira(text), text, 'night')).toContain('one or two sentences on why you chose them in `comment`');
 
         const ja = { ...g, language: 'ja' } as Game;
         expect(buildBotTurnTail(mira(ja), ja, 'vote')).toMatch(/Reply in Japanese, never in English\.$/);
