@@ -2,7 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import ModelsCatalog from './ModelsCatalog';
 import { InfoIcon } from '@/app/components/ui-icons';
-import { IMAGE_MODEL_CONSTANTS, FREE_TIER_TURN_COST_BANDS, MEASURED_TURN_COSTS } from '@/app/ai/ai-models';
+import { ILLUSTRATION_BRIEF_MODEL, SupportedAiModels, IMAGE_MODEL_CONSTANTS, FREE_TIER_TURN_COST_BANDS, MEASURED_TURN_COSTS } from '@/app/ai/ai-models';
 import { VOICE_MODEL_CONSTANTS, VOICE_MODEL_PRICING } from '@hiper2d/ai-agents';
 import { VOICE_PROVIDER_DISPLAY_NAMES } from '@/app/ai/voice-config';
 
@@ -171,7 +171,7 @@ export default function ModelsPage() {
                         </div>
                         <div className="border border-[var(--line-1)] rounded-[var(--radius-lg)] bg-[var(--bg-0)] px-4 py-3.5">
                             <div className="font-mono text-[11px] tracking-[0.06em] uppercase text-[var(--fg-3)] mb-1.5">Scene briefs</div>
-                            <div className="text-[14px] text-[var(--fg-0)] font-mono">{IMAGE_MODEL_CONSTANTS.ILLUSTRATION_BRIEF}</div>
+                            <div className="text-[14px] text-[var(--fg-0)] font-mono">{SupportedAiModels[ILLUSTRATION_BRIEF_MODEL].modelApiName}</div>
                             <div className="text-[12.5px] text-[var(--fg-2)] mt-1">Drafts illustration briefs from night narration; negligible cost</div>
                         </div>
                     </div>

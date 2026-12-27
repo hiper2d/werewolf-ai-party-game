@@ -5,19 +5,13 @@
  */
 const mockAskJev = jest.fn();
 const mockGetJevApiKey = jest.fn<string | null, [any]>(() => 'test-key');
-jest.mock('@/app/ai/jev-client', () => {
-    const actual = jest.requireActual('@/app/ai/jev-client');
-    return {
-        ...actual,
-        askJev: (...args: any[]) => mockAskJev(...args),
-        getJevApiKey: (keys: any) => mockGetJevApiKey(keys),
-    };
-});
 const mockAskDecisions = jest.fn();
-jest.mock('@/app/ai/openai-decisions-client', () => {
-    const actual = jest.requireActual('@/app/ai/openai-decisions-client');
-    return { ...actual, askOpenAiDecisions: (...args: any[]) => mockAskDecisions(...args) };
-});
+jest.mock('@/app/ai/jev-key', () => ({ getJevApiKey: (keys: any) => mockGetJevApiKey(keys) }));
+jest.mock('@hiper2d/ai-agents/decisions', () => ({
+    ...jest.requireActual('@hiper2d/ai-agents/decisions'),
+    askJev: (...args: any[]) => mockAskJev(...args),
+    askOpenAiDecisions: (...args: any[]) => mockAskDecisions(...args),
+}));
 const mockMode = jest.fn(async () => 'monitor' as 'off' | 'monitor' | 'enforce');
 jest.mock('@/app/api/limits-actions', () => ({ getJevScreenMode: () => mockMode() }));
 const mockRecordScreenSpend = jest.fn();
@@ -443,7 +437,7 @@ describe('screenHumanInput', () => {
     });
 
     it('gives Jev 3 s, then fails open on the timeout and records it', async () => {
-        const { askJev } = jest.requireActual('@/app/ai/jev-client');
+        const { askJev } = jest.requireActual('@hiper2d/ai-agents/decisions');
         mockAskJev.mockImplementation(askJev);
         (global as any).fetch = jest.fn((_url: string, init: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
             init.signal.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')));

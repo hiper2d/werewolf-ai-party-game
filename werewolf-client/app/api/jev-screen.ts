@@ -26,8 +26,8 @@
 
 import { AgentLoggingConfig, ApiKeyMap } from "@/app/api/game-models";
 import { isGuestEmail } from "@/app/utils/guest";
-import { askJev, getJevApiKey, JEV_API_KEY_NAME, JEV_MODEL, JevNoulQuestion, JevResult, JevScoreQuestion } from "@/app/ai/jev-client";
-import { askOpenAiDecisions, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@/app/ai/openai-decisions-client";
+import { getJevApiKey } from "@/app/ai/jev-key";
+import { askJev, askOpenAiDecisions, JEV_API_KEY_NAME, JEV_MODEL, JevNoulQuestion, JevResult, JevScoreQuestion, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@hiper2d/ai-agents/decisions";
 import { recordScreenSpend } from "@/app/api/cost-tracking";
 import { getJevScreenMode, JevScreenMode } from "@/app/api/limits-actions";
 import { JevScreenShadow, JevScreenSource, JevScreenVerdict, saveJevScreenCall } from "@/app/api/jev-records";

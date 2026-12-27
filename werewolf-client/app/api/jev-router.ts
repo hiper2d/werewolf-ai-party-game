@@ -23,8 +23,7 @@ import {
     RECIPIENT_ALL,
     RECIPIENT_NONE,
 } from "@/app/api/game-models";
-import { askJev, JEV_API_KEY_NAME, JEV_MODEL, JevChoiceQuestion, JevInstructions, JevNoulQuestion, JevQuestion, JevResult, JevScoreQuestion } from "@/app/ai/jev-client";
-import { askOpenAiDecisions, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@/app/ai/openai-decisions-client";
+import { askJev, JEV_API_KEY_NAME, JEV_MODEL, JevChoiceQuestion, JevInstructions, JevNoulQuestion, JevQuestion, JevResult, JevScoreQuestion, askOpenAiDecisions, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@hiper2d/ai-agents/decisions";
 import { addMessageToChatAndSaveToDb } from "@/app/api/game-actions";
 import { recordRouterSpend } from "@/app/api/cost-tracking";
 import { assertTableCanPay } from "@/app/api/table-bill";

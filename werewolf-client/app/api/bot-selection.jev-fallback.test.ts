@@ -15,7 +15,7 @@ jest.mock('@/app/api/game-actions', () => ({
 jest.mock('@/app/api/cost-tracking', () => ({ recordGameMasterTokenUsage: jest.fn() }));
 jest.mock('@/app/utils/bot-utils', () => ({ getEffectiveModel: () => ({ aiType: 'm', enableThinking: false }) }));
 jest.mock('@/app/utils/logger', () => ({ logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
-jest.mock('@/app/ai/jev-client', () => ({ getJevApiKey: () => mockGetJevApiKey() }));
+jest.mock('@/app/ai/jev-key', () => ({ getJevApiKey: () => mockGetJevApiKey() }));
 jest.mock('@/app/api/jev-router', () => {
     const { BotResponseError } = jest.requireActual('@/app/api/game-models');
     class JevRouterUnavailableError extends BotResponseError {}

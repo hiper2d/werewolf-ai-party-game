@@ -75,7 +75,7 @@
   21:03:59 UTC, `source: preview`, owner mukymookk, game that became
   `whos-the-werewolf-1790197549116`: `Jev screen request failed` / `Jev request failed: This
   operation was aborted`, `status: null`. That is our own `AbortController` firing, not an HTTP
-  error from typesafe.ai: `askJev` (`app/ai/jev-client.ts`) aborts at `timeoutMs`, and the screen
+  error from typesafe.ai: `askJev` (`@hiper2d/ai-agents/decisions`) aborts at `timeoutMs`, and the screen
   passes `JEV_SCREEN_CONFIG.TIMEOUT_MS = 1500` (`app/api/jev-screen.ts:53`).
   `screenHumanInput` is fail-open by design ("Never throws: every failure path returns
   `blocked: false`"), so the preview went ahead 0.4 s later with its theme and GM instructions

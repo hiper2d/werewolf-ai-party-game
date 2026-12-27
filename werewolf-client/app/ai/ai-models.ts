@@ -80,13 +80,14 @@ export interface ModelConfig extends LibModelConfig {
 
 // Image pipeline models (platform-side, like the audio models above — never
 // user-selected). AVATARS draws the avatar grids, scene pairs and mid-game
-// illustrations; ILLUSTRATION_BRIEF turns the GM's night narration into
-// a concrete scene description for the image model. See
+// illustrations. See
 // app/utils/avatar-generation.ts and app/utils/illustration-generation.ts.
 export const IMAGE_MODEL_CONSTANTS = {
     AVATARS: LIB_IMAGE_MODELS.GEMINI_NANO_BANANA,
-    ILLUSTRATION_BRIEF: 'gemini-3.5-flash-lite',
 } as const;
+
+/** The catalog model that turns the GM's narration into a concrete scene description for the image model. */
+export const ILLUSTRATION_BRIEF_MODEL = LIB_LLM_CONSTANTS.GEMINI_LITE;
 
 /**
  * Nano Banana 2.1 thinks before it draws and bills the thought as text output. On the
@@ -138,14 +139,9 @@ export function configureStoryAgent(agent: AbstractAgent): void {
     agent.requestTimeoutMs = STORY_REQUEST_TIMEOUT_MS;
 }
 
-// The image model's price is a library fact (see its image-catalog); the brief model is
-// a text model priced here because it is not in the LLM catalog.
+// The image model's price is a library fact (see its image-catalog).
 export const IMAGE_MODEL_PRICING = {
     [IMAGE_MODEL_CONSTANTS.AVATARS]: LIB_IMAGE_PRICING[LIB_IMAGE_MODELS.GEMINI_NANO_BANANA],
-    [IMAGE_MODEL_CONSTANTS.ILLUSTRATION_BRIEF]: {
-        inputPricePerM: 0.30,
-        outputPricePerM: 2.50,
-    },
 } as const;
 
 /**

@@ -23,7 +23,7 @@ import { logger } from "@/app/utils/logger";
 import { after } from "next/server";
 import { midGameImagesEnabled, runDayIllustration } from "@/app/utils/illustration-generation";
 import { convertMessageContent } from "@/app/utils/message-utils";
-import { getJevApiKey } from "@/app/ai/jev-client";
+import { getJevApiKey } from "@/app/ai/jev-key";
 import { aiBots } from "@/app/utils/cast";
 import { JEV_JUDGE, JevRouterUnavailableError, OPENAI_DECISIONS_JUDGE, RouterJudge, selectRespondingBotsWithJev } from "@/app/api/jev-router";
 

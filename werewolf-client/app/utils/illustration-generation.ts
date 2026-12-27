@@ -15,7 +15,9 @@ import {addMessageToChatAndSaveToDb} from "@/app/api/game-actions";
 import {getUserTierAndApiKeys} from "@/app/utils/tier-utils";
 import {assertFreeSpendWithinLimit} from "@/app/api/user-actions";
 import {isFreeSpendLimitError} from "@/app/api/errors";
-import {API_KEY_CONSTANTS, IMAGE_MODEL_CONSTANTS, IMAGE_MODEL_PRICING, IMAGE_THINKING_LEVEL} from "@/app/ai/ai-models";
+import {API_KEY_CONSTANTS, ILLUSTRATION_BRIEF_MODEL, IMAGE_THINKING_LEVEL} from "@/app/ai/ai-models";
+import {AgentFactory} from "@/app/ai/agent-factory";
+import type {ApiKeyMap} from "@hiper2d/ai-agents";
 import {billImages} from "@/app/utils/avatar-generation";
 import {generateImage} from "@hiper2d/ai-agents/images";
 import {logger} from "@/app/utils/logger";
@@ -33,25 +35,21 @@ export function midGameImagesEnabled(game: Game): boolean {
     return game.avatarsStatus === 'ready';
 }
 
-// Model and pricing come from the image-pipeline config (ai-models.ts). A
-// brief is a few hundred tokens, so it adds well under $0.001 — but it still
-// counts into totalImagesCost.
-const BRIEF_MODEL = IMAGE_MODEL_CONSTANTS.ILLUSTRATION_BRIEF;
-const BRIEF_INPUT_PRICE_PER_M = IMAGE_MODEL_PRICING[BRIEF_MODEL].inputPricePerM;
-const BRIEF_OUTPUT_PRICE_PER_M = IMAGE_MODEL_PRICING[BRIEF_MODEL].outputPricePerM;
-
 /**
  * A cheap "illustrator's assistant" pass: turns the GM's narration plus the
  * cast list into a CONCRETE scene description that names the characters and
  * what exactly they are doing — raw narration alone yields generic mood
  * pieces. Failure falls back to the narration excerpt (never blocks).
+ * The agent carries no `userId`/`gameId`: the caller has checked the spend cap, and the
+ * cost goes into the illustration's own bill.
  */
-async function writeIllustrationBrief(apiKey: string, game: Game, story: string, sourceLabel: string = "the narration of last night's events"): Promise<{brief: string; costUSD: number} | null> {
+export async function writeIllustrationBrief(apiKeys: ApiKeyMap, game: Game, story: string, sourceLabel: string = "the narration of last night's events"): Promise<{brief: string; costUSD: number} | null> {
     const cast = [
         ...game.bots.map(b => `${b.name} (${b.gender}): ${b.visualDescription?.trim() || b.story.slice(0, 160)}`),
         `${game.humanPlayerName}: the protagonist of this tale`,
     ].join('\n');
-    const prompt = `You are the illustrator's assistant for a social-deduction story game. Below are the setting, the cast, and ${sourceLabel}. Write a concrete visual brief (2-4 sentences) for ONE illustration of its most dramatic moment: name the specific characters involved, describe exactly what each is doing, where in the setting it happens, and the mood. Only include characters that appear in the source text. Never reveal hidden roles beyond what the source text itself states. Reply with the brief only, no preamble.
+    const instruction = "You are the illustrator's assistant for a social-deduction story game.";
+    const prompt = `Below are the setting, the cast, and ${sourceLabel}. Write a concrete visual brief (2-4 sentences) for ONE illustration of its most dramatic moment: name the specific characters involved, describe exactly what each is doing, where in the setting it happens, and the mood. Only include characters that appear in the source text. Never reveal hidden roles beyond what the source text itself states. Reply with the brief only, no preamble.
 
 Setting — "${game.theme}": ${game.description}
 
@@ -61,21 +59,10 @@ ${cast}
 Source text (${sourceLabel}):
 ${story.slice(0, 1500)}`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${BRIEF_MODEL}:generateContent`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-        body: JSON.stringify({contents: [{parts: [{text: prompt}]}]}),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const brief = (json.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join('').trim();
-    if (!brief) return null;
-    const usage = json.usageMetadata || {};
-    const costUSD = parseFloat((
-        (usage.promptTokenCount || 0) / 1_000_000 * BRIEF_INPUT_PRICE_PER_M +
-        ((usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0)) / 1_000_000 * BRIEF_OUTPUT_PRICE_PER_M
-    ).toFixed(6));
-    return {brief, costUSD};
+    const agent = AgentFactory.createAgent('Illustrator', instruction, ILLUSTRATION_BRIEF_MODEL, apiKeys);
+    const [text, , usage] = await agent.askText([{role: 'user', content: prompt}]);
+    const brief = text.trim();
+    return brief ? {brief, costUSD: usage?.costUSD ?? 0} : null;
 }
 
 /** Participant names mentioned in the text, in order of first appearance. */
@@ -165,7 +152,7 @@ async function generateAndPostIllustration(
 
     // Concrete scene description from the brief writer; the raw source text
     // excerpt is the fallback.
-    const briefResult = await writeIllustrationBrief(apiKey, game, sourceText, sourceLabel).catch(() => null);
+    const briefResult = await writeIllustrationBrief(apiKeys, game, sourceText, sourceLabel).catch(() => null);
     const sceneDescription = briefResult?.brief ?? (sourceText.length > 700 ? sourceText.slice(0, 700) + '…' : sourceText);
 
     // References: the welcome scene anchors style/location (its absence —

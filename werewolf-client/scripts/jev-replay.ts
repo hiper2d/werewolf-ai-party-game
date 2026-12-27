@@ -21,7 +21,7 @@
  */
 
 import fs from 'node:fs';
-import { askJev, JevQuestion } from '../app/ai/jev-client';
+import { askJev, JevQuestion } from '@hiper2d/ai-agents/decisions';
 import { composeSpeakerSet, JEV_ROUTER_CONFIG, SpeakerSignal } from '../app/api/jev-router';
 import { getJevRouterCall, listJevRouterCalls } from '../app/api/jev-records';
 

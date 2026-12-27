@@ -16,7 +16,7 @@
 import { db } from '../firebase/server';
 import { listJevScreenCallsSince, StoredJevScreenCall } from '../app/api/jev-records';
 import { buildScreenRequest, decideScreen, ScreenDecision } from '../app/api/jev-screen';
-import { askJev, JEV_API_KEY_NAME } from '../app/ai/jev-client';
+import { askJev, JEV_API_KEY_NAME } from '@hiper2d/ai-agents/decisions';
 import { JEV_SCREEN_CONTEXT_CHAT } from '../app/ai/prompts/jev-screen-prompts';
 
 const argIdx = (flag: string) => process.argv.indexOf(flag);
