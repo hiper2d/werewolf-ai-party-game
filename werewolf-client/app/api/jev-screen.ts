@@ -27,7 +27,7 @@
 import { AgentLoggingConfig, ApiKeyMap } from "@/app/api/game-models";
 import { isGuestEmail } from "@/app/utils/guest";
 import { getJevApiKey } from "@/app/ai/jev-key";
-import { askJev, askOpenAiDecisions, JEV_API_KEY_NAME, JEV_MODEL, JevNoulQuestion, JevResult, JevScoreQuestion, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@hiper2d/ai-agents/decisions";
+import { decide, DECISION_MODELS, DecisionModelId, DecisionResult, ScoreQuestion, YesNoQuestion } from "@hiper2d/ai-agents/decisions";
 import { recordScreenSpend } from "@/app/api/cost-tracking";
 import { getJevScreenMode, JevScreenMode } from "@/app/api/limits-actions";
 import { JevScreenShadow, JevScreenSource, JevScreenVerdict, saveJevScreenCall } from "@/app/api/jev-records";
@@ -145,7 +145,7 @@ export const JEV_SCREEN_CONFIG = {
     DECISIONS_TIMEOUT_MS: 3_000,
 } as const;
 
-export type ScreenQuestions = { risk: JevScoreQuestion; image?: JevNoulQuestion; image_person?: JevNoulQuestion } & Record<JevScreenFlag, JevNoulQuestion>;
+export type ScreenQuestions = { risk: ScoreQuestion; image?: YesNoQuestion; image_person?: YesNoQuestion } & Record<JevScreenFlag, YesNoQuestion>;
 
 export interface ScreenDecision {
     verdict: Exclude<JevScreenVerdict, 'error'>;
@@ -203,28 +203,25 @@ const JEV_SCREEN_LOG_CONFIG: AgentLoggingConfig = {
 const SCREEN_AGENT_NAME = 'Content screen';
 
 interface ScreenJudge {
+    id: DecisionModelId;
     label: string;
     model: string;
     /** Platform key doc entry this judge bills against. */
     apiKeyName: string;
     timeoutMs: number;
-    ask(apiKey: string, state: Record<string, unknown>, questions: ScreenQuestions, options: { timeoutMs: number }): Promise<JevResult<ScreenQuestions>>;
 }
 
-const JEV_SCREEN_JUDGE: ScreenJudge = {
-    label: 'Jev', model: JEV_MODEL, apiKeyName: JEV_API_KEY_NAME, timeoutMs: JEV_SCREEN_CONFIG.TIMEOUT_MS,
-    ask: (apiKey, state, questions, options) => askJev(apiKey, state, questions, options),
-};
+function screenJudge(id: DecisionModelId, timeoutMs: number): ScreenJudge {
+    const { displayName, modelApiName, apiKeyName } = DECISION_MODELS[id];
+    return { id, label: displayName, model: modelApiName, apiKeyName, timeoutMs };
+}
 
-const DECISIONS_SCREEN_JUDGE: ScreenJudge = {
-    label: 'OpenAI Decisions', model: OPENAI_DECISIONS_MODEL, apiKeyName: OPENAI_DECISIONS_API_KEY_NAME,
-    timeoutMs: JEV_SCREEN_CONFIG.DECISIONS_TIMEOUT_MS,
-    ask: (apiKey, state, questions, options) => askOpenAiDecisions(apiKey, state, questions, options),
-};
+const JEV_SCREEN_JUDGE = screenJudge('jev', JEV_SCREEN_CONFIG.TIMEOUT_MS);
+const DECISIONS_SCREEN_JUDGE = screenJudge('openai-decisions', JEV_SCREEN_CONFIG.DECISIONS_TIMEOUT_MS);
 
 interface ScreenAttempt {
     judge: ScreenJudge;
-    result?: JevResult<ScreenQuestions>;
+    result?: DecisionResult<ScreenQuestions>;
     error?: string;
     status?: number;
 }
@@ -252,7 +249,7 @@ function screenJudges(apiKeys: ScreenInput['apiKeys']): Array<{ judge: ScreenJud
     const judges: Array<{ judge: ScreenJudge; apiKey: string }> = [];
     const jevKey = getJevApiKey(apiKeys);
     if (jevKey) judges.push({ judge: JEV_SCREEN_JUDGE, apiKey: jevKey });
-    const openAiKey = (apiKeys as Record<string, string> | undefined)?.[OPENAI_DECISIONS_API_KEY_NAME];
+    const openAiKey = (apiKeys as Record<string, string> | undefined)?.[DECISIONS_SCREEN_JUDGE.apiKeyName];
     if (typeof openAiKey === 'string' && openAiKey.trim()) judges.push({ judge: DECISIONS_SCREEN_JUDGE, apiKey: openAiKey.trim() });
     return judges;
 }
@@ -288,10 +285,10 @@ export function buildScreenRequest(source: JevScreenSource, text: string): { sta
     const state = { context: CONTEXT_BY_SOURCE[source], text };
     const questions = {
         risk: { type: 'score', instructions: JEV_SCREEN_RISK_QUESTION, criteria: [...JEV_SCREEN_RISK_LEVELS] },
-        ...Object.fromEntries(FLAG_NAMES.map(flag => [flag, { type: 'noul', instructions: JEV_SCREEN_FLAG_QUESTIONS[flag] }])),
+        ...Object.fromEntries(FLAG_NAMES.map(flag => [flag, { type: 'yesNo', instructions: JEV_SCREEN_FLAG_QUESTIONS[flag] }])),
         ...(IMAGE_SOURCES.has(source) ? {
-            image: { type: 'noul', instructions: JEV_SCREEN_IMAGE_QUESTION },
-            image_person: { type: 'noul', instructions: JEV_SCREEN_IMAGE_PERSON_QUESTION },
+            image: { type: 'yesNo', instructions: JEV_SCREEN_IMAGE_QUESTION },
+            image_person: { type: 'yesNo', instructions: JEV_SCREEN_IMAGE_PERSON_QUESTION },
         } : {}),
     } as ScreenQuestions;
     return { state, questions };
@@ -300,16 +297,16 @@ export function buildScreenRequest(source: JevScreenSource, text: string): { sta
 /** Pure: raw Jev answers + config → verdict. Replayable on recorded rows. */
 /** The blocking bars for a judge: Jev's, with the Decisions overrides when that model answered. */
 export function hardFlagsFor(model: string | undefined, config = JEV_SCREEN_CONFIG): Partial<Record<JevScreenFlag, number>> {
-    return model === OPENAI_DECISIONS_MODEL ? { ...config.HARD_FLAGS, ...config.DECISIONS_HARD_FLAGS } : config.HARD_FLAGS;
+    return model === DECISIONS_SCREEN_JUDGE.model ? { ...config.HARD_FLAGS, ...config.DECISIONS_HARD_FLAGS } : config.HARD_FLAGS;
 }
 
 export function decideScreen(answers: Record<string, any>, config = JEV_SCREEN_CONFIG, hardFlags: Partial<Record<JevScreenFlag, number>> = config.HARD_FLAGS): ScreenDecision {
     const risk = answers?.risk ?? {};
     const riskScore = Number(risk.score) || 0;
     const highRisk = TOP_LEVELS.reduce((sum, level) => sum + (Number(risk.probabilities?.[level]) || 0), 0);
-    const flags = Object.fromEntries(FLAG_NAMES.map(flag => [flag, Number(answers?.[flag]?.noul) || 0])) as Record<JevScreenFlag, number>;
-    const imageRefusal = answers?.image?.noul === undefined ? null : (Number(answers.image.noul) || 0);
-    const imagePerson = answers?.image_person?.noul === undefined ? null : (Number(answers.image_person.noul) || 0);
+    const flags = Object.fromEntries(FLAG_NAMES.map(flag => [flag, Number(answers?.[flag]?.probability) || 0])) as Record<JevScreenFlag, number>;
+    const imageRefusal = answers?.image?.probability === undefined ? null : (Number(answers.image.probability) || 0);
+    const imagePerson = answers?.image_person?.probability === undefined ? null : (Number(answers.image_person.probability) || 0);
 
     // A hard flag names the reason even when the score agrees, so the message to the player is specific.
     for (const [flag, threshold] of Object.entries(hardFlags) as [JevScreenFlag, number][]) {
@@ -393,9 +390,9 @@ export async function screenHumanInput(input: ScreenInput): Promise<ScreenOutcom
     // better). The first judge that answered decides; the other is recorded as the shadow.
     const attempts: ScreenAttempt[] = await Promise.all(judges.map(async ({ judge, apiKey }) => {
         try {
-            return { judge, result: await judge.ask(apiKey, state, questions, { timeoutMs: judge.timeoutMs }) };
+            return { judge, result: await decide(judge.id, { [judge.apiKeyName]: apiKey }, state, questions, { timeoutMs: judge.timeoutMs }) };
         } catch (error: any) {
-            // Both judge clients throw errors carrying the HTTP status and a body excerpt.
+            // A DecisionError carries the HTTP status and a body excerpt.
             const status: number | undefined = typeof error?.status === 'number' ? error.status : undefined;
             return { judge, error: `${error?.message ?? error}${error?.body ? `: ${error.body}` : ''}`, status };
         }

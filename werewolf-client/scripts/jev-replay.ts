@@ -21,13 +21,13 @@
  */
 
 import fs from 'node:fs';
-import { askJev, JevQuestion } from '@hiper2d/ai-agents/decisions';
+import { decide, DecisionQuestion } from '@hiper2d/ai-agents/decisions';
 import { composeSpeakerSet, JEV_ROUTER_CONFIG, SpeakerSignal } from '../app/api/jev-router';
-import { getJevRouterCall, listJevRouterCalls } from '../app/api/jev-records';
+import { fromStoredAnswers, fromStoredQuestions, getJevRouterCall, listJevRouterCalls } from '../app/api/jev-records';
 
 interface RouterRecord {
     state: any;
-    questions: Record<string, JevQuestion>;
+    questions: Record<string, DecisionQuestion>;
     answers?: Record<string, any>;
     decision?: any;
 }
@@ -40,13 +40,13 @@ function loadRecord(path: string): RouterRecord {
         const reply = row.reply?.raw ?? row.reply ?? {};
         return {
             state: JSON.parse(row.history[0].content),
-            questions: JSON.parse(row.command),
-            answers: reply.answers,
+            questions: fromStoredQuestions(JSON.parse(row.command)),
+            answers: reply.answers && fromStoredAnswers(reply.answers),
             decision: reply.decision,
         };
     }
     if (row.state && row.questions) {
-        return { state: row.state, questions: row.questions, answers: row.answers, decision: row.decision };
+        return { state: row.state, questions: fromStoredQuestions(row.questions), answers: row.answers && fromStoredAnswers(row.answers), decision: row.decision };
     }
     throw new Error('Unrecognised record: expected a Better Stack jev_router row or { state, questions, answers? }');
 }
@@ -65,7 +65,7 @@ function compose(record: RouterRecord, answers: Record<string, any>) {
         }
         // Legacy shape: choice share scaled onto the 0–3 score, addressed noul as the must signal.
         const probability = Number(legacyChoice?.probabilities?.[name]) || 0;
-        const addressed = Number(answers[`addressed_${name}`]?.noul) || 0;
+        const addressed = Number(answers[`addressed_${name}`]?.probability) || 0;
         return { name, score: probability * 3, mustReply: Math.max(addressed, probability), quietRelevance };
     });
     const lastAuthor: string | null = record.decision?.lastAuthor
@@ -85,7 +85,7 @@ async function loadFromFirestore(): Promise<RouterRecord | null> {
         const doc = await getJevRouterCall(docId);
         if (!doc) throw new Error(`No jevRouterCalls doc ${docId}`);
         console.log(`record ${doc.id}: game ${doc.gameId}, day ${doc.day}, ${new Date(doc.createdAt).toISOString()}, status ${doc.status}${doc.error ? ` (${doc.error})` : ''}`);
-        return { state: doc.state, questions: doc.questions as Record<string, JevQuestion>, answers: doc.answers, decision: doc.decision };
+        return { state: doc.state, questions: doc.questions as Record<string, DecisionQuestion>, answers: doc.answers, decision: doc.decision };
     }
     const gameId = argValue('--game');
     if (gameId) {
@@ -99,7 +99,7 @@ async function loadFromFirestore(): Promise<RouterRecord | null> {
         const last = [...calls].reverse().find(c => c.status === 'ok');
         if (!last) throw new Error('No successful call to replay');
         console.log(`\nreplaying ${last.id}`);
-        return { state: last.state, questions: last.questions as Record<string, JevQuestion>, answers: last.answers, decision: last.decision };
+        return { state: last.state, questions: last.questions as Record<string, DecisionQuestion>, answers: last.answers, decision: last.decision };
     }
     return null;
 }
@@ -127,13 +127,13 @@ async function main() {
     if (ask) {
         const key = process.env.TYPESAFE_API_KEY || process.env.J_K;
         if (!key) throw new Error('--ask needs TYPESAFE_API_KEY or J_K in the env');
-        const result = await askJev(key, record.state, record.questions);
+        const result = await decide('jev', { TYPESAFE_API_KEY: key }, record.state, record.questions);
         console.log(`re-asked Jev: ${result.model}, ${result.durationMs} ms, ${result.inputTokens} tokens`);
         if (record.answers) {
             for (const [q, a] of Object.entries(result.answers as Record<string, any>)) {
                 const before = record.answers[q];
-                const nowV = a.choice ?? a.noul?.toFixed(2);
-                const wasV = before?.choice ?? before?.noul?.toFixed(2);
+                const nowV = a.choice ?? a.probability?.toFixed(2);
+                const wasV = before?.choice ?? before?.probability?.toFixed(2);
                 if (String(nowV) !== String(wasV)) console.log(`  ${q}: ${wasV} → ${nowV}`);
             }
         }
@@ -150,7 +150,7 @@ async function main() {
             .filter(x => x.a)
             .sort((x, y) => y.a.score - x.a.score)
             .map(({ n, a }) => `${n} ${Number(a.score).toFixed(2)}`).join(', ');
-    console.log(`answers: ${answers.next_speaker ? 'next_speaker (legacy)' : 'reply scores'} ${ranking}; dramatic ${Number(answers.dramatic?.noul ?? 0).toFixed(2)}`);
+    console.log(`answers: ${answers.next_speaker ? 'next_speaker (legacy)' : 'reply scores'} ${ranking}; dramatic ${Number(answers.dramatic?.probability ?? 0).toFixed(2)}`);
 
     // Several runs: the count and tie-breaks are random by design.
     for (let i = 0; i < 3; i++) {

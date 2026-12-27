@@ -18,6 +18,7 @@
 
 import { db } from "@/firebase/server";
 import { logger } from "@/app/utils/logger";
+import type { DecisionQuestion } from "@hiper2d/ai-agents/decisions";
 
 export const JEV_ROUTER_CALLS_COLLECTION = 'jevRouterCalls';
 export const JEV_SCREEN_CALLS_COLLECTION = 'jevScreenCalls';
@@ -75,19 +76,68 @@ function compact<T extends Record<string, unknown>>(obj: T): T {
     return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
 }
 
+type Questions = Record<string, unknown>;
+type Answers = Record<string, unknown>;
+
+/**
+ * Rows keep Jev's own word for a yes/no question, `noul` (question type and answer field), as
+ * they have since September 2026; the code everywhere else speaks the library's neutral
+ * `yesNo` / `probability`. These two pairs are the only place that knows both.
+ */
+export function toStoredQuestions(questions: Questions): Questions {
+    return Object.fromEntries(Object.entries(questions).map(([name, q]) =>
+        [name, (q as DecisionQuestion).type === 'yesNo' ? { ...(q as object), type: 'noul' } : q]));
+}
+
+export function toStoredAnswers(answers: Answers): Answers {
+    return Object.fromEntries(Object.entries(answers).map(([name, a]) =>
+        [name, typeof (a as any)?.probability === 'number' ? { type: 'noul', noul: (a as any).probability } : a]));
+}
+
+export function fromStoredQuestions(questions: Questions): Record<string, DecisionQuestion> {
+    return Object.fromEntries(Object.entries(questions).map(([name, q]) =>
+        [name, (q as any)?.type === 'noul' ? { ...(q as object), type: 'yesNo' } : q])) as Record<string, DecisionQuestion>;
+}
+
+export function fromStoredAnswers(answers: Answers): Record<string, any> {
+    return Object.fromEntries(Object.entries(answers).map(([name, a]) =>
+        [name, (a as any)?.noul !== undefined ? { probability: Number((a as any).noul) || 0 } : a]));
+}
+
+function storedShadow(shadow: JevRouterShadow | JevScreenShadow): Record<string, unknown> {
+    return compact({ ...shadow, answers: shadow.answers && toStoredAnswers(shadow.answers) });
+}
+
+function storedRow(record: JevRouterCallRecord | JevScreenCallRecord): Record<string, unknown> {
+    const now = Date.now();
+    return compact({
+        ...record,
+        questions: toStoredQuestions(record.questions),
+        answers: record.answers && toStoredAnswers(record.answers),
+        shadow: record.shadow && storedShadow(record.shadow),
+        createdAt: now,
+        expireAt: new Date(now + JEV_RECORD_TTL_MS),
+    });
+}
+
+/** A row as the code reads it: neutral questions and answers. */
+function readRow<T extends { questions: Questions; answers?: Answers; shadow?: { answers?: Answers } }>(id: string, data: unknown): T {
+    const row = data as T;
+    return {
+        ...row, id,
+        questions: fromStoredQuestions(row.questions ?? {}),
+        ...(row.answers ? { answers: fromStoredAnswers(row.answers) } : {}),
+        ...(row.shadow?.answers ? { shadow: { ...row.shadow, answers: fromStoredAnswers(row.shadow.answers) } } : {}),
+    };
+}
+
 /** Returns the new row's id (null when not saved), so a late shadow can be attached to it. */
 export async function saveJevRouterCall(record: JevRouterCallRecord): Promise<string | null> {
     if (!db) {
         return null;
     }
-    const now = Date.now();
     try {
-        const ref = await db.collection(JEV_ROUTER_CALLS_COLLECTION).add(compact({
-            ...record,
-            shadow: record.shadow ? compact(record.shadow as unknown as Record<string, unknown>) : undefined,
-            createdAt: now,
-            expireAt: new Date(now + JEV_RECORD_TTL_MS),
-        }));
+        const ref = await db.collection(JEV_ROUTER_CALLS_COLLECTION).add(storedRow(record));
         return ref.id;
     } catch (error: any) {
         logger.warn('Jev router record not saved', { gameId: record.gameId, error: error?.message });
@@ -101,7 +151,7 @@ export async function saveJevRouterShadow(id: string, gameId: string, shadow: Je
         return;
     }
     try {
-        await db.collection(JEV_ROUTER_CALLS_COLLECTION).doc(id).update({ shadow: compact(shadow as unknown as Record<string, unknown>) });
+        await db.collection(JEV_ROUTER_CALLS_COLLECTION).doc(id).update({ shadow: storedShadow(shadow) });
     } catch (error: any) {
         logger.warn('Jev router shadow not saved', { gameId, error: error?.message });
     }
@@ -114,7 +164,7 @@ export async function listJevRouterCalls(gameId: string): Promise<StoredJevRoute
     }
     const snapshot = await db.collection(JEV_ROUTER_CALLS_COLLECTION).where('gameId', '==', gameId).get();
     return snapshot.docs
-        .map(doc => ({ id: doc.id, ...(doc.data() as Omit<StoredJevRouterCall, 'id'>) }))
+        .map(doc => readRow<StoredJevRouterCall>(doc.id, doc.data()))
         .sort((a, b) => a.createdAt - b.createdAt);
 }
 
@@ -123,7 +173,7 @@ export async function getJevRouterCall(id: string): Promise<StoredJevRouterCall 
         throw new Error('Firestore is not initialized');
     }
     const doc = await db.collection(JEV_ROUTER_CALLS_COLLECTION).doc(id).get();
-    return doc.exists ? { id: doc.id, ...(doc.data() as Omit<StoredJevRouterCall, 'id'>) } : null;
+    return doc.exists ? readRow<StoredJevRouterCall>(doc.id, doc.data()) : null;
 }
 
 /** `art_style`: the theme and art style alone, re-screened where a style enters an image prompt
@@ -207,14 +257,8 @@ export async function saveJevScreenCall(record: JevScreenCallRecord): Promise<vo
     if (!db) {
         return;
     }
-    const now = Date.now();
     try {
-        await db.collection(JEV_SCREEN_CALLS_COLLECTION).add(compact({
-            ...record,
-            shadow: record.shadow ? compact(record.shadow as unknown as Record<string, unknown>) : undefined,
-            createdAt: now,
-            expireAt: new Date(now + JEV_RECORD_TTL_MS),
-        }));
+        await db.collection(JEV_SCREEN_CALLS_COLLECTION).add(storedRow(record));
     } catch (error: any) {
         logger.warn('Jev screen record not saved', { gameId: record.gameId, source: record.source, error: error?.message });
     }
@@ -227,7 +271,7 @@ export async function listJevScreenCallsSince(sinceMs: number): Promise<StoredJe
     }
     const snapshot = await db.collection(JEV_SCREEN_CALLS_COLLECTION).where('createdAt', '>=', sinceMs).get();
     return snapshot.docs
-        .map(doc => ({ id: doc.id, ...(doc.data() as Omit<StoredJevScreenCall, 'id'>) }))
+        .map(doc => readRow<StoredJevScreenCall>(doc.id, doc.data()))
         .sort((a, b) => a.createdAt - b.createdAt);
 }
 
@@ -238,6 +282,6 @@ export async function listJevScreenCallsForGame(gameId: string): Promise<StoredJ
     }
     const snapshot = await db.collection(JEV_SCREEN_CALLS_COLLECTION).where('gameId', '==', gameId).get();
     return snapshot.docs
-        .map(doc => ({ id: doc.id, ...(doc.data() as Omit<StoredJevScreenCall, 'id'>) }))
+        .map(doc => readRow<StoredJevScreenCall>(doc.id, doc.data()))
         .sort((a, b) => a.createdAt - b.createdAt);
 }

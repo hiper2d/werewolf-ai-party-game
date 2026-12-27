@@ -1,5 +1,7 @@
 import type { ApiKeyMap } from "@/app/api/game-models";
-import { JEV_API_KEY_NAME } from "@hiper2d/ai-agents/decisions";
+import { DECISION_MODELS } from "@hiper2d/ai-agents/decisions";
+
+const JEV_API_KEY_NAME = DECISION_MODELS.jev.apiKeyName;
 
 /**
  * The Jev key comes from the platform key doc like every other provider. In `next dev` only,

@@ -1,4 +1,4 @@
-import { AgentFactory as LibAgentFactory, AbstractAgent, ClaudeAgent, setLlmLogger, setBeforeAskHook, setRetryHook } from '@hiper2d/ai-agents';
+import { AgentFactory as LibAgentFactory, AbstractAgent, PromptCacheMode, setLlmLogger, setBeforeAskHook, setRetryHook } from '@hiper2d/ai-agents';
 import type { ApiKeyMap } from '@hiper2d/ai-agents';
 import { firestore } from 'firebase-admin';
 import { db } from '@/firebase/server';
@@ -28,7 +28,7 @@ const LLM_INVALID_RESPONSE_RETRIES = 1;
  * read share over break-even. Judge it on requestStats (cachedInputTokens and
  * cacheWriteTokens against inputTokens); below ~22% read back, set this to 'off' again.
  */
-const CLAUDE_CACHE: ClaudeAgent['cacheTtl'] = '5m';
+const CLAUDE_CACHE: PromptCacheMode = '5m';
 
 // Route the library's agent-activity logging through the app's BetterStack pipeline.
 // Module-load side effect: every agent-creation path goes through this factory, so the
@@ -95,9 +95,7 @@ export class AgentFactory {
 
         const agent = LibAgentFactory.createAgent(name, instruction, modelId, apiKeys, enableThinking);
         agent.invalidResponseRetries = LLM_INVALID_RESPONSE_RETRIES;
-        if (agent instanceof ClaudeAgent) {
-            agent.cacheTtl = CLAUDE_CACHE;
-        }
+        agent.cacheTtl = CLAUDE_CACHE; // read by Claude only; other providers cache on their own
         return agent;
     }
 }

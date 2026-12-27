@@ -14,7 +14,7 @@
  * Re-running overwrites public/presets/. Curate by eye afterwards; rerun until happy.
  */
 
-import {generateImage} from '@hiper2d/ai-agents/images';
+import { DEFAULT_IMAGE_MODEL, generateImage } from '@hiper2d/ai-agents/images';
 import { mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 
@@ -68,7 +68,7 @@ async function main() {
         ['female', 'a feminine body form (narrower shoulders, defined waist)', FEMALE_POSES],
     ] as Array<[string, string, string[]]>) {
         console.log(`Generating ${pool} grid...`);
-        const image = await generateImage(apiKey, gridPrompt(bodyForm, poses), '4:3');
+        const image = await generateImage(DEFAULT_IMAGE_MODEL, { GOOGLE_API_KEY: apiKey }, gridPrompt(bodyForm, poses), '4:3');
         totalCost += image.costUSD;
 
         const meta = await sharp(image.buffer).metadata();
@@ -89,7 +89,7 @@ async function main() {
     }
 
     console.log('Generating GM...');
-    const gm = await generateImage(apiKey, GM_PROMPT, '1:1', { imageSize: '1K' });
+    const gm = await generateImage(DEFAULT_IMAGE_MODEL, { GOOGLE_API_KEY: apiKey }, GM_PROMPT, '1:1', { imageSize: '1K' });
     totalCost += gm.costUSD;
     const gmWebp = await sharp(gm.buffer).resize(512, 512, { fit: 'cover', position: 'top' }).webp({ quality: 82 }).toBuffer();
     writeFileSync(path.join(OUT_DIR, 'gm.webp'), gmWebp);

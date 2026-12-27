@@ -15,7 +15,7 @@ import {addMessageToChatAndSaveToDb} from "@/app/api/game-actions";
 import {getUserTierAndApiKeys} from "@/app/utils/tier-utils";
 import {assertFreeSpendWithinLimit} from "@/app/api/user-actions";
 import {isFreeSpendLimitError} from "@/app/api/errors";
-import {API_KEY_CONSTANTS, ILLUSTRATION_BRIEF_MODEL, IMAGE_THINKING_LEVEL} from "@/app/ai/ai-models";
+import {ILLUSTRATION_BRIEF_MODEL, IMAGE_MODEL_CONSTANTS, IMAGE_THINKING_LEVEL} from "@/app/ai/ai-models";
 import {AgentFactory} from "@/app/ai/agent-factory";
 import type {ApiKeyMap} from "@hiper2d/ai-agents";
 import {billImages} from "@/app/utils/avatar-generation";
@@ -135,8 +135,6 @@ async function generateAndPostIllustration(
     const game = {...(gameSnap.data() as Game), id: gameSnap.id};
 
     const {apiKeys} = await getUserTierAndApiKeys(userEmail);
-    const apiKey = apiKeys[API_KEY_CONSTANTS.GOOGLE];
-    if (!apiKey) throw new Error('No Google API key available for illustration generation');
 
     // The free-tier spend caps apply here like everywhere else. An illustration is
     // decoration, so a refusal is a quiet skip (warn log), never a game error.
@@ -181,7 +179,7 @@ async function generateAndPostIllustration(
         }
     });
 
-    const image = await generateImage(apiKey, buildIllustrationPrompt(game, sceneDescription, portraitNames, timeOfDay), "3:2", {references, imageSize: '1K', thinkingLevel: IMAGE_THINKING_LEVEL});
+    const image = await generateImage(IMAGE_MODEL_CONSTANTS.AVATARS, apiKeys, buildIllustrationPrompt(game, sceneDescription, portraitNames, timeOfDay), "3:2", {references, imageSize: '1K', google: {thinkingLevel: IMAGE_THINKING_LEVEL}});
 
     const sharp = (await import('sharp')).default;
     const jpeg = await sharp(image.buffer).resize({width: 1024, withoutEnlargement: true}).jpeg({quality: 80}).toBuffer();

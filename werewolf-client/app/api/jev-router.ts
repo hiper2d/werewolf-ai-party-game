@@ -23,7 +23,7 @@ import {
     RECIPIENT_ALL,
     RECIPIENT_NONE,
 } from "@/app/api/game-models";
-import { askJev, JEV_API_KEY_NAME, JEV_MODEL, JevChoiceQuestion, JevInstructions, JevNoulQuestion, JevQuestion, JevResult, JevScoreQuestion, askOpenAiDecisions, OPENAI_DECISIONS_API_KEY_NAME, OPENAI_DECISIONS_MODEL } from "@hiper2d/ai-agents/decisions";
+import { ChoiceQuestion, decide, DECISION_MODELS, DecisionEvidence, DecisionModelId, DecisionQuestion, DecisionResult, ScoreQuestion, YesNoQuestion } from "@hiper2d/ai-agents/decisions";
 import { addMessageToChatAndSaveToDb } from "@/app/api/game-actions";
 import { recordRouterSpend } from "@/app/api/cost-tracking";
 import { assertTableCanPay } from "@/app/api/table-bill";
@@ -239,10 +239,10 @@ export function composeSpeakerSet(input: ComposeSpeakerSetInput): ComposedSpeake
 type ReplyKey = `reply_${string}`;
 
 type RouterQuestions = {
-    dramatic: JevNoulQuestion;
+    dramatic: YesNoQuestion;
     /** Only when the quiet pool has at least two bots to choose between. */
-    quiet_pick?: JevChoiceQuestion;
-} & Record<ReplyKey, JevScoreQuestion>;
+    quiet_pick?: ChoiceQuestion;
+} & Record<ReplyKey, ScoreQuestion>;
 
 function replyKey(name: string): ReplyKey {
     return `reply_${name}`;
@@ -285,7 +285,7 @@ export function buildRouterRequest(game: Game, dayMessages: GameMessage[], candi
 
     const questions: RouterQuestions = {
         dramatic: {
-            type: 'noul',
+            type: 'yesNo',
             instructions: JEV_DRAMATIC_QUESTION,
         },
         ...(pool.length >= 2 ? {
@@ -306,14 +306,13 @@ export function buildRouterRequest(game: Game, dayMessages: GameMessage[], candi
 }
 
 /**
- * A judge model the router can ask: the same fan-out questions in, Jev-shaped answers out.
- * Jev is the primary; OpenAI Decisions (gpt-6-luna) answers the same three question types and is
- * the fallback before the Game Master LLM router. Answers are not calibrated identically across
+ * A judge model the router can ask. Jev is the primary; OpenAI Decisions (gpt-6-luna) is the
+ * fallback before the Game Master LLM router. Answers are not calibrated identically across
  * judges — JEV_ROUTER_CONFIG's thresholds were tuned on Jev.
  */
 export interface RouterJudge {
-    /** Stable short id, used as the error context's gmAiType. */
-    id: string;
+    /** The library's model id, also the error context's gmAiType. */
+    id: DecisionModelId;
     /** Shown in logs and the hidden GM_BOT_SELECTION message. */
     label: string;
     model: string;
@@ -321,7 +320,11 @@ export interface RouterJudge {
     apiKeyName: string;
     /** Abandon the call (and fall back) after this long. */
     timeoutMs: number;
-    ask<Q extends Record<string, JevQuestion>>(apiKey: string, state: JevInstructions, questions: Q, options: { timeoutMs?: number; optionalQuestions?: readonly string[] }): Promise<JevResult<Q>>;
+}
+
+function routerJudge(id: DecisionModelId, timeoutMs: number): RouterJudge {
+    const { displayName, modelApiName, apiKeyName } = DECISION_MODELS[id];
+    return { id, label: displayName, model: modelApiName, apiKeyName, timeoutMs };
 }
 
 /**
@@ -331,23 +334,8 @@ export interface RouterJudge {
  */
 const ROUTER_OPTIONAL_QUESTIONS: readonly string[] = ['quiet_pick'];
 
-export const JEV_JUDGE: RouterJudge = {
-    id: 'jev',
-    label: 'Jev',
-    model: JEV_MODEL,
-    apiKeyName: JEV_API_KEY_NAME,
-    timeoutMs: JEV_ROUTER_CONFIG.TIMEOUT_MS,
-    ask: (apiKey, state, questions, options) => askJev(apiKey, state, questions, options),
-};
-
-export const OPENAI_DECISIONS_JUDGE: RouterJudge = {
-    id: 'openai-decisions',
-    label: 'OpenAI Decisions',
-    model: OPENAI_DECISIONS_MODEL,
-    apiKeyName: OPENAI_DECISIONS_API_KEY_NAME,
-    timeoutMs: JEV_ROUTER_CONFIG.DECISIONS_TIMEOUT_MS,
-    ask: (apiKey, state, questions, options) => askOpenAiDecisions(apiKey, state, questions, options),
-};
+export const JEV_JUDGE = routerJudge('jev', JEV_ROUTER_CONFIG.TIMEOUT_MS);
+export const OPENAI_DECISIONS_JUDGE = routerJudge('openai-decisions', JEV_ROUTER_CONFIG.DECISIONS_TIMEOUT_MS);
 
 /**
  * The judge call itself failed (network, timeout, 5xx, 429, a refusal, or an auth/billing refusal
@@ -358,19 +346,19 @@ export const OPENAI_DECISIONS_JUDGE: RouterJudge = {
 export class JevRouterUnavailableError extends BotResponseError {}
 
 type JudgeAttempt =
-    | { ok: true; result: JevResult<Record<string, JevQuestion>> }
+    | { ok: true; result: DecisionResult<Record<string, DecisionQuestion>> }
     | { ok: false; detail: string; status?: number };
 
 /** One judge call that never rejects, so two can run side by side. */
-async function askJudge(judge: RouterJudge, apiKey: string, state: JevInstructions, questions: Record<string, JevQuestion>): Promise<JudgeAttempt> {
+async function askJudge(judge: RouterJudge, apiKey: string, state: DecisionEvidence, questions: Record<string, DecisionQuestion>): Promise<JudgeAttempt> {
     try {
-        const result = await judge.ask(apiKey, state, questions, { timeoutMs: judge.timeoutMs, optionalQuestions: ROUTER_OPTIONAL_QUESTIONS });
+        const result = await decide(judge.id, { [judge.apiKeyName]: apiKey }, state, questions, { timeoutMs: judge.timeoutMs, optionalQuestions: ROUTER_OPTIONAL_QUESTIONS });
         const refused = result.refused?.length ? `, declined ${result.refused.join(', ')}` : '';
         console.log(`🧭 ${judge.label} answered ${Object.keys(questions).length} questions in ${result.durationMs} ms${refused} — ${result.inputTokens} input tokens, $${result.costUSD.toFixed(6)} (${result.model})`);
         return { ok: true, result };
     } catch (error: any) {
         console.error(`🧭 ${judge.label} request failed: ${error?.message ?? error}`);
-        // Both judge clients throw errors carrying the HTTP status and a body excerpt.
+        // A DecisionError carries the HTTP status and a body excerpt.
         const status: number | undefined = typeof error?.status === 'number' ? error.status : undefined;
         return { ok: false, detail: `${error?.message ?? error}${error?.body ? `: ${error.body}` : ''}`, status };
     }
@@ -389,7 +377,7 @@ function logJudgeFailure(judge: RouterJudge, attempt: { detail: string; status?:
     });
 }
 
-function signalsFrom(result: JevResult<Record<string, JevQuestion>>, candidateNames: string[]): SpeakerSignal[] {
+function signalsFrom(result: DecisionResult<Record<string, DecisionQuestion>>, candidateNames: string[]): SpeakerSignal[] {
     const answers = result.answers as Record<string, any>;
     const quietChoice = answers.quiet_pick;
     return candidateNames.map(name => {
@@ -439,7 +427,7 @@ export async function selectRespondingBotsWithJev(
     const first = await askJudge(judge, apiKey, state, questions);
 
     let decider = judge;
-    let result: JevResult<Record<string, JevQuestion>>;
+    let result: DecisionResult<Record<string, DecisionQuestion>>;
     /** Known now (the first judge failed and the second decided) — else filled in after the response. */
     let shadowNow: JevRouterShadow | undefined;
     if (first.ok) {
@@ -501,7 +489,7 @@ export async function selectRespondingBotsWithJev(
     });
     const selectedBots = composed.selected.slice(0, BOT_SELECTION_CONFIG.MAX);
 
-    const dramatic = Number((result.answers as Record<string, any>).dramatic?.noul) || 0;
+    const dramatic = Number((result.answers as Record<string, any>).dramatic?.probability) || 0;
     const isAfterGame = game.gameState === GAME_STATES.AFTER_GAME_DISCUSSION;
     if (!isAfterGame && dramatic >= JEV_ROUTER_CONFIG.DRAMATIC_THRESHOLD && midGameImagesEnabled(game)) {
         // Jev cannot describe the moment; the illustrator's assistant writes its own brief from
@@ -599,7 +587,7 @@ export async function selectRespondingBotsWithJev(
                         quiet: replayed.quiet,
                         quietPool: replayed.quietPool,
                         target: replayed.target,
-                        dramatic: Number((shadowResult.answers as Record<string, any>).dramatic?.noul) || 0,
+                        dramatic: Number((shadowResult.answers as Record<string, any>).dramatic?.probability) || 0,
                     },
                     inputTokens: shadowResult.inputTokens,
                     costUSD: shadowResult.costUSD,

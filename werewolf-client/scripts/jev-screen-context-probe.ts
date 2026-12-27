@@ -16,9 +16,10 @@
 import { db } from '../firebase/server';
 import { listJevScreenCallsSince, StoredJevScreenCall } from '../app/api/jev-records';
 import { buildScreenRequest, decideScreen, ScreenDecision } from '../app/api/jev-screen';
-import { askJev, JEV_API_KEY_NAME } from '@hiper2d/ai-agents/decisions';
+import { decide, DECISION_MODELS } from '@hiper2d/ai-agents/decisions';
 import { JEV_SCREEN_CONTEXT_CHAT } from '../app/ai/prompts/jev-screen-prompts';
 
+const JEV_API_KEY_NAME = DECISION_MODELS.jev.apiKeyName;
 const argIdx = (flag: string) => process.argv.indexOf(flag);
 const argVal = (flag: string) => (argIdx(flag) > -1 ? process.argv[argIdx(flag) + 1] : undefined);
 const DAYS = parseInt(argVal('--days') ?? '3', 10) || 3;
@@ -84,8 +85,8 @@ async function probe() {
             questions: base.questions,
         };
         const [b, c] = await Promise.all([
-            askJev(apiKey, base.state, base.questions, { timeoutMs: 10_000 }),
-            askJev(apiKey, withCtx.state, withCtx.questions, { timeoutMs: 10_000 }),
+            decide('jev', { [JEV_API_KEY_NAME]: apiKey }, base.state, base.questions, { timeoutMs: 10_000 }),
+            decide('jev', { [JEV_API_KEY_NAME]: apiKey }, withCtx.state, withCtx.questions, { timeoutMs: 10_000 }),
         ]);
         const bd = decideScreen(b.answers);
         const cd = decideScreen(c.answers);

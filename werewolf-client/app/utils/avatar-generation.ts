@@ -3,6 +3,7 @@ import {firestore} from "firebase-admin";
 import {Game, USER_TIERS, UserTier, AVATAR_GM_KEY, SCENE_WELCOME_KEY, SCENE_NIGHT_KEY, AVATAR_VARIANTS_COLLECTION, avatarVariantKey, avatarSheetKey, MANNEQUIN_VARIANT_INDEX, AvatarFraming, AvatarVariantEntry, ImageRect, ReframeTarget} from "@/app/api/game-models";
 import {buildPortraitSheetPrompt, cutCard, defaultFraming, detectSheetGrid, equalSplitGrid, fitFraming, generateImage, gridFor, isFramingShape, isImageRefusalError, padCells, PortraitCell, sliceSheet} from "@hiper2d/ai-agents/images";
 import type {DrawnSheet} from "@hiper2d/ai-agents/images";
+import type {ApiKeyMap} from "@hiper2d/ai-agents";
 import {PRESET_SHEET_SIZE} from "@/app/utils/preset-avatars";
 import {getUserTierAndApiKeys} from "@/app/utils/tier-utils";
 import {recordSpend} from "@/app/api/cost-tracking";
@@ -373,7 +374,7 @@ export interface DrawnSet {
  * set does not wait for its own scene to use it — the two draws stay parallel.
  */
 export async function drawIllustrationSet(
-    apiKey: string,
+    apiKeys: ApiKeyMap,
     subject: AvatarSubject,
     opts: {
         withScenes: boolean;
@@ -395,7 +396,7 @@ export async function drawIllustrationSet(
     // (bottom). Downscale to 1024 wide — plenty for a chat bubble.
     const scenePromise: Promise<{key: string; jpeg: Buffer}[]> = !opts.withScenes
         ? Promise.resolve([])
-        : generateImage(apiKey, buildScenePrompt(subject), "3:4", {thinkingLevel: IMAGE_THINKING_LEVEL})
+        : generateImage(IMAGE_MODEL_CONSTANTS.AVATARS, apiKeys, buildScenePrompt(subject), "3:4", {google: {thinkingLevel: IMAGE_THINKING_LEVEL}})
             .then(async image => {
                 ledger.spentUSD += image.costUSD;
                 const scenes = image.buffer;
@@ -425,11 +426,12 @@ export async function drawIllustrationSet(
 
     const styleReference = opts.styleReference;
     const grid = await generateImage(
-        apiKey,
+        IMAGE_MODEL_CONSTANTS.AVATARS,
+        apiKeys,
         buildPrompt(subject, cells, cols, rows, !!styleReference),
         "4:3",
         {
-            thinkingLevel: IMAGE_THINKING_LEVEL,
+            google: {thinkingLevel: IMAGE_THINKING_LEVEL},
             ...(styleReference ? {references: [{label: STYLE_REFERENCE_LABEL, jpeg: styleReference}]} : {}),
         },
     );
@@ -481,10 +483,7 @@ export async function runAvatarGeneration(gameId: string, userEmail: string): Pr
     try {
         const keys = await getUserTierAndApiKeys(userEmail);
         tier = keys.tier;
-        const apiKey = keys.apiKeys[API_KEY_CONSTANTS.GOOGLE];
-        if (!apiKey) throw new Error('No Google API key available for avatar generation');
-
-        const drawn = await drawIllustrationSet(apiKey, claimed, {withScenes: true, ledger, logContext: {gameId}});
+        const drawn = await drawIllustrationSet(keys.apiKeys, claimed, {withScenes: true, ledger, logContext: {gameId}});
         const {variants, versions} = await writeCandidates(gameRef, drawn.portraits, {}, sceneWritesFor(gameRef, drawn.scenes), {}, drawn.sheet);
 
         const costUSD = parseFloat(ledger.spentUSD.toFixed(6));
@@ -587,9 +586,6 @@ export async function runAvatarRegeneration(gameId: string, userEmail: string, m
     try {
         const keys = await getUserTierAndApiKeys(userEmail);
         tier = keys.tier;
-        const apiKey = keys.apiKeys[API_KEY_CONSTANTS.GOOGLE];
-        if (!apiKey) throw new Error('No Google API key available for avatar regeneration');
-
         // Games generated before variants existed have portraits but no
         // candidate list; adopt what they have as candidate 0 so the reroll
         // appends instead of orphaning it.
@@ -599,7 +595,7 @@ export async function runAvatarRegeneration(gameId: string, userEmail: string, m
 
         const welcome = (await gameRef.collection('avatars').doc(SCENE_WELCOME_KEY).get()).data() as {data?: string} | undefined;
         const styleReference = welcome?.data ? Buffer.from(welcome.data, 'base64') : undefined;
-        const drawn = await drawIllustrationSet(apiKey, claimed, {withScenes: false, styleReference, ledger, logContext: {gameId, reroll: true}});
+        const drawn = await drawIllustrationSet(keys.apiKeys, claimed, {withScenes: false, styleReference, ledger, logContext: {gameId, reroll: true}});
         const {variants, versions} = await writeCandidates(gameRef, drawn.portraits, existing, [], {}, drawn.sheet);
 
         const costUSD = parseFloat(ledger.spentUSD.toFixed(6));

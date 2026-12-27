@@ -31,7 +31,6 @@ import {
     writeCandidates,
 } from "@/app/utils/avatar-generation";
 import {getUserTierAndApiKeys} from "@/app/utils/tier-utils";
-import {API_KEY_CONSTANTS} from "@/app/ai/ai-models";
 import {sanitizePlayerName} from "@/app/utils/name-utils";
 import {sanitizeArtStyle} from "@/app/utils/art-style";
 import {logger} from "@/app/utils/logger";
@@ -193,11 +192,8 @@ export async function runDraftGeneration(userEmail: string, subject: AvatarSubje
 
         const keys = await getUserTierAndApiKeys(userEmail);
         tier = keys.tier;
-        const apiKey = keys.apiKeys[API_KEY_CONSTANTS.GOOGLE];
-        if (!apiKey) throw new Error('No Google API key available for illustration generation');
-
         const expireAt = firestore.Timestamp.fromMillis(Date.now() + DRAFT_TTL_MS);
-        const drawn = await drawIllustrationSet(apiKey, subject, {
+        const drawn = await drawIllustrationSet(keys.apiKeys, subject, {
             withScenes: true,
             ledger,
             logContext,

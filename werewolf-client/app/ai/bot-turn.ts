@@ -17,7 +17,7 @@
  * described in the prompt by their agents, for turns that need a choice.
  */
 import { z } from 'zod';
-import { AbstractAgent, AIMessage, ClaudeAgent, enforcesSchema, TokenUsage } from '@hiper2d/ai-agents';
+import { AbstractAgent, AIMessage, enforcesSchema, TokenUsage } from '@hiper2d/ai-agents';
 import { resolveModelId } from '@/app/ai/ai-models';
 import { BotResponseError } from '@/app/api/game-models';
 import { invalidActionExplanation } from '@/app/api/retry-hint';
@@ -80,9 +80,7 @@ function cleanAnswer(raw: any): BotTurnAnswer {
  * compacted right after it, and it reads the day's cache like any other turn.
  */
 function anchorCacheOnLastMessage(agent: AbstractAgent): void {
-    if (agent instanceof ClaudeAgent) {
-        agent.cacheAnchor = 'last';
-    }
+    agent.cacheAnchor = 'last';
 }
 
 /**

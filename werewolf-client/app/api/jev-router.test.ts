@@ -21,6 +21,12 @@ jest.mock('@/app/api/jev-records', () => ({
     saveJevRouterCall: (record: any) => mockSaveRecord(record),
     saveJevRouterShadow: (id: string, gameId: string, shadow: any) => mockSaveShadow(id, gameId, shadow),
 }));
+/** Set per judge id by the second-judge tests; a judge without a stub runs the real client over the mocked fetch. */
+const mockDecideStubs: Record<string, jest.Mock> = {};
+jest.mock('@hiper2d/ai-agents/decisions', () => {
+    const actual = jest.requireActual('@hiper2d/ai-agents/decisions');
+    return { ...actual, decide: (id: string, ...rest: any[]) => mockDecideStubs[id] ? mockDecideStubs[id](...rest) : actual.decide(id, ...rest) };
+});
 const mockAgentActivity = jest.fn();
 jest.mock('@/app/utils/logger', () => ({
     logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(), agentActivity: (...args: any[]) => mockAgentActivity(...args) },
@@ -169,7 +175,7 @@ function jevResponse(scores: Record<string, { score: number; top: number }>, dra
 }
 
 describe('buildRouterRequest', () => {
-    it('puts the discussion in state, skips GM messages, and asks one choice plus per-bot nouls', () => {
+    it('puts the discussion in state, skips GM messages, and asks one choice plus per-bot scores', () => {
         const { state, questions, lastAuthor } = buildRouterRequest(game, messages as any, ['Alice', 'Bram', 'Cleo']);
         expect(state.discussion).toEqual(['Alice: I think Bram is lying.', 'You: Bram, explain yourself.']);
         expect(state.latest_message).toBe('You: Bram, explain yourself.');
@@ -381,12 +387,13 @@ describe('selectRespondingBotsWithJev', () => {
 
 describe('selectRespondingBotsWithJev with a second judge (both asked at once)', () => {
     const names = ['Alice', 'Bram', 'Cleo'];
-    /** A judge whose ask is a mock returning a Jev-shaped result (no HTTP). */
+    afterEach(() => Object.keys(mockDecideStubs).forEach(id => delete mockDecideStubs[id]));
+    /** Stubs the library call for one judge (no HTTP); answers are the library's neutral shape. */
     const stubJudge = (base: RouterJudge, model: string, costUSD: number) => {
-        const ask = jest.fn();
+        const ask = mockDecideStubs[base.id] = jest.fn();
         const answer = (scores: Record<string, { score: number; top: number }>) =>
-            ({ ...jevResponse(scores), model, inputTokens: 1500, costUSD, durationMs: 300 });
-        return { judge: { ...base, ask } as RouterJudge, ask, answer };
+            ({ answers: { ...jevResponse(scores).answers, dramatic: { probability: 0.1 } }, model, inputTokens: 1500, costUSD, durationMs: 300 });
+        return { judge: base, ask, answer };
     };
     const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -408,7 +415,7 @@ describe('selectRespondingBotsWithJev with a second judge (both asked at once)',
 
         expect(jev.ask).toHaveBeenCalledTimes(1);
         expect(dec.ask).toHaveBeenCalledTimes(1);
-        expect(dec.ask.mock.calls[0][0]).toBe('sk');
+        expect(dec.ask.mock.calls[0][0]).toEqual({ OPENAI_API_KEY: 'sk' });
         expect(dec.ask.mock.calls[0][1]).toEqual(jev.ask.mock.calls[0][1]);
         expect(savedMessages[0].msg).toContain('Jev selected');
         expect(mockRecordRouterSpend.mock.calls.map(c => [c[3], c[4]])).toEqual([

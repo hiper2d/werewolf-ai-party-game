@@ -84,7 +84,7 @@ async function draw(templateId: string) {
 
     console.log(`Drawing "${label}" for ${templateId}: ${artStyle}`);
     const ledger: SpendLedger = {spentUSD: 0};
-    const drawn = await drawIllustrationSet(apiKey, subject, {
+    const drawn = await drawIllustrationSet({GOOGLE_API_KEY: apiKey}, subject, {
         withScenes: true,
         ledger,
         logContext: {starterTemplate: templateId, style: label},

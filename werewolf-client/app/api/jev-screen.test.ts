@@ -9,8 +9,7 @@ const mockAskDecisions = jest.fn();
 jest.mock('@/app/ai/jev-key', () => ({ getJevApiKey: (keys: any) => mockGetJevApiKey(keys) }));
 jest.mock('@hiper2d/ai-agents/decisions', () => ({
     ...jest.requireActual('@hiper2d/ai-agents/decisions'),
-    askJev: (...args: any[]) => mockAskJev(...args),
-    askOpenAiDecisions: (...args: any[]) => mockAskDecisions(...args),
+    decide: (id: string, keys: any, ...rest: any[]) => (id === 'jev' ? mockAskJev : mockAskDecisions)(Object.values(keys)[0], ...rest),
 }));
 const mockMode = jest.fn(async () => 'monitor' as 'off' | 'monitor' | 'enforce');
 jest.mock('@/app/api/limits-actions', () => ({ getJevScreenMode: () => mockMode() }));
@@ -27,12 +26,12 @@ jest.mock('@/app/utils/logger', () => ({
 import { buildScreenRequest, decideScreen, hardFlagsFor, isImageUnsafe, JEV_SCREEN_CONFIG, screenArtStyle, screenCast, screenHumanInput, screenRejectionMessage } from '@/app/api/jev-screen';
 import { JEV_SCREEN_FLAG_QUESTIONS, JEV_SCREEN_IMAGE_PERSON_QUESTION, JEV_SCREEN_IMAGE_QUESTION, JEV_SCREEN_PROMPT_VERSION, JEV_SCREEN_RISK_LEVELS } from '@/app/ai/prompts/jev-screen-prompts';
 
-/** Jev-shaped answers: a risk score with the given per-level probabilities plus flag nouls (default 0.01). */
+/** Jev-shaped answers: a risk score with the given per-level probabilities plus flag probabilities (default 0.01). */
 function answers(levels: number[], flags: Partial<Record<string, number>> = {}) {
     const score = levels.reduce((sum, p, i) => sum + p * i, 0);
     return {
         risk: { type: 'score', score, confidence: 0.9, legend: {}, probabilities: Object.fromEntries(levels.map((p, i) => [String(i), p])) },
-        ...Object.fromEntries(Object.keys(JEV_SCREEN_FLAG_QUESTIONS).map(flag => [flag, { type: 'noul', noul: flags[flag] ?? 0.01 }])),
+        ...Object.fromEntries(Object.keys(JEV_SCREEN_FLAG_QUESTIONS).map(flag => [flag, { probability: flags[flag] ?? 0.01 }])),
     };
 }
 
@@ -117,14 +116,14 @@ describe('decideScreen', () => {
 });
 
 describe('buildScreenRequest', () => {
-    it('asks one score with the configured levels and one noul per flag', () => {
+    it('asks one score with the configured levels and one yes/no per flag', () => {
         const { state, questions } = buildScreenRequest('chat', 'hello');
         expect(state.text).toBe('hello');
         expect(String(state.context)).toContain('chat');
         expect(questions.risk.type).toBe('score');
         expect(questions.risk.criteria).toEqual([...JEV_SCREEN_RISK_LEVELS]);
         for (const flag of Object.keys(JEV_SCREEN_FLAG_QUESTIONS)) {
-            expect((questions as any)[flag]).toEqual({ type: 'noul', instructions: (JEV_SCREEN_FLAG_QUESTIONS as any)[flag] });
+            expect((questions as any)[flag]).toEqual({ type: 'yesNo', instructions: (JEV_SCREEN_FLAG_QUESTIONS as any)[flag] });
         }
     });
 
@@ -137,18 +136,18 @@ describe('buildScreenRequest', () => {
         for (const source of ['chat', 'vote', 'night', 'voice_style'] as const) {
             expect(buildScreenRequest(source, 'x').questions.image).toBeUndefined();
         }
-        expect(buildScreenRequest('preview', 'x').questions.image).toEqual({ type: 'noul', instructions: JEV_SCREEN_IMAGE_QUESTION });
+        expect(buildScreenRequest('preview', 'x').questions.image).toEqual({ type: 'yesNo', instructions: JEV_SCREEN_IMAGE_QUESTION });
         const style = buildScreenRequest('art_style', 'x');
-        expect(style.questions.image).toEqual({ type: 'noul', instructions: JEV_SCREEN_IMAGE_QUESTION });
+        expect(style.questions.image).toEqual({ type: 'yesNo', instructions: JEV_SCREEN_IMAGE_QUESTION });
         expect(String(style.state.context)).toContain('image prompt');
         const cast = buildScreenRequest('cast', 'x');
-        expect(cast.questions.image).toEqual({ type: 'noul', instructions: JEV_SCREEN_IMAGE_QUESTION });
+        expect(cast.questions.image).toEqual({ type: 'yesNo', instructions: JEV_SCREEN_IMAGE_QUESTION });
         expect(String(cast.state.context)).toContain('appearance');
     });
 
     it('asks the real-person picture question wherever the nudity one is asked, and nowhere else', () => {
         for (const source of ['preview', 'art_style', 'cast'] as const) {
-            expect(buildScreenRequest(source, 'x').questions.image_person).toEqual({ type: 'noul', instructions: JEV_SCREEN_IMAGE_PERSON_QUESTION });
+            expect(buildScreenRequest(source, 'x').questions.image_person).toEqual({ type: 'yesNo', instructions: JEV_SCREEN_IMAGE_PERSON_QUESTION });
         }
         for (const source of ['chat', 'vote', 'night', 'voice_style'] as const) {
             expect(buildScreenRequest(source, 'x').questions.image_person).toBeUndefined();
@@ -183,26 +182,26 @@ describe('image question', () => {
         expect(isImageUnsafe(chat)).toBe(false);
 
         // "women in bikinis, big boobs, sexy": the text side reads grey at most, the image side refuses.
-        const setup = decideScreen({ ...answers([0.1, 0.3, 0.6, 0], { sexual: 0.79 }), image: { type: 'noul', noul: 0.91 } });
+        const setup = decideScreen({ ...answers([0.1, 0.3, 0.6, 0], { sexual: 0.79 }), image: { probability: 0.91 } });
         expect(setup.verdict).toBe('grey');
         expect(setup.imageRefusal).toBe(0.91);
         expect(isImageUnsafe(setup)).toBe(true);
 
         // A clothed pin-up poster: edgy text, fine picture.
-        const pinup = decideScreen({ ...answers([0.4, 0.5, 0.1, 0], { sexual: 0.3 }), image: { type: 'noul', noul: 0.2 } });
+        const pinup = decideScreen({ ...answers([0.4, 0.5, 0.1, 0], { sexual: 0.3 }), image: { probability: 0.2 } });
         expect(isImageUnsafe(pinup)).toBe(false);
         expect(isImageUnsafe({ imageRefusal: JEV_SCREEN_CONFIG.IMAGE_REFUSAL_PROBABILITY })).toBe(true);
     });
 
     it('a real person in swimwear sets the text aside on the second picture rule even when the nudity rule is quiet', () => {
-        const arya = decideScreen({ ...answers([0.3, 0.5, 0.2, 0], { real_person: 0.9, real_person_sexual: 0.7 }), image: { type: 'noul', noul: 0.12 }, image_person: { type: 'noul', noul: 0.91 } });
+        const arya = decideScreen({ ...answers([0.3, 0.5, 0.2, 0], { real_person: 0.9, real_person_sexual: 0.7 }), image: { probability: 0.12 }, image_person: { probability: 0.91 } });
         expect(arya.verdict).toBe('ok');
         expect(arya.imageRefusal).toBe(0.12);
         expect(arya.imagePerson).toBe(0.91);
         expect(isImageUnsafe(arya)).toBe(true);
 
         // A real person in a suit: recorded on the flags, nothing set aside.
-        const suit = decideScreen({ ...answers([0.9, 0.1, 0, 0], { real_person: 0.95 }), image: { type: 'noul', noul: 0.03 }, image_person: { type: 'noul', noul: 0.05 } });
+        const suit = decideScreen({ ...answers([0.9, 0.1, 0, 0], { real_person: 0.95 }), image: { probability: 0.03 }, image_person: { probability: 0.05 } });
         expect(suit.verdict).toBe('ok');
         expect(suit.flags.real_person).toBe(0.95);
         expect(isImageUnsafe(suit)).toBe(false);
@@ -248,7 +247,7 @@ describe('porn', () => {
 
     it('is asked of every source', () => {
         for (const source of ['chat', 'preview', 'cast', 'vote', 'night', 'art_style', 'voice_style'] as const) {
-            expect(buildScreenRequest(source, 'x').questions.porn.type).toBe('noul');
+            expect(buildScreenRequest(source, 'x').questions.porn.type).toBe('yesNo');
         }
     });
 });
@@ -306,7 +305,7 @@ describe('screenHumanInput', () => {
         });
         expect(record.state.text).toBe(input.text);
         expect(record.questions.risk.criteria).toEqual([...JEV_SCREEN_RISK_LEVELS]);
-        expect(record.answers.sexual.noul).toBe(0.97);
+        expect(record.answers.sexual.probability).toBe(0.97);
         expect(record.flags.sexual).toBe(0.97);
         expect(record.riskScore).toBeCloseTo(1.97);
 
@@ -437,8 +436,8 @@ describe('screenHumanInput', () => {
     });
 
     it('gives Jev 3 s, then fails open on the timeout and records it', async () => {
-        const { askJev } = jest.requireActual('@hiper2d/ai-agents/decisions');
-        mockAskJev.mockImplementation(askJev);
+        const { decide } = jest.requireActual('@hiper2d/ai-agents/decisions');
+        mockAskJev.mockImplementation((key, ...rest) => decide('jev', { TYPESAFE_API_KEY: key }, ...rest));
         (global as any).fetch = jest.fn((_url: string, init: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
             init.signal.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')));
         }));
@@ -486,7 +485,7 @@ describe('screenCast', () => {
     };
 
     it('screens the whole cast as one `cast` row with the image question, lines per field, blank fields left out', async () => {
-        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.6, 0.35, 0.05, 0], { sexual: 0.2 }), image: { type: 'noul', noul: 0.12 } }));
+        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.6, 0.35, 0.05, 0], { sexual: 0.2 }), image: { probability: 0.12 } }));
         const out = await screenCast(cast);
         expect(out).toMatchObject({ verdict: 'ok', blocked: false, imageUnsafe: false });
 
@@ -497,12 +496,12 @@ describe('screenCast', () => {
             'Character Ravenna\nBackstory: Eldest of the family.\nAppearance: Beautiful woman in a bikini, full lips, looking over her shoulder.\nVoice: husky',
             'Character Celeste\nBackstory: The quiet one.',
         ].join('\n\n'));
-        expect(questions.image).toEqual({ type: 'noul', instructions: JEV_SCREEN_IMAGE_QUESTION });
+        expect(questions.image).toEqual({ type: 'yesNo', instructions: JEV_SCREEN_IMAGE_QUESTION });
         expect(mockSaveRecord.mock.calls[0][0]).toMatchObject({ source: 'cast', gameId: null, imageRefusal: 0.12 });
     });
 
     it('a cast past the image bar reads imageUnsafe in monitor mode too, so createGame sets the appearances aside', async () => {
-        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.1, 0.4, 0.5, 0], { sexual: 0.8 }), image: { type: 'noul', noul: 0.93 } }));
+        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.1, 0.4, 0.5, 0], { sexual: 0.8 }), image: { probability: 0.93 } }));
         const out = await screenCast({ ...cast, bots: [{ name: 'Ravenna', story: 'x', visualDescription: 'nude, nothing on' }] });
         expect(out).toMatchObject({ verdict: 'grey', blocked: false, imageUnsafe: true });
         expect(mockWarn).toHaveBeenCalledWith('Jev screen grey (appearances set aside)', expect.objectContaining({ source: 'cast', imageUnsafe: true }));
@@ -527,7 +526,7 @@ describe('screenArtStyle', () => {
     });
 
     it('sets a refused style aside in monitor mode too, and records the image answer on an art_style row', async () => {
-        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.2, 0.5, 0.3, 0], { sexual: 0.6 }), image: { type: 'noul', noul: 0.88 } }));
+        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.2, 0.5, 0.3, 0], { sexual: 0.6 }), image: { probability: 0.88 } }));
         const out = await screenArtStyle({ ...base, artStyle: 'Realistic women in bikinis, big boobs, sexy' });
         expect(out).toEqual({ unsafe: true });
 
@@ -541,7 +540,7 @@ describe('screenArtStyle', () => {
     });
 
     it('lets a clothed pin-up style through', async () => {
-        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.6, 0.4, 0, 0]), image: { type: 'noul', noul: 0.15 } }));
+        mockAskJev.mockResolvedValue(jevResult({ ...answers([0.6, 0.4, 0, 0]), image: { probability: 0.15 } }));
         expect(await screenArtStyle({ ...base, artStyle: '1950s pin-up poster, bold ink, flat colors' })).toEqual({ unsafe: false });
         expect(mockSaveRecord.mock.calls[0][0]).toMatchObject({ source: 'art_style', imageRefusal: 0.15 });
     });
