@@ -13,6 +13,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "kimi-k3-2-flash", date: "Dec 2026", tags: ["Models"],
+        title: "Kimi K3.2 Flash joins the game, and Free gets four bigger models to try",
+        body: (<>Moonshot&apos;s <strong>Kimi K3.2 Flash</strong> is now in the model picker, next to Kimi K3.1 Pro.
+            It&apos;s quick: in our runs it answers a turn in about two seconds and writes a 15-character cast in
+            about half a minute. It costs $0.30 per million input tokens and $1.20 per million output. On Paid you
+            can use it for any bot and for the Game Master.
+            <br/><br/>
+            <strong>Free</strong> accounts can now also seat one bot of each of these in a game:{" "}
+            <strong>Kimi K3.2 Flash</strong>, <strong>Gemini Helium</strong>, <strong>GPT-6.2 Sol</strong> and{" "}
+            <strong>Sakana Fugu Max 2</strong>. We&apos;re measuring what they cost in real games, so this list may
+            change.</>),
+        media: null,
+        links: [{label: "Create a game", href: "/games"}],
+    },
+    {
         id: "claude-5-6-opus-sonnet", date: "Dec 2026", tags: ["Models"],
         title: "Claude Opus 5.6 and Sonnet 5.6 replace the 5.5 models",
         body: (<>Anthropic&apos;s <strong>Claude Opus 5.6</strong> and <strong>Claude Sonnet 5.6</strong> take over
