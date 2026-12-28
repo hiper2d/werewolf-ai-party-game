@@ -319,10 +319,14 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
  * them. Never the Game Master of a Free game (`isAllowedAsGameMasterForTier`). Expected cost per
  * bot in an average Free game (~11 turns): measured 2026-12-27, Helium ~18¢, Sonnet ~39¢, Wonder ~35¢.
  * Sonnet and Wonder came off on 2026-12-27 (Alex): measured, and too expensive for Free. Helium
- * stays. Once a model has 100 measured turns, decide again and take it off this list.
+ * stays. Fugu Max and GPT-6.2 Sol came on on 2026-12-28 (Alex): too few turns to know their cost
+ * (Fugu 36 turns at 0.97¢, ~11¢ a bot; Sol none on 6.2, estimate 2.6¢ against 0.8¢ over a handful
+ * of 6 / 6.1 turns). Once a model has 100 measured turns, decide again and take it off this list.
  */
 export const FREE_TRIAL_MODELS: readonly string[] = [
     LLM_CONSTANTS.GEMINI_FLASH,
+    LLM_CONSTANTS.FUGU_MAX,
+    LLM_CONSTANTS.GPT_SOL,
 ];
 for (const modelId of FREE_TRIAL_MODELS) {
     SupportedAiModels[modelId].freeTier = { available: true, maxBotsPerGame: 1 };
