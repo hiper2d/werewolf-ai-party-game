@@ -26,10 +26,10 @@ dotenv.config();
 
 import { AgentFactory } from "@/app/ai/agent-factory";
 import {
-    LLM_CONSTANTS, SupportedAiModels, API_KEY_CONSTANTS, STORY_MAX_OUTPUT_TOKENS, STORY_REQUEST_TIMEOUT_MS, configureStoryAgent,
+    LLM_CONSTANTS, SupportedAiModels, STORY_MAX_OUTPUT_TOKENS, STORY_REQUEST_TIMEOUT_MS, configureStoryAgent,
 } from "@/app/ai/ai-models";
 import {
-    ApiKeyMap, AIMessage, GAME_MASTER, GAME_ROLES, GameMessage, MessageType,
+    AIMessage, GAME_MASTER, GAME_ROLES, GameMessage, MessageType,
     PLAY_STYLE_CONFIGS, ROLE_CONFIGS,
 } from "@/app/api/game-models";
 import { BotVoteZodSchema } from "@/app/ai/prompts/zod-schemas";
@@ -39,6 +39,7 @@ import { botSystemPrompt, BOT_VOTE_PROMPT } from "@/app/ai/prompts/bot-prompts";
 import { GM_COMMAND_INTRODUCE_YOURSELF } from "@/app/ai/prompts/gm-commands";
 import { format } from "@/app/ai/prompts/utils";
 import { convertToAIMessages } from "@/app/utils/message-utils";
+import { buildLiveApiKeys, ENV_KEY_MAP } from "@/app/ai/evals/live-api-keys";
 import { withPerf, writePerfReport } from "@/app/ai/live-perf-report";
 import { buildBotSystemPrompt, buildBotTurnTail } from "@/app/utils/bot-utils";
 import {
@@ -48,34 +49,6 @@ import {
     VALID_VOTE_TARGETS,
     INVALID_VOTE_TARGETS,
 } from "@/app/ai/test-fixtures/day2-vote-fixture";
-
-// Map from API_KEY_CONSTANTS values to env var names
-const ENV_KEY_MAP: Record<string, string> = {
-    [API_KEY_CONSTANTS.OPENAI]: 'OPENAI_K',
-    [API_KEY_CONSTANTS.ANTHROPIC]: 'ANTHROPIC_K',
-    [API_KEY_CONSTANTS.GOOGLE]: 'GOOGLE_K',
-    [API_KEY_CONSTANTS.MISTRAL]: 'MISTRAL_K',
-    [API_KEY_CONSTANTS.DEEPSEEK]: 'DEEP_SEEK_K',
-    [API_KEY_CONSTANTS.GROK]: 'GROK_K',
-    [API_KEY_CONSTANTS.MOONSHOT]: 'MOONSHOT_K',
-    [API_KEY_CONSTANTS.Z_AI]: 'Z_K',
-    [API_KEY_CONSTANTS.FUGU]: 'FUGU_K',
-    [API_KEY_CONSTANTS.QWEN]: 'GW_K',
-    [API_KEY_CONSTANTS.MINIMAX]: 'MX_K',
-    [API_KEY_CONSTANTS.META]: 'M_K',
-};
-
-// Build ApiKeyMap from environment
-function buildApiKeys(): ApiKeyMap {
-    const keys: ApiKeyMap = {};
-    for (const [constantName, envName] of Object.entries(ENV_KEY_MAP)) {
-        const value = process.env[envName];
-        if (value) {
-            keys[constantName] = value;
-        }
-    }
-    return keys;
-}
 
 // Shared bot system prompt
 const BOT_NAME = "TestBot";
@@ -95,7 +68,7 @@ const messages: AIMessage[] = [
     { role: 'user', content: welcomeMessage },
 ];
 
-const apiKeys = buildApiKeys();
+const apiKeys = buildLiveApiKeys();
 
 // All model constants except RANDOM
 const allModels = Object.entries(LLM_CONSTANTS)

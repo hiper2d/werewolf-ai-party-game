@@ -108,7 +108,7 @@ describe('shared bot answer schema', () => {
 });
 
 // Two production failures of 2026-12-27, kept from coming back. What the models really do with
-// these prompts is checked by the live suite: npm run test:live -- claude-turns
+// these prompts is checked by the live suite: npm run test:live -- bot-turns
 describe('what a bot is sent', () => {
     it('never asks for the model\'s reasoning or thinking: Anthropic refuses such a request', () => {
         const forbidden = /((private|hidden|inner|internal|your) (reasoning|thinking|chain of thought)|private notes)\b(?! consistently)/i;

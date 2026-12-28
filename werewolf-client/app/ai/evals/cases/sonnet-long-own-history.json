@@ -1,0 +1,616 @@
+{
+ "id": "sonnet-long-own-history",
+ "failure": "Sonnet 5.6, 2026-12-27: schema_enforcement_failed with four of its own replies in the history; 13 of 20 replays of this game's stored turns failed before the fix",
+ "source": "captured",
+ "botName": "Jax",
+ "kind": "table",
+ "forward": true,
+ "maxOutputTokens": 6000,
+ "game": {
+  "currentDay": 2,
+  "gameState": "DAY_DISCUSSION",
+  "gameMode": "roleplay",
+  "language": "en",
+  "longReplies": false,
+  "humanPlayerName": "Nora",
+  "humanPlayerRole": "werewolf",
+  "humanPlayerIsAlive": true,
+  "bots": [
+   {
+    "name": "Vance",
+    "role": "detective",
+    "isAlive": false,
+    "playStyle": "aggressive_provoker",
+    "gender": "male",
+    "aiType": "muse-wonder",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Rhea",
+    "role": "doctor",
+    "isAlive": true,
+    "playStyle": "protective_team_player",
+    "gender": "female",
+    "aiType": "mistral-flash",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Orion",
+    "role": "werewolf",
+    "isAlive": true,
+    "playStyle": "modest_mouse",
+    "gender": "male",
+    "aiType": "glm-flash",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Mira",
+    "role": "werewolf",
+    "isAlive": true,
+    "playStyle": "rule_breaker",
+    "gender": "female",
+    "aiType": "gemini-flash",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Dax",
+    "role": "villager",
+    "isAlive": true,
+    "playStyle": "aggressive_provoker",
+    "gender": "male",
+    "aiType": "deepseek-flash",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Selene",
+    "role": "villager",
+    "isAlive": true,
+    "playStyle": "modest_mouse",
+    "gender": "female",
+    "aiType": "minimax",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Jax",
+    "role": "maniac",
+    "isAlive": true,
+    "playStyle": "trickster",
+    "gender": "male",
+    "aiType": "claude-sonnet",
+    "voice": "",
+    "story": "Jax ran the galley on three different freighters before the Cinderhold and claims he was thrown off two of them for reasons he refuses to explain. He treats the lockdown like a game, cracking jokes about the trash chute and loudly nominating crewmates on a whim to see who flinches. Nobody can quite tell when he's being honest and when he's spinning a story — including whether the supply manifest he keeps in his head is accurate. He's the first to offer an alliance and the first to suggest it might be a trap.",
+    "personalSummaries": [
+     {
+      "day": 1,
+      "summary": "The numbers first: by my reckoning twelve boarded with five wolves, and eleven still breathe, so it's five wolves against six of us. One wrong chute tomorrow plus one fed night finishes us. No more salting names for sport at vote time: provoke early, then settle on one and pull the village with me. Vance was the detective and I helped sour the room on Kael that he was chasing; he left no investigation behind, so nobody is cleared. The slate's line about someone counted twice is eerie talk and not proof against anyone.\n\nThe day's fight: Vance opened by grilling everyone, I nominated him on a whim, then jumped to Dax and Kael over their matching nine years of welding hulls. Rhea and Kael both called that shopping for a name or target, Dax answered partly on Kael's behalf, and Nora said my bouncing made her head spin. Nova admitted the sensors placed them in the corridor after the alert and pointed to the raw relay buffer; still unchecked. Taro mentioned missing protein paste, which happened to suit my ration talk.\n\nMy read of the vote: Rhea, Mira, Dax, Lyra, Nova and Taro swung onto Vance, mostly with the same line that he never gave his whereabouts, a thin charge that many of us could wear. That bloc saved my neck and sank the detective, so I suspect at least two or three wolves sit in it. Rhea started it (Somewhat to Highly suspicious), Dax pushed it with an inflated count of five votes on me when there were four (Highly suspicious), Lyra and Nova echoed it (Somewhat). Kael, Nora, Orion and Selene voted me, which looks more like honest irritation in Nora's case (Tentative village); Kael is Worth watching, less sure than I sounded, and Orion just followed the majority.\n\nThe night: I hauled Mira out of reach, and nobody died. The morning tale credits the doctor's watch, so the doctor may have guarded the true target, though my grab could also be what spoiled it if Mira was the mark. I can't tell which, so don't treat Mira as cleared. I can't take Mira again tonight.\n\nTomorrow: keep my story straight (galley with a cold pot when the alert hit, no witness; fed a stowaway in a cold locker; head-manifest says an extra ration was drawn). Press Dax and Rhea on why whereabouts mattered for Vance and nobody else, and ask who the saved one might be to see who knows too much. Keep Nora close with stew and a straight answer about my flipping. I've hinted I'm more than a cook; if the chute turns toward me with the game on the line, own up that I'm the maniac, explain the Mira grab, and warn that any investigation would have shown me as evil."
+     }
+    ],
+    "roleKnowledge": {
+     "abductions": [
+      {
+       "day": 1,
+       "target": "Mira",
+       "success": true,
+       "maniacDied": false
+      }
+     ]
+    }
+   },
+   {
+    "name": "Lyra",
+    "role": "werewolf",
+    "isAlive": true,
+    "playStyle": "rule_breaker",
+    "gender": "female",
+    "aiType": "claude-haiku",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Kael",
+    "role": "villager",
+    "isAlive": true,
+    "playStyle": "aggressive_provoker",
+    "gender": "male",
+    "aiType": "mistral-nano",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Nova",
+    "role": "villager",
+    "isAlive": true,
+    "playStyle": "modest_mouse",
+    "gender": "female",
+    "aiType": "gpt-mini",
+    "voice": "",
+    "story": ""
+   },
+   {
+    "name": "Taro",
+    "role": "werewolf",
+    "isAlive": true,
+    "playStyle": "trickster",
+    "gender": "male",
+    "aiType": "gemini-lite",
+    "voice": "",
+    "story": ""
+   }
+  ],
+  "votingHistory": [
+   {
+    "day": 1,
+    "voteCounts": {
+     "Kael": 2,
+     "Jax": 4,
+     "Vance": 6
+    },
+    "votes": [
+     {
+      "voter": "Vance",
+      "target": "Kael",
+      "reason": "Kael echoed other people's lines, joined the pile on Jax, and when pressed he deflected instead of giving a straight answer — that reads like hiding in the crowd.",
+      "order": 1
+     },
+     {
+      "voter": "Kael",
+      "target": "Jax",
+      "reason": "Jax keeps tossing out names without answering for his own whereabouts; that dodge is why I’m sending him down the chute.",
+      "order": 2
+     },
+     {
+      "voter": "Nora",
+      "target": "Jax",
+      "reason": "Sorry, Jax, I am new here and this feels awful. You dropped Vance and picked up Dax with no reason given, and right now yours is the strangest behaviour in the room.",
+      "order": 3
+     },
+     {
+      "voter": "Selene",
+      "target": "Jax",
+      "reason": "Jax’s rapid pivots and failure to account for his own whereabouts make him the least reliable target; his own claim about ration records is the only concrete point, and it still does not clear him.",
+      "order": 4
+     },
+     {
+      "voter": "Jax",
+      "target": "Kael",
+      "reason": "I was in my galley with a cold pot for a witness, which is thin soup, I know, but I'm not climbing into my own chute. Kael borrowed Dax's nine years and Rhea's shopping line, then served me up without a single ingredient of his own.",
+      "order": 5
+     },
+     {
+      "voter": "Rhea",
+      "target": "Vance",
+      "reason": "I won’t simply join the pile on Jax; Vance has demanded straight answers all day while never giving his own whereabouts, and that is the clearest discrepancy in my ledger.",
+      "order": 6
+     },
+     {
+      "voter": "Orion",
+      "target": "Jax",
+      "reason": "Jax tossed three names without accounting for his own night; I'll go with the majority on this one.",
+      "order": 7
+     },
+     {
+      "voter": "Mira",
+      "target": "Vance",
+      "reason": "Four votes on Jax already feels way too neat and easy, like everyone just wants a loud target out of the way. I'm voting Vance instead because he spent all day pressing everyone else for straight answers without ever giving his own whereabouts.",
+      "order": 8
+     },
+     {
+      "voter": "Dax",
+      "target": "Vance",
+      "reason": "Five votes on Jax already, and not one of you stopped to ask why — that's a dogpile, not a finding. Vance spent all day demanding straight answers and never once gave his own whereabouts, so I'm voting Vance.",
+      "order": 9
+     },
+     {
+      "voter": "Lyra",
+      "target": "Vance",
+      "reason": "Jax already has four votes and I won't pile a fifth onto a dogpile, so I'm voting Vance, who has spent the whole day demanding straight answers while never giving his own whereabouts.",
+      "order": 10
+     },
+     {
+      "voter": "Nova",
+      "target": "Vance",
+      "reason": "Vance has repeatedly demanded everyone’s whereabouts but still hasn’t given his own; that unanswered gap is more concrete than the accusations flying around.",
+      "order": 11
+     },
+     {
+      "voter": "Taro",
+      "target": "Vance",
+      "reason": "Watching this wild scramble and the late dogpile on Vance makes me wonder who's really pulling the strings here.",
+      "order": 12
+     }
+    ],
+    "eliminatedPlayer": "Vance",
+    "eliminatedPlayerRole": "detective"
+   }
+  ],
+  "nightNarratives": [
+   {
+    "day": 1,
+    "narrative": "🌅 **Dawn breaks over the village.**\n\nThe Cinderhold has no sunrise, only the slow crawl of cycle-clock and the amber lamps along the corridors dimming toward a pale, borrowed morning. The ship exhaled through its vents. Somewhere in the hull, old metal settled with a sound like a held breath finally let go.\n\nBy the time the crew stirred, the night's dread had already been decided and unspent. The werewolves came for a life — they always do — slipping toward a sleeper through the quiet of the lower decks, and it is a terrible thing to know that the dark was hungry and to find, at dawn, that it went away unfed. The hands that held that one fragile thread of life steady through the small hours — that counted the slow pulses in the hull and refused, when it mattered most, to let go — had done their work in silence. The doctor's watch held. A life was preserved. But the corridors keep their secrets, and no one aboard can say with certainty whose breath was nearly ended; only that the night came looking, and came away with nothing.\n\nWhat the crew did find was worse in its own way than a body.\n\nWhen Orion and Rhea checked the trash chute at the end of the corridor — the same chute that swallowed Vance, whose badge they had all watched burn out — they found the collar frozen half-sealed, hissing faintly, and caught in its teeth a thin slab of scuffed slate. Vance's slate. Wedged there as he went down, jammed in the last inch of the ship before the void.\n\nIt still had power. It still had his voice in it.\n\nMost of the entries were fragmentary — fragments of observation, careful notations, all the patient habits of a man counting things because counting was the only kind of safety left. But the last page, smeared by the gap it had scraped through, carried one line in his blunt, deliberate hand: *the count is wrong — someone has been counted twice.*\n\nNo signature. No explanation. No names.\n\nSelene read it aloud twice, and the second time the words sat in the corridor like a coal nobody wanted to touch. If the roster is a lie, then every headcount the crew has taken since the alert — every careful tally, every head turned around the table — is just a number they have been handing to each other for comfort. And the man who knew it is drifting out past the hull with the rest of the trash.\n\nNova sealed the chute down with shaking hands. Nobody tried to stop the slate from being passed around.\n\nThe amber lamps flickered, steadied, and the Cinderhold rolled on through the dark — one crew standing in a corridor, too many questions, and no answers coming. The night has passed, and the day has begun. Someone must speak first."
+   }
+  ],
+  "dayDiscussionSummaries": [
+   {
+    "day": 1,
+    "summary": "Day 1 opened with Vance pressing the crew for straight answers about their whereabouts, while Nova’s sensor-log discrepancy became an early point of suspicion. Jax nominated Vance, then pivoted to Dax and Kael over their matching nine-year welding stories, prompting Rhea, Kael, Dax, and Nora to accuse Jax of throwing names without accounting for his own movements. Vance and Kael then clashed over Kael allegedly echoing others and deflecting questions, while Dax pressed Jax for a verifiable alibi and Vance pressed Kael on independent thinking. The most vocal participants were Jax, Vance, Dax, Kael, and Rhea; Orion, Taro, Mira, Selene, and Nova spoke less often. Voting split mainly between Jax and Vance, with several late voters choosing Vance because he had demanded answers all day without giving his own whereabouts."
+   }
+  ],
+  "storyChapters": [
+   {
+    "day": 1,
+    "summary": "No one died during the night: a night attack was turned back and a vigil kept in the dark preserved a life, though which life was never identified. At dawn, Vance's slate was recovered from the trash chute's jammed collar, its final line reading that 'the count is wrong — someone has been counted twice.' The crew is left shaken, doubting the ship's roster and every headcount taken since the alert while the crew that threw their own detective into the void faces a day with nothing but a single cryptic line."
+   }
+  ]
+ },
+ "messages": [
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Game Master",
+   "messageType": "GM_ILLUSTRATION",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {}
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Game Master",
+   "messageType": "GAME_STORY",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "story": "☀️ **Day 2 begins.**\n\nA new day begins. The events of the night have left their mark. Now is the time to discuss what happened and decide who among you might be a threat.\n\nDiscuss the night's events, share your suspicions, and prepare to vote when ready."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "Jax",
+   "authorName": "Game Master",
+   "messageType": "GM_COMMAND",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Jax, reply to the players in the discussion. Be thoughtful and consider what has been said so far. Use your character and story to add thematic flavor to your response. Push your story a little further or keep it consistent with your background.\n\n⏳ **Discussion progress: 0 of ~41 messages used (0%). Voting will be triggered automatically when the limit is reached, or the Game Master may call for a vote at any moment.**"
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Jax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Porridge is on, and since a dead man's slate has us fretting over bad counts: Dax, you swung onto Vance crying \"five votes on Jax\" when there were four, and I know because I was sweating through every one of them. Why did that dogpile need fattening before you helped chute our detective?"
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Selene",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Dax, when you said “five votes on Jax,” only three had actually voted for Jax before you: Nora, me, and Orion. If you weren’t joining the pile, why inflate its count—and what does Vance’s “counted twice” line have to do with the roster?"
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Taro",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Jax and Dax are tossing numbers around like a bad batch of inventory, but let's not forget how neatly Vance's slate fell right after our own headcount got scrambled. The hydroponics smell like burnt circuit boards this morning, and I don't like it."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nora",
+   "messageType": "HUMAN_PLAYER_MESSAGE",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Taro is right, no rushing today. Losing Vance, our detective, hurts. Dax, you spoke of five votes, while Selene and Jax counted fewer. Did you simply count wrong, or did you want the pressure on Jax to look heavier? Please answer that yourself before anybody loud pushes us into a vote."
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Dax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Three, four, five — I miscounted a moving crowd in a dim corridor and I'll own that, it was sloppy; what I won't own is that it changes one thing about Vance, who never once gave his own whereabouts while demanding everyone else's. So no, Nora, I'm not slowing down — that soft \"let's get the facts straight\" talk is exactly what sent a detective down the chute yesterday, and I'd rather be loud and wrong about a number than quiet and wrong about a man."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Orion",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "A miscounted crowd is forgivable; what I keep coming back to is that Dax answered the number but still never said where he himself was during the alert — the same hole that took Vance down. I chart stars for a living, and even I know a ledger that only counts other people is the one to watch."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "Jax",
+   "authorName": "Game Master",
+   "messageType": "GM_COMMAND",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Jax, reply to the players in the discussion. Be thoughtful and consider what has been said so far. Use your character and story to add thematic flavor to your response. Push your story a little further or keep it consistent with your background.\n\n⏳ **Discussion progress: 5 of ~41 messages used (12%). Voting will be triggered automatically when the limit is reached, or the Game Master may call for a vote at any moment.**"
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Jax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Hold the ladle, Selene, it was four, not three: you dropped Kael off your list, and I want to know if that's a slip or a friend being tucked out of sight. Dax, you were loud and wrong about a man yesterday, so before you bark Nora down again, tell us where *you* were when the alert hit (I was in my galley with a cold pot, and yes, I know how thin that soup is)."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Selene",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "You’re right, Jax—four votes, not three; my omission of Kael was sloppy. That said, Dax still hasn’t told us where he was during the alert, while insisting Vance’s identical gap condemned him."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Dax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Fair enough — I was in the lower hull with a welding mask on, patching the coolant seam that's been weeping since the alert, and the mask doesn't come off for a klaxon; no witness but a hot torch and my own burns. Now answer me the same, Orion — \"I chart stars\" is a job, not a whereabouts, and you've still not given one while hiding behind watching ledgers."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Mira",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "If Dax wants a witness for those coolant burns, he can show them to me in the infirmary—I've stitched worse and never needed a roster to know a torch scar. Everyone's busy trading alibis and fighting over whether it was three, four, or five votes, while nobody's asking why Selene casually erased Kael from her list."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "Jax",
+   "authorName": "Game Master",
+   "messageType": "GM_COMMAND",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Jax, reply to the players in the discussion. Be thoughtful and consider what has been said so far. Use your character and story to add thematic flavor to your response. Push your story a little further or keep it consistent with your background.\n\n⏳ **Discussion progress: 9 of ~41 messages used (22%). Voting will be triggered automatically when the limit is reached, or the Game Master may call for a vote at any moment.**"
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Jax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Mira, love, a burn tells you he met a torch, not what o'clock they were introduced, so I'm not wiping Dax off my slate yet. Side dish while Orion digs up an alibi: somebody was meant to be cold meat this morning, so who do each of you reckon it was, and why them?"
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nora",
+   "messageType": "HUMAN_PLAYER_MESSAGE",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Mira can look at the burn, Dax, but it only shows there was a torch, it has no clock on it. You stay on my list, and I won't vote for you over a number either. Orion, you have not told us where you were, and Dax has. Jax, my guess for the wolves' real target is somebody who would lead us now that Vance is dead, so Orion or you. Only a guess. And Selene, why was Kael missing when you listed the votes?"
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Selene",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Kael fell off because I condensed the tally and dropped one vote; no concealed favor. My own whereabouts during the alert were the hydroponics bay, tending trays alone, and I knew Jax had counted correctly."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Orion",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Observation blister, alone, mapping lane-drift — the same answer I gave on day one, which nobody thought to ask for until now. Being alone isn't evidence of anything except that I do my work where the crew doesn't go; Dax at least has Mira's torch scars, I only have star charts no one else can read."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Kael",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Selene’s dropped vote was sloppy, not sinister—but Jax’s cold pot is no alibi either. I was awake through the alert; where exactly were you, and why did you keep naming targets before giving us anything we can check?"
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Rhea",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Selene, you call Kael’s omission sloppy, yet admit you knew Jax’s count of four was correct—that wasn’t a miscount, it was a choice. Explain why you left his vote out while condemning Dax’s error."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nora",
+   "messageType": "HUMAN_PLAYER_MESSAGE",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "I think Rhea found the best question today. Selene, if you knew Jax had the right number, then leaving Kael out was a choice and no slip. Why did you do it? Most of us were by ourselves, and Dax has burns that show a torch without showing when. So I ask what Kael asked: Jax, did anybody see you in the galley with that pot? My vote stays open, but I want this answered before we argue about totals again."
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Selene",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "I meant Jax’s corrected total was four; omitting Kael was an accidental deletion while I answered, not a deliberate suppression of his vote. I accept Rhea’s criticism that my wording made the mistake look more calculated than it was."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "Jax",
+   "authorName": "Game Master",
+   "messageType": "GM_COMMAND",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Jax, reply to the players in the discussion. Be thoughtful and consider what has been said so far. Use your character and story to add thematic flavor to your response. Push your story a little further or keep it consistent with your background.\n\n⏳ **Discussion progress: 15 of ~41 messages used (37%). Voting will be triggered automatically when the limit is reached, or the Game Master may call for a vote at any moment.**"
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Jax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "No witness but the pot, Nora and Kael, and I toss names like salt to see who spits, so have a bowl of stew while you judge me. Now I'm lifting Selene off the fire I lit myself, since hiding a public vote would be daft, and I'm eyeing Rhea, who first swung us onto Vance and is now boiling one dropped name into a plot: why so hungry for a fresh body, Rhea?"
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nova",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "I helped send Vance out over an unwitnessed whereabouts, and I was wrong; Dax’s burns prove he was near a torch, not at what hour he was patching the seam. Since he used Vance’s missing alibi as evidence, I want the timing of Dax’s repair pinned down too."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nora",
+   "messageType": "HUMAN_PLAYER_MESSAGE",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Agreed, Nova, the burn covers part of the story. Dax, does the ship keep any record of that seam, a log or a pressure number with a time on it? Without one you are as alone as the rest of us. Jax, pushing Selene does not make Rhea a wolf in my eyes. Rhea, you did start the case against Vance, so what did you have, and do you still believe it? Selene, your correction will do for today, though you stay on my list. No vote from me until Dax and Rhea have answered."
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Dax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "There's a pressure readout on the seam and it logs to the auxiliary panel by the lower hatch — Nova can pull that buffer herself, since she's the one waving sensor ghosts at us and should know how timestamps work. Mira, my arm's yours after this, and I'd rather you see the fresh burn than hear me swear to it."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Rhea",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Nora, I stand by my Vance vote: he demanded everyone’s whereabouts while withholding his own, and I won’t apologize for that discrepancy. Jax, questioning one dropped vote isn’t hunger for a body; your cold pot and sudden pivot from defending Selene to naming me are the entries I’m keeping."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Lyra",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Jax, you lit a fire under Selene and then flipped to Rhea in the same breath, and I trust a process that hears the answer before a pile forms. Rhea gave Nora a plain answer about her Vance vote, and a crew that hangs the one person keeping a clean ledger should ask who benefits from that."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nora",
+   "messageType": "HUMAN_PLAYER_MESSAGE",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Lyra has the order right: answers first, votes second. Nova, please read the buffer and see if the time of Dax's seam fits the alert. Dax, let Mira see your arm. A match clears you for me, and a mismatch is worse than any wrong count. Rhea, I think you were wrong on Vance, but you did give a reason. Jax, you moved from Selene to Rhea fast, which is not enough for my vote. Nova's reading comes first."
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Nova",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "I can pull the auxiliary buffer, but I won’t call its timestamp proof until I compare it against the raw relay clock; that clock has drifted before. A clean log is only useful if the clocks agree."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Dax",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Pull it, Nova — and pull it now, not tomorrow; yesterday you had a sensor ghost nobody explained and today you've got a clock that conveniently might not agree with itself, and I want that buffer read out loud in front of everyone. While she reads, Taro — you've been sniffing hydroponics and tossing riddles about who's pulling strings, so name one name or get off the fence."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "ALL",
+   "authorName": "Mira",
+   "messageType": "BOT_ANSWER",
+   "day": 2,
+   "timestamp": 0,
+   "msg": {
+    "reply": "Roll up your sleeve, Dax—a fresh burn is easy enough to tell from an old one, and I'll patch it free either way. Nova, though, hedging that the relay clock drifts right before anyone reads the log sounds a little too convenient for a ship already drowning in bad counts."
+   }
+  },
+  {
+   "id": null,
+   "recipientName": "Jax",
+   "authorName": "Game Master",
+   "messageType": "GM_COMMAND",
+   "day": 2,
+   "timestamp": 0,
+   "msg": "Jax, reply to the players in the discussion. Be thoughtful and consider what has been said so far. Use your character and story to add thematic flavor to your response. Push your story a little further or keep it consistent with your background.\n\n⏳ **Discussion progress: 23 of ~41 messages used (56%). Voting will be triggered automatically when the limit is reached, or the Game Master may call for a vote at any moment.**"
+  }
+ ]
+}
