@@ -101,11 +101,11 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
             });
         }
         // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash),
-        // and the three trial models.
+        // and the trial model, Helium.
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
             LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
-            LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.MUSE_WONDER,
+            LLM_CONSTANTS.GEMINI_FLASH,
         ].sort());
     });
 
@@ -132,8 +132,8 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         // GPT-6.1 Terra: the second band by decision, and by measurement since 2026-12-27 (0.49¢).
         expect(getCostBand(LLM_CONSTANTS.GPT)).toEqual({ available: true, maxBotsPerGame: 3 });
         // Terra is Paid since the Free tier became the cheapest band only; Sonnet keeps its band
-        // and is on Free as a trial model.
-        expect(SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier).toEqual({ available: true, maxBotsPerGame: 1 });
+        // and was on Free as a trial model on 2026-12-26/27 only.
+        expect(SupportedAiModels[LLM_CONSTANTS.CLAUDE_SONNET].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
         expect(SupportedAiModels[LLM_CONSTANTS.GPT].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
     });
 
@@ -463,7 +463,7 @@ describe('trial models on Free: one bot each per game (2026-12-26)', () => {
         expect(getStarterModels()).not.toContain(model);
     });
 
-    it('all three can sit at one table', () => {
+    it('all of them can sit at one table', () => {
         expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [...FREE_TRIAL_MODELS, CHEAP])).not.toThrow();
     });
 

@@ -34,10 +34,12 @@ describe('free tier model limits', () => {
         ).toThrow('not available on the free tier');
     });
 
-    it('lets Sonnet play as one bot of a Free game (2026-12-26; Paid only from 2026-11-02 until then)', () => {
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, [LLM_CONSTANTS.CLAUDE_SONNET])).not.toThrow();
-        expect(() => validateModelUsageForTier('free', LLM_CONSTANTS.DEEPSEEK_FLASH, Array(2).fill(LLM_CONSTANTS.CLAUDE_SONNET))).toThrow('only be used once per game');
-        expect(() => validateModelUsageForTier('paid', LLM_CONSTANTS.CLAUDE_SONNET, [LLM_CONSTANTS.CLAUDE_SONNET])).not.toThrow();
+    it.each([LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.MUSE_WONDER])('%s is Paid only again since 2026-12-27; a Free game that holds one keeps it', model => {
+        const cheap = LLM_CONSTANTS.DEEPSEEK_FLASH;
+        expect(() => validateModelUsageForTier('free', cheap, [model])).toThrow();
+        expect(() => validateModelUsageForTier('free', cheap, [model, cheap], [model, LLM_CONSTANTS.GPT_MINI])).not.toThrow();
+        expect(() => validateModelUsageForTier('free', cheap, [model, model], [model, cheap])).toThrow();
+        expect(() => validateModelUsageForTier('paid', model, [model])).not.toThrow();
     });
 
     it('allows paid tier users to reuse any models without per-game caps', () => {
@@ -50,7 +52,7 @@ describe('free tier model limits', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(candidates).toHaveLength(12);
+        expect(candidates).toHaveLength(10);
         expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });
