@@ -101,11 +101,11 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
             });
         }
         // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash),
-        // and the trial models: Helium, Fugu Max and Sol.
+        // and the trial models: Helium, Fugu Max, Sol and Kimi Flash.
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
             LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
-            LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL,
+            LLM_CONSTANTS.GEMINI_FLASH, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL, LLM_CONSTANTS.KIMI_FLASH,
         ].sort());
     });
 

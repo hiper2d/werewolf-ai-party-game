@@ -321,12 +321,15 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
  * Sonnet and Wonder came off on 2026-12-27 (Alex): measured, and too expensive for Free. Helium
  * stays. Fugu Max and GPT-6.2 Sol came on on 2026-12-28 (Alex): too few turns to know their cost
  * (Fugu 36 turns at 0.97¢, ~11¢ a bot; Sol none on 6.2, estimate 2.6¢ against 0.8¢ over a handful
- * of 6 / 6.1 turns). Once a model has 100 measured turns, decide again and take it off this list.
+ * of 6 / 6.1 turns). Kimi K3.2 Flash (2026-12-28, new, lib 0.56.0): the estimate, 0.36¢, is just over
+ * the Cheap line, a probe with a warm cache cost ~0.09¢; when 50 measured turns put it in the Cheap
+ * band, take it off this list and it is on Free with no cap. Once a model has 100 measured turns, decide again and take it off this list.
  */
 export const FREE_TRIAL_MODELS: readonly string[] = [
     LLM_CONSTANTS.GEMINI_FLASH,
     LLM_CONSTANTS.FUGU_MAX,
     LLM_CONSTANTS.GPT_SOL,
+    LLM_CONSTANTS.KIMI_FLASH,
 ];
 for (const modelId of FREE_TRIAL_MODELS) {
     SupportedAiModels[modelId].freeTier = { available: true, maxBotsPerGame: 1 };
