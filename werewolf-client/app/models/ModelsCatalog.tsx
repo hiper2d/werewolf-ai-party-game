@@ -200,8 +200,8 @@ export default function ModelsCatalog() {
                 <span className="font-mono text-[var(--fg-2)]">Per turn</span> is what one bot reply costs on average:
                 the conversation context it reads, the reply it writes, and the hidden thinking tokens a reasoning model
                 burns before answering, all billed at the listed rates. Measured over the last {MEASURED_TURN_COSTS.windowDays} days
-                of real games (as of {MEASURED_TURN_COSTS.measuredAt}); a model that has not been played enough yet shows an
-                estimate from its sticker prices. It is the number the Free-tier caps are derived from, because two models
+                of real games (as of {MEASURED_TURN_COSTS.measuredAt}; twice as long for a model played less); a model that has not been played enough yet shows an
+                estimate from its sticker prices. It decides which group a model is in, because two models
                 with the same output price can differ five-fold in how much they write per turn.
             </p>
         </div>

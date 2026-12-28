@@ -10,7 +10,11 @@
  * Source: the `requestStats` collection (one row per AI call, written by cost-tracking.ts in
  * the billing transaction). Only game turns (`kind` bot/gm) count — previews, images and
  * voice have their own budgets. Retired model ids are skipped rather than folded into their
- * replacement, because the replacement is a different model with a different cost.
+ * replacement, because the replacement is a different model with a different cost. For the same
+ * reason a row counts only if it was answered by the API model its slot runs TODAY: until
+ * 2026-12-27 a slot that had moved on (Sonnet 5.5 -> 5.6) kept its predecessor's number.
+ *
+ * A model with fewer than FULL_SAMPLE turns in the window is read over twice the window.
  *
  * Usage:  npx tsx --env-file=.env scripts/measure-turn-costs.ts [--days 30] [--dry-run]
  *
@@ -33,19 +37,32 @@ import {
 
 const daysArgIdx = process.argv.indexOf('--days');
 const DAYS = daysArgIdx > -1 ? parseInt(process.argv[daysArgIdx + 1], 10) || 30 : 30;
+const FULL_SAMPLE = 100;
 const DRY_RUN = process.argv.includes('--dry-run');
 const OUT_PATH = resolve(__dirname, '../app/ai/measured-turn-costs.json');
 
 interface Agg { calls: number; usd: number; input: number; cached: number; output: number; reasoning: number }
 
+function add(into: Record<string, Agg>, id: string, r: FirebaseFirestore.DocumentData) {
+    const a = (into[id] ??= { calls: 0, usd: 0, input: 0, cached: 0, output: 0, reasoning: 0 });
+    a.calls++;
+    a.usd += r.costUSD ?? 0;
+    a.input += r.inputTokens ?? 0;
+    a.cached += r.cachedInputTokens ?? 0;
+    a.output += r.outputTokens ?? 0;
+    a.reasoning += r.reasoningTokens ?? 0;
+}
+
 async function main() {
     if (!db) {
         throw new Error('Firestore is not initialized (run with --env-file=.env)');
     }
-    const since = new Date(Date.now() - DAYS * 86_400_000);
+    const since = new Date(Date.now() - 2 * DAYS * 86_400_000);
     const snap = await db.collection('requestStats').where('createdAt', '>=', since).get();
 
-    const byModel: Record<string, Agg> = {};
+    const inWindow: Record<string, Agg> = {};
+    const inDouble: Record<string, Agg> = {};
+    const windowStart = Date.now() - DAYS * 86_400_000;
     snap.forEach(doc => {
         const r = doc.data();
         // Rows written before `kind` existed are all game turns; newer rows say what they are.
@@ -53,14 +70,14 @@ async function main() {
         if (r.imageCount) return;
         const id = r.modelId;
         if (!id || !SupportedAiModels[id]) return;
-        const a = (byModel[id] ??= { calls: 0, usd: 0, input: 0, cached: 0, output: 0, reasoning: 0 });
-        a.calls++;
-        a.usd += r.costUSD ?? 0;
-        a.input += r.inputTokens ?? 0;
-        a.cached += r.cachedInputTokens ?? 0;
-        a.output += r.outputTokens ?? 0;
-        a.reasoning += r.reasoningTokens ?? 0;
+        if (r.modelApiName !== SupportedAiModels[id].modelApiName) return;
+        add(inDouble, id, r);
+        if (r.createdAt.toMillis() >= windowStart) add(inWindow, id, r);
     });
+    const byModel: Record<string, Agg> = {};
+    for (const id of Object.keys(inDouble)) {
+        byModel[id] = (inWindow[id]?.calls ?? 0) >= FULL_SAMPLE ? inWindow[id] : inDouble[id];
+    }
 
     const result: MeasuredTurnCosts = {
         measuredAt: new Date().toISOString().slice(0, 10),
@@ -79,7 +96,7 @@ async function main() {
     }
 
     // Report: every catalog model, measured vs estimated, and the band each would land in.
-    console.log(`requestStats rows: ${snap.size} (last ${DAYS} days), game turns per model:\n`);
+    console.log(`requestStats rows: ${snap.size} (last ${2 * DAYS} days), game turns per model:\n`);
     console.log(
         'model'.padEnd(16), 'calls'.padStart(5), '¢/turn'.padStart(7), 'est ¢'.padStart(6),
         'in'.padStart(6), 'out'.padStart(6), 'reas'.padStart(6), 'sticker out'.padStart(12), 'band'.padStart(7), 'basis'

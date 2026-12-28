@@ -70,13 +70,13 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
     // Pin concrete models with distinct free-tier policies, and self-validate the
     // cost-derived policy so this test fails loudly (rather than silently drifting)
     // if a band ever changes. Bands come from the measured cost per turn in
-    // app/ai/measured-turn-costs.json (2026-09-20 measurement, 30 days of games).
+    // app/ai/measured-turn-costs.json (2026-12-27 measurement).
     // Since 2026-12-15 the Free tier is the cheapest band only: the two bands above it (once
     // "3 bots" and "1 bot" per free game) are Paid. The band is still computed (`getCostBand`),
     // because Random deals cheap seats first on every tier.
-    const UNLIMITED = LLM_CONSTANTS.DEEPSEEK_FLASH;   // 0.12¢ per turn <= 0.3¢ → the cheapest band, Free
-    const LIMITED_3 = LLM_CONSTANTS.DEEPSEEK_PRO;     // 0.58¢ <= 1¢ → the second band, Paid
-    const SINGLE_1 = LLM_CONSTANTS.QWEN_MAX;           // Qwen4 Max: too few turns measured; estimated 1.65¢ <= 2¢ → the third band, Paid
+    const UNLIMITED = LLM_CONSTANTS.DEEPSEEK_FLASH;   // 0.06¢ per turn <= 0.3¢ → the cheapest band, Free
+    const LIMITED_3 = LLM_CONSTANTS.DEEPSEEK_PRO;     // 0.47¢ <= 1¢ → the second band, Paid
+    const SINGLE_1 = LLM_CONSTANTS.MUSE_SPARK;         // 1.35¢ <= 2¢ → the third band, Paid
     const UNAVAILABLE = LLM_CONSTANTS.CLAUDE_OPUS;     // too few turns measured; estimated 5.2¢ > 2¢ → the most expensive band
 
     it('pins the assumed free-tier policies (guards against measurement drift)', () => {
@@ -115,22 +115,21 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         // (Gemini 3.1 Pro, 2.8¢ and paid-only for the same reason, was removed 2026-12-01.)
         // (Grok fell under 100 turns in the 30-day window once paid-only; its estimate is paid too.)
         expect(SupportedAiModels[LLM_CONSTANTS.GROK].freeTier).toMatchObject({ available: false, maxBotsPerGame: 0 });
-        // GLM-5.3 Flash writes ~290 tokens a turn: 0.12¢, unlimited. (GLM-5.3, 0.94¢ and 3 bots on
-        // 1,336 measured turns, was replaced by GLM-5.4 on 2026-12-02: its turns were dropped and
-        // 5.4 is banded on the estimate, 1.56¢ = 1 bot, until it has 100 measured turns.)
+        // GLM-5.3 Flash writes ~230 tokens a turn: 0.10¢, unlimited. GLM-5.4: 0.93¢ measured on 312
+        // turns (2026-12-27), against 1.56¢ on the estimate it was banded on before.
         expect(SupportedAiModels[LLM_CONSTANTS.GLM_FLASH].freeTier?.maxBotsPerGame).toBe(-1);
-        expect(getCostBand(LLM_CONSTANTS.GLM).maxBotsPerGame).toBe(1);
+        expect(getCostBand(LLM_CONSTANTS.GLM).maxBotsPerGame).toBe(3);
         // Cheap models that write little are unlimited whatever their sticker says.
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX].freeTier?.maxBotsPerGame).toBe(-1);
-        // MiniMax M4 (added 2026-12-03, its own slot) has no measured turns: 0.95¢ on the estimate, 3 bots.
+        // MiniMax M4: 0.40¢ measured on 355 turns.
         expect(getCostBand(LLM_CONSTANTS.MINIMAX_FLAGSHIP).maxBotsPerGame).toBe(3);
         expect(SupportedAiModels[LLM_CONSTANTS.MINIMAX_FLAGSHIP].excludedFromGmAndRandom).toBeFalsy();
     });
 
     it('keeps the explicit overrides above the banding loop', () => {
-        // Sonnet 5.5: paid tier only by decision (measured in the 1-bot band).
+        // Sonnet: the most expensive band; by decision since 5.5, by measurement (3.5¢) since 5.6.
         expect(getCostBand(LLM_CONSTANTS.CLAUDE_SONNET)).toEqual({ available: false, maxBotsPerGame: 0 });
-        // GPT-6.1 Terra: the second band by decision, though its measured turn sits just over 1¢.
+        // GPT-6.1 Terra: the second band by decision, and by measurement since 2026-12-27 (0.49¢).
         expect(getCostBand(LLM_CONSTANTS.GPT)).toEqual({ available: true, maxBotsPerGame: 3 });
         // Terra is Paid since the Free tier became the cheapest band only; Sonnet keeps its band
         // and is on Free as a trial model.

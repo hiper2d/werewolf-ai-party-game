@@ -194,8 +194,11 @@ export interface MeasuredTurnCosts {
     models: Record<string, MeasuredTurnCost>;
 }
 export const MEASURED_TURN_COSTS: MeasuredTurnCosts = measuredTurnCosts;
-/** Fewer measured turns than this and the sticker-price estimate decides the band instead. */
-export const MEASURED_TURN_COSTS_MIN_CALLS = 100;
+/**
+ * Fewer measured turns than this and the sticker-price estimate decides the band instead. Was 100
+ * until 2026-12-27; the page shows the turn count next to the number.
+ */
+export const MEASURED_TURN_COSTS_MIN_CALLS = 50;
 
 /**
  * The turn-cost assumptions for a model nobody has played enough yet: a werewolf turn carries
@@ -305,43 +308,17 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.CLAUDE_SONNET] = { available: false, maxBotsPe
 // turns, 2026-11-02 read) is a hair over the 1¢ ceiling of the 3-bot band, which would hold it
 // to 1 bot a game.
 COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE_TIER_LIMITED_MAX_BOTS };
-// Gemini 4 Hydrogen (2026-11-12, lib 0.35.0): the `gemini-flash` slot doubled in price
-// ($0.75/$3.75 → $1.50/$7.50), so the 1,404 turns measured on 3.8 Flash (0.94¢, the 3-bot band)
-// were dropped from measured-turn-costs.json, as with Terra and Haiku 5.5. The sticker estimate
-// (1.95¢) puts it in the 1-bot band; the 3.8 Flash token profile at the new prices is ~1.9¢, so
-// expect it to stay there. NOTE: until 2026-12-12 a 30-day run of scripts/measure-turn-costs.ts
-// still averages in 3.8 Flash turns under the same picker id — do not write a `gemini-flash`
-// row from a window that starts before 2026-11-12.
-// Gemini Helium (2026-12-18, lib 0.51.0): the slot moved on from Hydrogen at the SAME price,
-// still pinned low. There was no measured `gemini-flash` row to drop (Hydrogen never reached
-// one), so the band is the same 1.95¢ estimate. Helium at low often does not think at all
-// (probe: 0.38-0.54¢ on a vote Hydrogen answered for 0.49-0.68¢), so a measured row may land
-// lower; do not write one from a window that starts before 2026-12-18.
-// GLM-5.4 (2026-12-02, lib 0.44.0): the `glm` slot moved from GLM-5.3 to GLM-5.4 at the same
-// price ($1.40/$4.40, hits $0.26), and the 1,336 turns measured on 5.3 (0.94¢, the 3-bot band)
-// were dropped from measured-turn-costs.json, as with Hydrogen and Qwen4 Max: a turn's cost is
-// mostly how much the model writes, and that is the new model's own. The sticker estimate
-// (1.56¢) holds it to 1 bot until it has 100 measured turns; with 5.3's token profile it would
-// be back in the 3-bot band. Until 2027-01-01 a 30-day run still averages in 5.3 turns under
-// this id — do not write a `glm` row from a window that starts before 2026-12-02.
-// MiniMax M4 (2026-12-03, lib 0.45.0): a NEW slot, `minimax-flagship`, next to M3.1 Flash, which
-// keeps the bare `minimax` id, its measured turns and its unlimited band. M4 ($0.80/$3.10, hits
-// $0.05) has no measured turns yet: the sticker estimate (0.95¢) puts it in the 3-bot band.
-// Qwen4 Max (2026-11-16, lib 0.39.0): the `qwen-max` slot moved from Qwen3.8 Max ($2/$6, hits
-// $0.25) to Qwen4 Max ($1.50/$4.50, hits $0.075), so the 866 turns measured on 3.8 Max (1.08¢,
-// the 1-bot band) were dropped from measured-turn-costs.json, as with Hydrogen. The sticker
-// estimate (1.65¢) keeps it at 1 bot; 3.8 Max's token profile at the new prices is ~0.7¢, so
-// expect the 3-bot band once it has 100 measured turns. Same NOTE as Hydrogen: until 2026-12-16
-// a 30-day run still averages in 3.8 Max turns under this id — do not write a `qwen-max` row
-// from a window that starts before 2026-11-16.
+// A slot that moves to another model (Hydrogen -> Helium, GLM-5.3 -> 5.4, Qwen3.8 Max -> Qwen4
+// Max, Sonnet 5.5 -> 5.6) needs its row dropped or re-measured: measure-turn-costs.ts counts only
+// turns answered by the API model the slot runs today (since 2026-12-27), so a re-run is safe.
 
 /**
  * Models above the Cheap band that a Free game may seat as ONE bot each, to collect measured
  * turns (2026-12-26, Alex's decision). The cost band is untouched: they stay in their group on
  * the Models page, Random still deals them after the cheap ones, and a starter game never gets
  * them. Never the Game Master of a Free game (`isAllowedAsGameMasterForTier`). Expected cost per
- * bot in an average Free game (~11 turns): Helium ~15¢, Sonnet ~21¢, Wonder ~48¢ (estimate).
- * Once a model has MEASURED_TURN_COSTS_MIN_CALLS turns, decide again and take it off this list.
+ * bot in an average Free game (~11 turns): measured 2026-12-27, Helium ~18¢, Sonnet ~39¢, Wonder ~35¢.
+ * Once a model has 100 measured turns, decide again and take it off this list.
  */
 export const FREE_TRIAL_MODELS: readonly string[] = [
     LLM_CONSTANTS.CLAUDE_SONNET,
