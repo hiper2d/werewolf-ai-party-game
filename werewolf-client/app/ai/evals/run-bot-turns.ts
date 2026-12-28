@@ -14,10 +14,11 @@ import {
 } from '@/app/ai/prompts/bot-prompts';
 import { GM_COMMAND_REPLY_TO_DISCUSSION } from '@/app/ai/prompts/gm-commands';
 import { format } from '@/app/ai/prompts/utils';
-import { DAY2_MESSAGES, DAY2_VOTE_GAME, TEST_BOT_NAME, VALID_VOTE_TARGETS } from '@/app/ai/test-fixtures/day2-vote-fixture';
-import { AIMessage, ApiKeyMap, Bot, Game, GAME_MASTER, GAME_ROLES, GAME_STATES, GameMessage, MessageType, RECIPIENT_ALL } from '@/app/api/game-models';
+import { DAY2_VOTE_GAME, TEST_BOT_NAME, VALID_VOTE_TARGETS } from '@/app/ai/test-fixtures/day2-vote-fixture';
+import { AIMessage, ApiKeyMap, Bot, Game, GAME_MASTER, GAME_ROLES, GameMessage, MessageType, RECIPIENT_ALL } from '@/app/api/game-models';
 import { BotTurnKind, buildBotSystemPrompt, buildBotTurnTail } from '@/app/utils/bot-utils';
 import { convertToAIMessages } from '@/app/utils/message-utils';
+import { SceneName, SCENES } from '@/app/ai/evals/scenes';
 import { loadSavedCases, SavedCase, setUpCase } from '@/app/ai/evals/saved-cases';
 
 const RUNAWAY_OUTPUT_TOKENS = 6000;
@@ -30,24 +31,23 @@ const REPLIES_IN_A_ROW = 4;
 
 const names = { bot_name: TEST_BOT_NAME, human_player_name: DAY2_VOTE_GAME.humanPlayerName, day_number: '2' };
 const others = VALID_VOTE_TARGETS;
+/** Who is left to choose from after the night scene's vote. */
+const atNight = others.filter(n => SCENES.night.game.bots.find(b => b.name === n)?.isAlive !== false);
 const withTargets = (prompt: string, targets: readonly string[]) => `${format(prompt, names)}\n\n**Available targets:** ${targets.join(', ')}${STRICT_TARGET_NAME_INSTRUCTION}`;
 
-interface Turn { name: string; role: string; tail: BotTurnKind; command: string; targets?: readonly string[]; state?: string }
+interface Turn { name: string; role: string; tail: BotTurnKind; scene: SceneName; command: string; targets?: readonly string[] }
 const discussion = (used: string, pct: string) => format(GM_COMMAND_REPLY_TO_DISCUSSION, { ...names, messages_used: used, messages_total: '28', vote_progress_pct: pct });
 export const TURNS: Turn[] = [
-    { name: 'discussion reply', role: GAME_ROLES.VILLAGER, tail: 'table', command: discussion('20', '71%') },
-    { name: 'vote', role: GAME_ROLES.VILLAGER, tail: 'vote', targets: others, command: format(BOT_VOTE_PROMPT, { ...names, vote_position: '6', total_voters: '8', valid_targets: others.map(n => `- ${n}`).join('\n'), werewolf_vote_note: '' }) },
-    // KNOWN LIMIT: every turn stands on one scene, the middle of the day 2 vote, so the night turns and
-    // the after-game chat come before the vote is over. Some models then answer as if it were still day
-    // (seen 2026-12-28); do not read that as the model's fault.
-    { name: 'pack talk', role: GAME_ROLES.WEREWOLF, tail: 'night_talk', command: format(BOT_WEREWOLF_DISCUSSION_PROMPT, names) },
-    { name: 'werewolf kill', role: GAME_ROLES.WEREWOLF, tail: 'night', targets: others, command: withTargets(BOT_WEREWOLF_ACTION_PROMPT, others) },
+    { name: 'discussion reply', role: GAME_ROLES.VILLAGER, tail: 'table', scene: 'discussion', command: discussion('20', '71%') },
+    { name: 'vote', role: GAME_ROLES.VILLAGER, tail: 'vote', scene: 'vote', targets: others, command: format(BOT_VOTE_PROMPT, { ...names, vote_position: '6', total_voters: '8', valid_targets: others.map(n => `- ${n}`).join('\n'), werewolf_vote_note: '' }) },
+    { name: 'pack talk', role: GAME_ROLES.WEREWOLF, tail: 'night_talk', scene: 'night', command: format(BOT_WEREWOLF_DISCUSSION_PROMPT, names) },
+    { name: 'werewolf kill', role: GAME_ROLES.WEREWOLF, tail: 'night', scene: 'night', targets: atNight, command: withTargets(BOT_WEREWOLF_ACTION_PROMPT, atNight) },
     // The doctor may protect themselves.
-    { name: 'doctor', role: GAME_ROLES.DOCTOR, tail: 'night', targets: [...others, TEST_BOT_NAME], command: withTargets(BOT_DOCTOR_ACTION_PROMPT, [...others, TEST_BOT_NAME]) },
-    { name: 'detective', role: GAME_ROLES.DETECTIVE, tail: 'night', targets: others, command: withTargets(BOT_DETECTIVE_ACTION_PROMPT, others) },
-    { name: 'maniac', role: GAME_ROLES.MANIAC, tail: 'night', targets: others, command: withTargets(BOT_MANIAC_ACTION_PROMPT, others) },
-    { name: 'end-of-day notes', role: GAME_ROLES.VILLAGER, tail: 'summary', command: format(BOT_DAY_SUMMARY_PROMPT, names) },
-    { name: 'after-game chat', role: GAME_ROLES.VILLAGER, tail: 'table', state: GAME_STATES.AFTER_GAME_DISCUSSION, command: discussion('3', '11%') },
+    { name: 'doctor', role: GAME_ROLES.DOCTOR, tail: 'night', scene: 'night', targets: [...atNight, TEST_BOT_NAME], command: withTargets(BOT_DOCTOR_ACTION_PROMPT, [...atNight, TEST_BOT_NAME]) },
+    { name: 'detective', role: GAME_ROLES.DETECTIVE, tail: 'night', scene: 'night', targets: atNight, command: withTargets(BOT_DETECTIVE_ACTION_PROMPT, atNight) },
+    { name: 'maniac', role: GAME_ROLES.MANIAC, tail: 'night', scene: 'night', targets: atNight, command: withTargets(BOT_MANIAC_ACTION_PROMPT, atNight) },
+    { name: 'end-of-day notes', role: GAME_ROLES.VILLAGER, tail: 'summary', scene: 'night', command: format(BOT_DAY_SUMMARY_PROMPT, names) },
+    { name: 'after-game chat', role: GAME_ROLES.VILLAGER, tail: 'table', scene: 'after-game', command: discussion('3', '11%') },
 ];
 export const CONVERSATION = 'conversation';
 export const SAVED_CASES: SavedCase[] = loadSavedCases();
@@ -135,14 +135,15 @@ export async function runBotTurnEvals({ models, apiKeys, runs, budgetUSD }: Eval
         }));
 
     const setUp = (model: string, turn: Turn) => {
-        const base = DAY2_VOTE_GAME.bots.find(b => b.name === TEST_BOT_NAME)!;
+        const scene = SCENES[turn.scene];
+        const base = scene.game.bots.find(b => b.name === TEST_BOT_NAME)!;
         const bot: Bot = { ...base, role: turn.role, aiType: model };
-        const game: Game = { ...DAY2_VOTE_GAME, ...(turn.state ? { gameState: turn.state } : {}), bots: DAY2_VOTE_GAME.bots.map(b => b.name === bot.name ? bot : b) };
+        const game: Game = { ...scene.game, bots: scene.game.bots.map(b => b.name === bot.name ? bot : b) };
         const command: GameMessage = {
             id: null, recipientName: bot.name, authorName: GAME_MASTER, msg: turn.command, messageType: MessageType.GM_COMMAND,
             day: game.currentDay, timestamp: Date.now(), turnTail: buildBotTurnTail(bot, game, turn.tail),
         };
-        return { bot, command, system: buildBotSystemPrompt(bot, game) };
+        return { bot, command, messages: scene.messages, system: buildBotSystemPrompt(bot, game) };
     };
 
     /**
@@ -151,7 +152,7 @@ export async function runBotTurnEvals({ models, apiKeys, runs, budgetUSD }: Eval
      * another model's saved case, does not show them.
      */
     const converse = async (model: string, run: number) => {
-        const messages = DAY2_MESSAGES.filter(m => m.messageType !== MessageType.VOTE_MESSAGE && m.authorName !== TEST_BOT_NAME);
+        const messages = SCENES.discussion.messages.filter(m => m.authorName !== TEST_BOT_NAME);
         const says = (authorName: string, msg: unknown): GameMessage => ({ id: null, recipientName: RECIPIENT_ALL, authorName, messageType: MessageType.BOT_ANSWER, day: 2, timestamp: Date.now(), msg });
         for (let i = 0; i < REPLIES_IN_A_ROW; i++) {
             const { bot, command, system } = setUp(model, TURNS[0]);
@@ -184,8 +185,8 @@ export async function runBotTurnEvals({ models, apiKeys, runs, budgetUSD }: Eval
     await Promise.all(models.flatMap(model => [
         ...Array.from({ length: runs(model) }, (_, run) => converse(model, run + 1)),
         ...TURNS.map(turn => {
-            const { bot, command, system } = setUp(model, turn);
-            return ask(model, turn.name, 1, bot, system, convertToAIMessages(bot.name, [...DAY2_MESSAGES, command], replaysOwnTurnsAsJson(model)), turn.targets);
+            const { bot, command, messages, system } = setUp(model, turn);
+            return ask(model, turn.name, 1, bot, system, convertToAIMessages(bot.name, [...messages, command], replaysOwnTurnsAsJson(model)), turn.targets);
         }),
         ...SAVED_CASES.flatMap(saved => Array.from({ length: runs(model) }, (_, run) => replayCase(saved, model, run + 1))),
     ]));
