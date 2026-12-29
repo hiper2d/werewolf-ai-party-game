@@ -12,6 +12,9 @@ jest.mock('@/app/api/game-actions', () => ({
     addMessageToChatAndSaveToDb: jest.fn(async (m: any) => { savedMessages.push(m); return m; }),
 }));
 jest.mock('@/app/api/cost-tracking', () => ({ recordRouterSpend: (...args: any[]) => mockRecordRouterSpend(...args) }));
+// No database: the table's bill check is then the one account's own guard (mocked below).
+// Without this line the suite read the real Firestore.
+jest.mock('@/firebase/server', () => ({ db: null }));
 jest.mock('@/app/api/user-actions', () => ({ assertFreeSpendWithinLimit: (...args: any[]) => mockAssertFreeSpend(...(args as [])) }));
 jest.mock('@/app/utils/illustration-generation', () => ({ midGameImagesEnabled: () => false, runDayIllustration: jest.fn() }));
 jest.mock('next/server', () => ({ after: (fn: () => void) => fn() }));

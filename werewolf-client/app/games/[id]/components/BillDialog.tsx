@@ -10,8 +10,8 @@ import { getAvatarView } from '@/app/utils/avatar-utils';
  * WHO SHARES THE BILL of a shared game (app/utils/bill.ts), opened from the "host" tag in
  * the players list. Everybody at the table reads it; only the host's screen can change it
  * (`canEdit`, and the server refuses anybody else). The host's own row is always on, and a
- * dead player's is off: the dead watch and do not pay. A PAID PLAYER COVERS THE TABLE: while
- * one is on the bill, the players on Free are `covered` and pay nothing.
+ * dead player's is off: the dead watch and do not pay. Everybody else pays an equal part;
+ * a player with nothing left (`spent`) plays on and the others cover the cost.
  */
 export default function BillDialog({ game, canEdit, onGame, onClose }: {
     game: Game;
@@ -24,7 +24,7 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
 
     const host = game.table?.hostCharacter;
     const payers = game.table?.bill?.payers ?? [];
-    const covered = game.table?.bill?.covered ?? [];
+    const spent = game.table?.bill?.spent ?? [];
     const people = [
         { name: game.humanPlayerName, alive: game.humanPlayerIsAlive, you: true },
         ...game.bots.filter(bot => bot.human).map(bot => ({ name: bot.name, alive: bot.isAlive, you: false })),
@@ -56,8 +56,9 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                     <p className="text-[13px] text-[var(--fg-1)] mb-4">
                         {payers.length > 1
                             ? `What the bots and the Game Master cost is split equally, ${payers.length} ways.`
-                            : `${payers[0] ?? host ?? 'The host'} pays for what the bots and the Game Master cost.`}
-                        {covered.length > 0 && ' Players on Free play free while a Paid player is at the table.'}
+                            : payers.length === 1
+                                ? `${payers[0]} pays for what the bots and the Game Master cost.`
+                                : 'Nobody at the table has free play or balance left.'}
                         {' '}{canEdit ? 'Uncheck a player to take them off the bill: the rest cover their share.' : 'Only the host can change this.'}
                     </p>
                     <ul className="space-y-1.5 mb-4">
@@ -65,14 +66,14 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                             const isHost = person.name === host;
                             const on = payers.includes(person.name);
                             const locked = !canEdit || isHost || !person.alive || busy !== null;
-                            const free = covered.includes(person.name);
-                            const note = on ? (payers.length > 1 ? `Pays 1/${payers.length}` : 'Pays for the table') : free ? 'Free: a Paid player pays' : !person.alive ? 'Dead: no longer pays' : 'Plays free';
+                            const out = spent.includes(person.name);
+                            const note = on ? (payers.length > 1 ? `Pays 1/${payers.length}` : 'Pays for the table') : out ? 'Nothing left: plays on' : !person.alive ? 'Dead: no longer pays' : 'Off the bill';
                             return (
                                 <li key={person.name}>
                                     <label className={`flex items-center gap-3 px-3 py-2 rounded-[var(--radius-md)] border border-[var(--line-2)] bg-[var(--bg-2)] ${locked ? '' : 'cursor-pointer hover:bg-[var(--bg-3)]'}`}>
                                         <input
                                             type="checkbox"
-                                            checked={on || free}
+                                            checked={on || out}
                                             disabled={locked}
                                             onChange={e => change(person.name, e.target.checked)}
                                             aria-label={`${person.name} shares the cost`}
@@ -81,7 +82,6 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                                         <span className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
                                             <span className={`text-[13px] font-medium truncate ${person.alive ? 'text-[var(--fg-0)]' : 'line-through text-[var(--fg-3)]'}`}>{person.name}</span>
                                             {isHost && <span className={`${tag} bg-[var(--bg-3)] border-[var(--line-3)] text-[var(--fg-1)]`}>host</span>}
-                                            {on && covered.length > 0 && <span className={`${tag} bg-[oklch(60%_0.10_70_/_0.12)] border-[oklch(60%_0.10_70_/_0.3)] text-[oklch(75%_0.10_70)]`}>sponsor</span>}
                                             {person.you && <span className={`${tag} bg-[var(--accent-soft)] border-[var(--accent-line)] text-[var(--accent)]`}>you</span>}
                                         </span>
                                         <span className="text-[12px] text-[var(--fg-2)] whitespace-nowrap">{busy === person.name ? 'Saving…' : note}</span>
@@ -91,7 +91,7 @@ export default function BillDialog({ game, canEdit, onGame, onClose }: {
                         })}
                     </ul>
                     <p className="text-[12px] text-[var(--fg-2)] mb-4">
-                        A player on Paid pays for the table from their balance, and several split it. If nobody at the table is on Paid, the cost is split between everybody, each from their own free play. A player who pays and has been away for two minutes, or has run out, pauses the game.
+                        Each player pays from their own daily free play, or from their balance on Paid. A player with nothing left plays on, and the others cover the cost until it resets or they add funds. The game stops only when nobody has anything left, or when a player who pays has been away for ten minutes.
                     </p>
                     {error && <p className="mb-3 text-[12px] text-[var(--danger)]">{error}</p>}
                     <div className="flex justify-end">

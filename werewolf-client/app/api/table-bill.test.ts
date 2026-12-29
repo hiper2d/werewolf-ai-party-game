@@ -17,12 +17,16 @@ jest.mock('@/firebase/server', () => ({
 }));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
 const mockGuard = jest.fn(async (_email: string) => undefined as void);
-jest.mock('@/app/api/user-actions', () => ({assertFreeSpendWithinLimit: (email: string) => mockGuard(email)}));
+const quietly: string[] = [];
+jest.mock('@/app/api/user-actions', () => ({assertFreeSpendWithinLimit: (email: string, _now?: number, options?: {quiet?: boolean}) => {
+    if (options?.quiet) quietly.push(email);
+    return mockGuard(email);
+}}));
 jest.mock('@/app/api/game-live', () => ({GAME_PRESENCE_COLLECTION: 'gamePresence'}));
 
 import {assertTableCanPay, resetTableBillCache} from './table-bill';
 import {FreeSpendLimitError} from './errors';
-import {isBillBlockError} from '@/app/utils/bill';
+import {billBlockCharacter, isBillBlockError, TABLE_OUT_MESSAGE} from '@/app/utils/bill';
 
 const NOW = 1_800_000_000_000;
 const shared = () => ({
@@ -33,12 +37,14 @@ const shared = () => ({
         u2: {email: 'bo@example.com', character: 'Bo', payer: true, joinedAt: 2},
     },
 });
-const refusal = () => new FreeSpendLimitError({allowed: false, window: 'day', limitUSD: 2, spentUSD: 2, remainingUSD: 0, resetsAt: NOW} as any, 'account');
+const refusal = (scope: 'account' | 'global' = 'account') => new FreeSpendLimitError({allowed: false, window: 'day', limitUSD: 2, spentUSD: 2, remainingUSD: 0, resetsAt: NOW} as any, scope);
+const refuse = (...emails: string[]) => mockGuard.mockImplementation(async (email: string) => { if (emails.includes(email)) throw refusal(); });
 
 beforeEach(() => {
     docs.clear();
     reads.length = 0;
     updates.length = 0;
+    quietly.length = 0;
     mockGuard.mockReset();
     mockGuard.mockResolvedValue(undefined);
     resetTableBillCache();
@@ -60,49 +66,71 @@ describe('assertTableCanPay', () => {
     it('checks every payer of a shared game', async () => {
         docs.set('games/g1', shared());
         await assertTableCanPay('g1', 'host@example.com', NOW);
-        expect(mockGuard.mock.calls.map(c => c[0])).toEqual(['host@example.com', 'bo@example.com']);
+        expect(new Set(mockGuard.mock.calls.map(c => c[0]))).toEqual(new Set(['host@example.com', 'bo@example.com']));
     });
 
-    it('names another payer who cannot pay, and throws the caller\'s own refusal as it is', async () => {
-        docs.set('games/g1', shared());
-        mockGuard.mockImplementation(async (email: string) => { if (email === 'bo@example.com') throw refusal(); });
-        const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
-        expect(isBillBlockError(blocked.message)).toBe(true);
-        expect(blocked.message).toContain('Bo');
-        expect(blocked.message).not.toContain('bo@example.com');
-
-        mockGuard.mockImplementation(async (email: string) => { if (email === 'host@example.com') throw refusal(); });
-        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).rejects.toBeInstanceOf(FreeSpendLimitError);
+    it('lets the others pay for whoever has run out, and takes them back after the reset', async () => {
+        for (const [email, uid] of [['host@example.com', 'u1'], ['bo@example.com', 'u2']]) {
+            const game: any = shared();
+            docs.set('games/g1', game);
+            updates.length = 0;
+            refuse(email);
+            await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+            expect(updates).toEqual([{[`seats.${uid}.spent`]: true}]);
+            // The next turn writes nothing new; after the reset they pay again.
+            game.seats[uid].spent = true;
+            updates.length = 0;
+            await assertTableCanPay('g1', 'host@example.com', NOW);
+            expect(updates).toEqual([]);
+            refuse();
+            await assertTableCanPay('g1', 'host@example.com', NOW);
+            expect(updates).toEqual([{[`seats.${uid}.spent`]: false}]);
+        }
+        // Asked quietly: nobody was turned away, so no refusal is counted.
+        expect(quietly).toHaveLength(mockGuard.mock.calls.length);
     });
 
-    it('holds the game for a Paid payer with an empty balance', async () => {
+    it('does the same for a Paid player with an empty balance, and splits with one who has money', async () => {
         docs.set('games/g1', shared());
         docs.set('users/bo@example.com', {tier: 'paid', balance: 0});
-        const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
-        expect(blocked.message).toContain('no free play or balance left');
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+        expect(updates).toEqual([{'seats.u2.spent': true}]);
+        updates.length = 0;
         docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
         await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+        expect(updates).toEqual([]);
         expect(mockGuard).not.toHaveBeenCalledWith('bo@example.com');
+        expect(mockGuard).toHaveBeenCalledWith('host@example.com');
     });
 
-    it('lets a Paid player cover the table: nobody on Free is checked, and the seat learns the tier', async () => {
-        docs.set('games/g1', shared());
-        docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
-        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
-        expect(mockGuard).not.toHaveBeenCalled();
-        expect(updates).toEqual([{'seats.u2.paid': true}]);
-    });
-
-    it('takes a seat back to Free when its account is no longer Paid', async () => {
+    it('stops when nobody on the bill has anything left, in words every seat may read', async () => {
         const game: any = shared();
-        game.seats.u2.paid = true;
         docs.set('games/g1', game);
-        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
-        expect(updates).toEqual([{'seats.u2.paid': false}]);
-        expect(mockGuard.mock.calls.map(c => c[0])).toEqual(['host@example.com', 'bo@example.com']);
+        refuse('host@example.com', 'bo@example.com');
+        const out = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
+        expect(out.message).toBe(TABLE_OUT_MESSAGE);
+        expect(isBillBlockError(out.message)).toBe(true);
+        expect(billBlockCharacter(out.message)).toBeNull();
+        // A dead friend is not on the bill, so a host with nothing left is the last one.
+        game.bots[0].isAlive = false;
+        refuse('host@example.com');
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).rejects.toThrow(TABLE_OUT_MESSAGE);
     });
 
-    it('waits for a lone Paid payer who is away, also when the host is on Free', async () => {
+    it('keeps the platform\'s own words when the shared daily pool is empty', async () => {
+        docs.set('games/g1', shared());
+        mockGuard.mockImplementation(async () => { throw refusal('global'); });
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).rejects.toMatchObject({scope: 'global'});
+    });
+
+    it('does not wait for an away player who has nothing left to pay with', async () => {
+        docs.set('games/g1', shared());
+        docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 700_000}, state: 'away'}}});
+        refuse('bo@example.com');
+        await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
+    });
+
+    it('waits for a Paid payer who is away, but for nobody once the game is over', async () => {
         docs.set('games/g1', shared());
         docs.set('users/bo@example.com', {tier: 'paid', balance: 3});
         docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 700_000}, state: 'away'}}});
@@ -121,8 +149,8 @@ describe('assertTableCanPay', () => {
         docs.set('gamePresence/g1', {s: {u2: {at: {toMillis: () => NOW - 700_000}, state: 'away'}}});
         const blocked = await assertTableCanPay('g1', 'host@example.com', NOW).catch(e => e);
         expect(blocked.message).toContain('have been away');
-        expect(mockGuard).not.toHaveBeenCalled();
 
+        mockGuard.mockClear();
         game.seats.u2.payer = false;
         await expect(assertTableCanPay('g1', 'host@example.com', NOW)).resolves.toBeUndefined();
         expect(mockGuard.mock.calls.map(c => c[0])).toEqual(['host@example.com']);

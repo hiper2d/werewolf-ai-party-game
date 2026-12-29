@@ -35,7 +35,7 @@ describe('who pays', () => {
         g.seats.u2.payer = false;
         g.bots[1].isAlive = false;
         expect(payersOf(g).map(p => p.character)).toEqual(['Ann']);
-        expect(billOf(g)).toEqual({payers: ['Ann'], off: ['Bo'], covered: [], paid: false});
+        expect(billOf(g)).toEqual({payers: ['Ann'], off: ['Bo'], spent: []});
     });
 
     it('keeps the host on the bill dead or unchecked, and follows a takeover', () => {
@@ -46,32 +46,22 @@ describe('who pays', () => {
         expect(payersOf(taken).map(p => p.character)).toEqual(['Cy', 'Bo']);
     });
 
-    it('lets a Paid player cover the table: the Paid ones pay, everybody on Free plays free', () => {
-        // A Paid friend at a Free host's table is the sponsor; the host pays nothing.
-        const g = game();
-        g.seats.u2.paid = true;
-        expect(payersOf(g).map(p => p.character)).toEqual(['Bo']);
-        expect(billOf(g)).toEqual({payers: ['Bo'], off: [], covered: ['Ann', 'Cy'], paid: true});
-        // Two Paid players split it, the host first when the host is one of them.
-        g.seats.u1.paid = true;
-        expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Bo']);
-        expect(billOf(g).covered).toEqual(['Cy']);
-    });
-
-    it('goes back to everybody on Free when the Paid player is taken off the bill or dies', () => {
-        const g = game();
-        g.seats.u2.paid = true;
-        g.seats.u2.payer = false;
-        expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Cy']);
-        expect(billOf(g)).toEqual({payers: ['Ann', 'Cy'], off: ['Bo'], covered: [], paid: false});
-        g.seats.u2.payer = true;
-        g.bots[0].isAlive = false;
-        expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Cy']);
+    it('lets whoever has nothing left play on while the others split the cost', () => {
+        const g = game({humanPlayerIsAlive: false});
+        g.seats.u1.spent = true;
+        expect(payersOf(g).map(p => p.character)).toEqual(['Bo', 'Cy']);
+        g.seats.u2.spent = true;
+        expect(payersOf(g).map(p => p.character)).toEqual(['Cy']);
+        expect(billOf(g)).toEqual({payers: ['Cy'], off: [], spent: ['Ann', 'Bo']});
+        // Nobody has anything left: the page says so, and money already spent is still recorded.
+        g.seats.u3.spent = true;
+        expect(payersOf(g).map(p => p.character)).toEqual(['Ann', 'Bo', 'Cy']);
+        expect(billOf(g).payers).toEqual([]);
     });
 
     it('tells a joiner what joining costs, by their own tier', () => {
-        expect(joinCostLine(true)).toContain('you pay all of it');
-        expect(joinCostLine(false)).toContain('you play free');
+        expect(joinCostLine(true)).toContain('your balance');
+        expect(joinCostLine(false)).toContain('your daily free play');
     });
 
     it('splits only what the table does', () => {
@@ -112,14 +102,13 @@ describe('a payer who is away', () => {
     });
 
     it('has a message every seat may read', () => {
-        expect(isBillBlockError(billBlockMessage('Bo', 'away'))).toBe(true);
-        expect(isBillBlockError(billBlockMessage('Bo', 'funds'))).toBe(true);
+        expect(isBillBlockError(billBlockMessage('Bo'))).toBe(true);
         expect(isBillBlockError('The game has stopped on an error. The host can retry.')).toBe(false);
     });
 
     it('gives the name back for the host\'s button', () => {
-        expect(billBlockCharacter(billBlockMessage('Лоэн', 'away'))).toBe('Лоэн');
-        expect(billBlockCharacter(`Router failed: ${billBlockMessage('Bo', 'funds')}`)).toBe('Bo');
+        expect(billBlockCharacter(billBlockMessage('Лоэн'))).toBe('Лоэн');
+        expect(billBlockCharacter(`Router failed: ${billBlockMessage('Bo')}`)).toBe('Bo');
         expect(billBlockCharacter('Some other error')).toBeNull();
         expect(billBlockCharacter(undefined)).toBeNull();
     });

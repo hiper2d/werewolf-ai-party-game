@@ -147,6 +147,11 @@ export default async function UserProfilePage({ searchParams }: PageProps) {
     };
     const dayMeter = meter(daySpent, limits.dailySpendUSD);
     const monthMeter = meter(monthSpent, limits.monthlySpendUSD);
+    // The day's free play reads like a balance: full every midnight UTC, going down with
+    // play. Near the end of a month's allowance the month is what is left, not the day.
+    const leftToday = Math.min(dayMeter.remaining, monthMeter.remaining);
+    const monthIsShort = monthMeter.remaining < dayMeter.remaining;
+    const leftLow = leftToday < limits.dailySpendUSD * 0.2;
 
     const provider = detectProvider(session.user?.image);
     const initials = initialsFrom(session.user?.name);
@@ -311,13 +316,15 @@ export default async function UserProfilePage({ searchParams }: PageProps) {
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         <div className={statCard}>
-                            <div className={statLabel}><span>AI today</span><span className={dayMeter.warn ? miniBadgeWarn : miniBadgeNeutral}>{formatCurrency(dayMeter.remaining)} left</span></div>
-                            <div className={statValue}>{formatCurrency(daySpent)}<span className={statUnit}>of {formatLimitUSD(limits.dailySpendUSD)} today</span></div>
+                            <div className={statLabel}><span>Free play today</span><span className={leftLow ? miniBadgeWarn : miniBadgeGood}>{leftToday <= 0 ? 'Used up' : leftLow ? 'Running low' : 'No charge'}</span></div>
+                            <div className={statValue}>{formatCurrency(leftToday)}<span className={statUnit}>left of {formatLimitUSD(limits.dailySpendUSD)}</span></div>
                             <div className="h-[7px] rounded-full bg-[var(--bg-3)] overflow-hidden border border-[var(--line-1)]">
-                                <div className={`h-full rounded-full ${dayMeter.warn ? 'bg-[var(--warn-fg)]' : 'bg-[var(--accent)]'}`} style={{ width: `${dayMeter.pct}%` }} />
+                                <div className={`h-full rounded-full ${leftLow ? 'bg-[var(--warn-fg)]' : 'bg-[var(--accent)]'}`} style={{ width: `${limits.dailySpendUSD > 0 ? Math.min(100, (leftToday / limits.dailySpendUSD) * 100) : 0}%` }} />
                             </div>
                             <div className={statSub}>
-                                Resets at <b><LocalTime at={dayResetsAt ?? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)} /></b> (midnight UTC).
+                                {monthIsShort
+                                    ? <>This is all that is left of this month&apos;s {formatLimitUSD(limits.monthlySpendUSD)}. It is full again on <b>the 1st</b>.</>
+                                    : <>Back to <b>{formatLimitUSD(limits.dailySpendUSD)}</b> every day at <b><LocalTime at={dayResetsAt ?? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)} /></b> (midnight UTC).</>}
                             </div>
                             <div className={statSub}>Games today <b>{gamesToday} / {gamesPerDay}</b> · {gamesLeft} left</div>
                         </div>

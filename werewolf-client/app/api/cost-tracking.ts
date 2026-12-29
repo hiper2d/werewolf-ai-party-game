@@ -213,14 +213,26 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
         // is divided equally among the game's payers (app/utils/bill.ts), whoever's request
         // caused it. Each payer is charged at their own account's terms.
         const payers = shouldCharge && game && !input.personal && isTableSpend(input.kind) ? payersOf(game) : [];
-        const shares = splitShares(costUSD, payers.length);
-        const charges: {email: string; costUSD: number; ref: FirebaseFirestore.DocumentReference}[] = !shouldCharge ? []
+        const candidates: {email: string; costUSD: number; ref: FirebaseFirestore.DocumentReference}[] = !shouldCharge ? []
             : payers.length > 0
-                ? payers.map((payer, index) => ({email: payer.email, costUSD: shares[index], ref: db!.collection('users').doc(payer.email)}))
+                ? payers.map(payer => ({email: payer.email, costUSD, ref: db!.collection('users').doc(payer.email)}))
                 : [{email: input.userEmail!, costUSD, ref: userRef!}];
-        const userSnaps = await Promise.all(charges.map(charge => transaction.get(charge.ref)));
+        const candidateSnaps = await Promise.all(candidates.map(charge => transaction.get(charge.ref)));
         const tierOf = (snap: FirebaseFirestore.DocumentSnapshot | undefined): UserTier =>
             snap?.data()?.tier === USER_TIERS.PAID ? USER_TIERS.PAID : USER_TIERS.FREE;
+        // A Paid payer whose balance is above zero but short of their share drops out here and
+        // the others cover it. When it is short for everybody, the check below refuses.
+        let paying = candidates.map((_, index) => index);
+        for (;;) {
+            const share = splitShares(costUSD, paying.length)[0];
+            const able = paying.filter(index => tierOf(candidateSnaps[index]) !== USER_TIERS.PAID
+                || (Number(candidateSnaps[index].data()?.balance) || 0) >= round6(share * (1 + PAID_TIER_MARKUP)));
+            if (able.length === paying.length || able.length === 0) break;
+            paying = able;
+        }
+        const shares = splitShares(costUSD, paying.length);
+        const charges = paying.map((candidate, index) => ({...candidates[candidate], costUSD: shares[index]}));
+        const userSnaps = paying.map(candidate => candidateSnaps[candidate]);
         const isFree = (index: number) => tierOf(userSnaps[index]) !== USER_TIERS.PAID;
         const freeCostUSD = round6(charges.reduce((sum, charge, index) => sum + (isFree(index) ? charge.costUSD : 0), 0));
 
@@ -346,10 +358,10 @@ export async function recordSpend(input: RecordSpendInput, timestamp: number = D
         const statDoc = buildRequestStatDoc(input, game, billedTier, usage, timestamp);
         if (statDoc) {
             // A split bill: the row names the first payer (the host) and carries every share.
-            if (split.length > 1) {
-                statDoc.userId = split[0].userId;
-                statDoc.split = split;
-            }
+            // One payer for the whole table (the others have run out) is named
+            // too, not the account whose request it was.
+            if (payers.length > 0) statDoc.userId = split[0].userId;
+            if (split.length > 1) statDoc.split = split;
             transaction.set(statRef, statDoc);
         } else {
             // The money still commits; a row that can't be attributed is a reporting gap,

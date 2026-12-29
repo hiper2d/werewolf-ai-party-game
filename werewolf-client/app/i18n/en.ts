@@ -268,7 +268,7 @@ const RULES_TEXT = {
     rules_different: 'What is different.',
     rules_different_text: 'Everybody can write while the bots are talking, one message every five seconds. Nobody learns another player\'s role. Rewinds and night replays are for solo games only. A player who is eliminated watches the rest of the game; a player who leaves is replaced by a bot.',
     rules_pays: 'Who pays.',
-    rules_pays_text: 'A player on Paid pays for the game\'s AI, and everybody on Free plays free: they are marked with a coin as the table\'s sponsor. Several Paid players split the cost equally. When nobody at the table is on Paid, the cost is split equally between everybody, each from their own free play. Click the crown or the coin to see who shares the cost; the host can take a player off the bill.',
+    rules_pays_text: 'The cost of the game\'s AI is split equally between the players, each from their own daily free play, or from their balance on Paid. A player who runs out plays on, and the others cover the cost. The game stops only when nobody has anything left. Click the crown to see who shares the cost; the host can take a player off the bill.',
     rules_waits: 'When the game waits.',
     rules_waits_text: 'A player who pays and has been away for ten minutes, or has run out of balance or free play, pauses the game until they come back, add funds, or the host takes them off the bill.',
     rules_models: 'Models.',

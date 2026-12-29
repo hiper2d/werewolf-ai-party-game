@@ -715,12 +715,11 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
         } catch { /* no storage: he may say it again on the next visit */ }
         setSpendWarning(warning);
     }, [game.freeSpend, game.gameStateProcessQueue.length, isProcessing, spendLimitNotice, spendWarning]);
-    // The Host tells a player where they stand on the bill of a shared game (HostBillNotice,
-    // app/utils/bill-notice.ts): the host that they can change the split, a joined Paid
-    // player that they are the sponsor. Once per kind per browser. In development
-    // `?hint=host-paid | host-free | sponsor` on any game shows one, to read the wording.
+    // The Host tells the host of a shared game how the bill works (HostBillNotice,
+    // app/utils/bill-notice.ts). Once per browser. In development `?hint=host` on any game
+    // shows it, to read the wording.
     const [billNoticeShown, setBillNoticeShown] = useState<BillNotice | null>(null);
-    const billNoticeKind = billNoticeFor(game.table, game.humanPlayerName)?.kind ?? null;
+    const billNoticeKind = billNoticeFor(game.table)?.kind ?? null;
     useEffect(() => {
         if (billNoticeShown) return;
         const asked = process.env.NODE_ENV !== 'production' ? new URLSearchParams(window.location.search).get('hint') : null;
@@ -2615,25 +2614,25 @@ export default function GameChat({ gameId, game, runGameAction, onGameStateChang
                             </div>
                         );
                     }
-                    // The host's screen, a payer holds the game up: no model failed, so the
-                    // way on is taking them off the bill, or Retry once they are back.
+                    // The host's screen, the bill holds the game up: no model failed. An away
+                    // payer can be taken off the bill, or Retry once they are back; when nobody
+                    // has anything left, Retry after the reset or a top-up.
                     const waitingFor = billBlockCharacter(game.errorState.error);
-                    if (waitingFor) {
-                        const hostIsShort = waitingFor === game.table?.hostCharacter;
+                    if (isBillBlockError(game.errorState.error)) {
                         return (
                             <div role="status" className="mx-2 my-2 p-3 rounded-[var(--radius-lg)] border bg-[var(--warn-soft)] border-[var(--warn-line)]">
                                 <div className="flex flex-wrap items-start gap-3">
                                     <div className="flex-1 min-w-[200px]">
                                         <div className="text-[13px] font-medium text-[var(--fg-0)]">The game is paused</div>
                                         <div className="text-[12px] mt-1 text-[var(--fg-1)] break-words">
-                                            {hostIsShort
-                                                ? 'You have no free play or balance left. Add funds on your profile page, then press Retry.'
-                                                : `${game.errorState.error} Taken off the bill, ${waitingFor} still plays, and the others cover their share.`}
+                                            {waitingFor
+                                                ? `${game.errorState.error} Taken off the bill, ${waitingFor} still plays, and the others cover their share.`
+                                                : `${game.errorState.error} Then press Retry.`}
                                         </div>
                                         {billError && <div role="alert" className="text-[12px] mt-1 text-[var(--danger)]">{billError}</div>}
                                     </div>
                                     <div className="flex flex-wrap gap-1.5">
-                                        {!hostIsShort && (
+                                        {waitingFor && (
                                             <button
                                                 onClick={() => handleContinueWithout(waitingFor)}
                                                 disabled={billBusy}

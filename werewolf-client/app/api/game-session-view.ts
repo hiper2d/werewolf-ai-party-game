@@ -1,3 +1,4 @@
+import {isSharedGame} from '@/app/utils/cast';
 import {createHmac, randomBytes} from 'crypto';
 import {auth} from '@/auth';
 import {Game, GameActionResponse, GameMessage, USER_TIERS} from '@/app/api/game-models';
@@ -104,11 +105,12 @@ function sealNightPosition(position: string): string {
 /**
  * The asking account's free spend when it is past the warning share (the Host says it once,
  * app/utils/host-spend-notice.ts). One read of the user doc, only in a game created on the
- * Free tier (a Paid game cannot be played on a free account); a guest has its own trial
+ * Free tier (a Paid game cannot be played on a free account). Not in a shared game: there
+ * the others cover a player who runs out, so "the game waits" would be wrong. A guest has its own trial
  * caps and is left out, and so is the one-time credits mode. Never fails the answer.
  */
 async function freeSpendWarning(game: Game, email: string | null | undefined): Promise<FreeSpendWarning | null> {
-    if (!db || !email || isGuestEmail(email) || game.createdWithTier === USER_TIERS.PAID) return null;
+    if (!db || !email || isGuestEmail(email) || game.createdWithTier === USER_TIERS.PAID || isSharedGame(game)) return null;
     try {
         const [userDoc, limits] = await Promise.all([db.collection('users').doc(email).get(), getFreeTierLimits()]);
         const user = userDoc.data();

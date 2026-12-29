@@ -352,8 +352,26 @@ describe('cost-tracking', () => {
                 split: [{ userId: 'host@example.com', costUSD: 0.2, tier: 'free' }, { userId: 'bo@example.com', costUSD: 0.2, tier: 'paid' }],
             });
 
-            // a payer without the money: nothing is written for anybody
+            // one payer for the whole table is the one the row names: a host out of free play
+            (sharedGame.seats.u1 as any).spent = true;
+            docs['users/bo'] = { tier: 'free' };
+            setup.txn.update.mockClear();
+            setup.txn.set.mockClear();
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'host@example.com');
+            expect(written(refs['bo@example.com']).dailySpend).toMatchObject({ buckets: { free: 0.4 } });
+            expect(written(refs['host@example.com'])).toBeUndefined();
+            expect(statWrite(setup.txn, setup.statRef)).toMatchObject({ userId: 'bo@example.com', costUSD: 0.4 });
+            delete (sharedGame.seats.u1 as any).spent;
+
+            // a Paid payer short of their share drops out, and the others cover it
             docs['users/bo'] = { tier: 'paid', balance: 0.01 };
+            setup.txn.update.mockClear();
+            await recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'host@example.com');
+            expect(written(refs['bo@example.com'])).toBeUndefined();
+            expect(written(refs['host@example.com']).dailySpend).toMatchObject({ buckets: { free: 0.4 } });
+
+            // nobody has the money: nothing is written for anybody
+            docs['users/host'] = { tier: 'paid', balance: 0.01 };
             setup.txn.update.mockClear();
             await expect(recordGameMasterTokenUsage(gameId, { inputTokens: 1, outputTokens: 1, costUSD: 0.4 }, 'host@example.com')).rejects.toThrow(/Insufficient balance/);
             expect(setup.txn.update).not.toHaveBeenCalled();

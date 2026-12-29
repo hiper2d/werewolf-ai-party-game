@@ -406,6 +406,12 @@ describe('assertFreeSpendWithinLimit', () => {
         expect(set).toHaveBeenCalledWith({ dailySpend: dayLedger(5, { limitHits: 3 }) }, { merge: true });
     });
 
+    it('only asks when quiet: the same refusal, with no hit counted', async () => {
+        const { set } = setupDoc({ tier: 'free', dailySpend: dayLedger(5, { limitHits: 2 }) });
+        await expect(assertFreeSpendWithinLimit(userId, JUNE_2026, { quiet: true })).rejects.toBeInstanceOf(FreeSpendLimitError);
+        expect(set).not.toHaveBeenCalled();
+    });
+
     it('refuses at the monthly cap even when today is under the daily cap', async () => {
         const { set } = setupDoc({
             tier: 'free',

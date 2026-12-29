@@ -3,28 +3,42 @@ import type {Game} from '@/app/api/game-models';
 import {USER_TIERS} from '@/app/api/game-models';
 import {GAME_PRESENCE_COLLECTION} from '@/app/api/game-live';
 import {assertFreeSpendWithinLimit} from '@/app/api/user-actions';
-import {awayPayer, billBlockMessage, billSeatsOf, sponsorsAmong, waitsForPayers} from '@/app/utils/bill';
+import {awayPayer, billBlockMessage, billSeatsOf, TABLE_OUT_MESSAGE, waitsForPayers} from '@/app/utils/bill';
 import {presenceFromStored} from '@/app/games/[id]/presence';
 import type {PresenceDoc} from '@/app/games/[id]/presence';
 import {isFreeSpendLimitError} from '@/app/api/errors';
+import type {FreeSpendLimitError} from '@/app/api/errors';
 import {logger} from '@/app/utils/logger';
 
 /**
  * THE CHECK BEFORE THE TABLE SPENDS (app/utils/bill.ts). NOT a 'use server' file.
  *
  * In a solo game it is the one account's own guard, exactly as before. In a shared game the
- * cost of what the table does is split among the payers (the Paid accounts on the bill when
- * there is one, else everybody on it), so before a model is asked EVERY payer must be at
- * the table and able to pay their share. The tier of every account on the bill is read
- * here, and a seat whose stored `paid` no longer matches is rewritten, so the money and the
- * page follow a top-up or a switch back to Free within one turn:
+ * cost of what the table does is split equally among everybody on the bill, so before a
+ * model is asked every account on it is looked at:
+ *   - one with nothing left (a Free account past its own limits, a Paid one with no balance)
+ *     is marked `spent` on its seat, which `payersOf` reads when the money moves, and the
+ *     others pay; looked at again before every ask, so a reset or a top-up brings it back;
+ *   - when nobody has anything left the game stops (`TABLE_OUT_MESSAGE`, for every seat);
  *   - a payer away from their screen too long holds the game up (nobody pays for a game
- *     they are not at), except once the game is over;
- *   - a Free payer must be inside their own daily and monthly limits, a Paid payer must
- *     have a balance.
- * The host's own refusal is thrown as it is (their screen shows the usual popup). Another
- * payer's becomes a line that names the character, which every seat may read.
+ *     they are not at), except once the game is over.
  */
+
+type FirestoreUser = FirebaseFirestore.DocumentData | undefined;
+
+/** Why this account cannot pay now, or null when it can. Quiet: nobody is turned away by the question. */
+async function refusalFor(email: string, user: FirestoreUser, now: number): Promise<Error | null> {
+    if (user?.tier === USER_TIERS.PAID) {
+        return (Number(user.balance) || 0) > 0 ? null : new Error('Insufficient balance');
+    }
+    try {
+        await assertFreeSpendWithinLimit(email, now, {quiet: true});
+        return null;
+    } catch (error: any) {
+        if (!isFreeSpendLimitError(error?.message)) throw error;
+        return error;
+    }
+}
 
 /** A game known to be solo is not read again for this long (the check runs before every ask). */
 const SOLO_CACHE_MS = 20_000;
@@ -43,17 +57,25 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
         return assertFreeSpendWithinLimit(callerEmail);
     }
 
-    const users = await Promise.all(onBill.map(async seat => (await db!.collection('users').doc(seat.email).get()).data()));
-    const seats = onBill.map((seat, index) => ({...seat, paid: users[index]?.tier === USER_TIERS.PAID, user: users[index]}));
-    const changed = seats.filter((seat, index) => seat.paid !== onBill[index].paid);
+    const refusals = await Promise.all(onBill.map(async seat =>
+        refusalFor(seat.email, (await db!.collection('users').doc(seat.email).get()).data(), now)));
+    const changed = onBill.filter((seat, index) => seat.spent !== (refusals[index] !== null));
     if (changed.length > 0) {
-        try {
-            await db.collection('games').doc(gameId).update(Object.fromEntries(changed.map(seat => [`seats.${seat.uid}.paid`, seat.paid])));
-        } catch (error: any) {
-            logger.warn(`assertTableCanPay: seat tiers not saved: ${error?.message ?? error}`, {gameId});
+        // Not best effort: the money is charged by what the game says, so a turn whose payers
+        // could not be written down is not asked.
+        await db.collection('games').doc(gameId).update(Object.fromEntries(changed.map(seat => [`seats.${seat.uid}.spent`, !seat.spent])));
+        for (const seat of changed) {
+            logger.info(`Bill: ${seat.character} ${seat.spent ? 'pays again' : 'has nothing left, the others pay'} in ${gameId}`, {gameId, character: seat.character, spent: !seat.spent});
         }
     }
-    const payers = sponsorsAmong(seats);
+    const payers = onBill.filter((_, index) => refusals[index] === null);
+
+    if (payers.length === 0) {
+        // The platform's shared daily pool is empty: that stops everybody, in its own words.
+        const pool = refusals.find(error => (error as FreeSpendLimitError | null)?.scope === 'global');
+        logger.warn('TABLE_BILL_OUT: nobody on the bill can pay', {gameId, players: onBill.length, pool: !!pool});
+        throw pool ?? new Error(TABLE_OUT_MESSAGE);
+    }
 
     if (waitsForPayers(game!) && payers.some(payer => !payer.host)) {
         let presence: PresenceDoc | null = null;
@@ -66,48 +88,8 @@ export async function assertTableCanPay(gameId: string | undefined, callerEmail:
         const away = presence ? awayPayer(payers, presence, now) : undefined;
         if (away) {
             logger.warn(`TABLE_BILL_WAITING: ${away.character} is away`, {gameId, reason: 'away', character: away.character});
-            throw new Error(billBlockMessage(away.character, 'away'));
+            throw new Error(billBlockMessage(away.character));
         }
-    }
-
-    for (const payer of payers) {
-        const own = payer.email.trim().toLowerCase() === callerEmail.trim().toLowerCase();
-        try {
-            const user = payer.user;
-            if (payer.paid) {
-                // The paid guard is the charge itself; here only the empty balance is caught.
-                if (!((Number(user?.balance) || 0) > 0)) throw new Error('Insufficient balance');
-                continue;
-            }
-            await assertFreeSpendWithinLimit(payer.email);
-        } catch (error: any) {
-            if (own) throw error;
-            const funds = isFreeSpendLimitError(error?.message) || /insufficient balance/i.test(error?.message ?? '');
-            if (!funds) throw error;
-            logger.warn(`TABLE_BILL_WAITING: ${payer.character} cannot pay`, {gameId, reason: 'funds', character: payer.character, userEmail: payer.email});
-            throw new Error(billBlockMessage(payer.character, 'funds'));
-        }
-    }
-}
-
-/**
- * Writes every seat's `paid` from its account, right after the seats change (a join, a game
- * created with friends in it), so the first view of the bill is already right. Best effort:
- * the check above corrects it before the first model is asked anyway.
- */
-export async function syncSeatTiers(gameId: string): Promise<void> {
-    if (!db) return;
-    try {
-        const ref = db.collection('games').doc(gameId);
-        const seats = ((await ref.get()).data()?.seats ?? {}) as NonNullable<Game['seats']>;
-        const update: Record<string, boolean> = {};
-        await Promise.all(Object.entries(seats).map(async ([uid, seat]) => {
-            const paid = (await db!.collection('users').doc(seat.email).get()).data()?.tier === USER_TIERS.PAID;
-            if (paid !== (seat.paid === true)) update[`seats.${uid}.paid`] = paid;
-        }));
-        if (Object.keys(update).length > 0) await ref.update(update);
-    } catch (error: any) {
-        logger.warn(`syncSeatTiers: not saved: ${error?.message ?? error}`, {gameId});
     }
 }
 

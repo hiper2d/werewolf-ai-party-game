@@ -254,8 +254,10 @@ export async function addBalance(userId: string, amountUSD: number): Promise<voi
  * recorded (recordSpend never refuses money that was spent).
  *
  * A refusal bumps `dailySpend.limitHits`: the only record that a user was turned away.
+ * `quiet` only asks (app/api/table-bill.ts: may somebody else pay instead?): it throws the
+ * same error, but nobody was turned away yet, so nothing is counted or logged.
  */
-export async function assertFreeSpendWithinLimit(userId: string, timestamp: number = Date.now()): Promise<void> {
+export async function assertFreeSpendWithinLimit(userId: string, timestamp: number = Date.now(), {quiet = false}: {quiet?: boolean} = {}): Promise<void> {
     if (!db) {
         throw new Error('Firestore is not initialized');
     }
@@ -351,6 +353,9 @@ export async function assertFreeSpendWithinLimit(userId: string, timestamp: numb
 
     if (!refused) {
         return;
+    }
+    if (quiet) {
+        throw new FreeSpendLimitError(refused, scope);
     }
     // Count the refusal on today's ledger (rolling it to today first if it is stale).
     // Best effort: a failed counter write must not turn a refusal into a different error.

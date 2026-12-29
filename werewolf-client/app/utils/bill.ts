@@ -17,22 +17,22 @@ import {PRESENCE_STALE_MS} from "@/app/games/[id]/presence";
  * preview stay the owner's.
  *
  * WHO IS ON THE BILL (`billSeatsOf`): a seat whose `payer` is checked (everybody is on
- * joining; the host unchecks in the "who splits the bill" list) and whose character is
+ * joining; the host unchecks in the "who shares the cost" list) and whose character is
  * alive: the dead watch and do not pay. THE HOST IS THE EXCEPTION: always on it, alive or
  * dead, checked or not, so there is always one.
  *
- * WHO PAYS (`payersOf`, Alex's rule of 2026-12-15): A PAID PLAYER COVERS THE TABLE. While
- * at least one account on the bill is Paid, the Paid ones pay, split equally between them,
- * and everybody on Free plays free, the host included. Only when nobody on the bill is
- * Paid do the Free players pay, split equally, each against their own daily and monthly
- * limits. So a Paid friend who joins a Free host's game becomes its sponsor: both join
- * pages and the bill dialog say so. A seat's `paid` is what the table's check last read
- * from the account (`assertTableCanPay` rewrites it when a tier changes).
+ * WHO PAYS (`payersOf`, Alex's rule of 2026-12-28): EVERYBODY ON THE BILL, IN EQUAL PARTS,
+ * Paid or Free, each from their own balance or free play. Somebody with nothing left
+ * (`spent` on their seat) drops off and plays on; the others split the whole cost. The game
+ * stops only when nobody has anything left. The table's check (`assertTableCanPay`) looks at
+ * every account before every ask, so a player is back on the bill after the reset or a
+ * top-up. Before that a Paid player covered the table and the Free ones played free
+ * (2026-12-15), and an empty pocket stopped the game.
  *
- * WHO HOLDS THE GAME UP: a payer who cannot pay (`assertTableCanPay`), and a payer who has
- * been away from their screen for `PAYER_AWAY_AFTER_MS`: nobody is charged for a game they
- * are not at. The host takes them off the bill, or they come back. Once the game is over
- * nobody is waited for (`waitsForPayers`): the after-game chat goes on without them.
+ * WHO HOLDS THE GAME UP: only a payer who has been away from their screen for
+ * `PAYER_AWAY_AFTER_MS`: nobody is charged for a game they are not at. The host takes them
+ * off the bill, or they come back. Once the game is over nobody is waited for
+ * (`waitsForPayers`): the after-game chat goes on without them.
  */
 
 type Billed = Pick<Game, 'ownerEmail' | 'humanPlayerName' | 'humanPlayerRole' | 'humanPlayerIsAlive' | 'bots' | 'seats'> & Pick<Partial<Game>, 'hostEmail'>;
@@ -43,7 +43,8 @@ export interface Payer {
     character: string;
     host: boolean;
     joinedAt: number;
-    paid: boolean;
+    /** Nothing left on the account, as last found by the table's check: the others pay. */
+    spent: boolean;
 }
 
 const sameAccount = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -53,7 +54,7 @@ export function isTableSpend(kind: string): boolean {
     return kind === 'bot' || kind === 'gm' || kind === 'router';
 }
 
-/** The seats on the bill before the Paid rule, the host first. Empty for a solo game: its one account pays as it always has. */
+/** The seats on the bill, with money left or not, the host first. Empty for a solo game: its one account pays as it always has. */
 export function billSeatsOf(game: Billed): Payer[] {
     if (!game.seats || !isSharedGame(game)) return [];
     const hostEmail = hostEmailOf(game);
@@ -61,44 +62,42 @@ export function billSeatsOf(game: Billed): Payer[] {
     for (const [uid, seat] of Object.entries(game.seats)) {
         const host = sameAccount(seat.email, hostEmail);
         if (!host && (seat.payer === false || !isPlayerAlive(game, seat.character))) continue;
-        payers.push({uid, email: seat.email, character: seat.character, host, joinedAt: seat.joinedAt || 0, paid: seat.paid === true});
+        payers.push({uid, email: seat.email, character: seat.character, host, joinedAt: seat.joinedAt || 0, spent: seat.spent === true});
     }
     return payers.sort((a, b) => Number(b.host) - Number(a.host) || a.joinedAt - b.joinedAt || a.character.localeCompare(b.character));
 }
 
-/** A Paid player covers the table: the Paid seats when there is one, else every seat on the bill. */
-export function sponsorsAmong<T extends {paid: boolean}>(seats: T[]): T[] {
-    const paid = seats.filter(seat => seat.paid);
-    return paid.length > 0 ? paid : seats;
-}
-
-/** Who pays for what the table does, the host first when the host pays. Empty for a solo game. */
+/**
+ * Who pays for what the table does, in equal parts, the host first. Empty for a solo game.
+ * With nobody left who can pay it is everybody again: money already spent is always recorded.
+ */
 export function payersOf(game: Billed): Payer[] {
-    return sponsorsAmong(billSeatsOf(game));
+    const seats = billSeatsOf(game);
+    const able = seats.filter(seat => !seat.spent);
+    return able.length > 0 ? able : seats;
 }
 
 /**
- * For the page: the characters who pay, those who play free because a Paid player pays
- * (`covered`), the living ones the host took off the bill (`off`), and whether those who
- * pay are on Paid (`paid`: false means a split between Free players).
+ * For the page: the characters who pay, those on the bill with nothing left who play on
+ * while the others pay (`spent`), and the living ones the host took off the bill (`off`).
  */
-export function billOf(game: Billed): {payers: string[]; off: string[]; covered: string[]; paid: boolean} {
-    const onBill = billSeatsOf(game).map(seat => seat.character);
-    const paying = payersOf(game);
-    const payers = paying.map(payer => payer.character);
-    const covered = onBill.filter(name => !payers.includes(name)).sort();
+export function billOf(game: Billed): {payers: string[]; off: string[]; spent: string[]} {
+    const onBill = billSeatsOf(game);
+    const names = onBill.map(seat => seat.character);
     const off = Object.values(game.seats ?? {})
-        .filter(seat => !onBill.includes(seat.character) && isPlayerAlive(game, seat.character))
+        .filter(seat => !names.includes(seat.character) && isPlayerAlive(game, seat.character))
         .map(seat => seat.character)
         .sort();
-    return {payers, off, covered, paid: paying.some(payer => payer.paid)};
+    return {
+        payers: onBill.filter(seat => !seat.spent).map(seat => seat.character),
+        off,
+        spent: onBill.filter(seat => seat.spent).map(seat => seat.character),
+    };
 }
 
 /** What a join page tells the person about the cost, by their own tier. */
 export function joinCostLine(paid: boolean): string {
-    return paid
-        ? 'Your account is on Paid, so you will help pay for this table. What the bots and the Game Master cost is paid by the Paid players, split equally between them; if you are the only one, you pay all of it from your balance. Players on Free play free while a Paid player is at the table. The host can take you off the bill.'
-        : 'While a Paid player is at the table, they pay for the game\'s AI and you play free. If everybody is on Free, the cost is split equally between the players and your share comes from your own free play.';
+    return `The cost of the game's AI is split equally between the players. Your share comes from ${paid ? 'your balance' : 'your daily free play'}. A player who runs out plays on, and the others cover the cost. The host can take you off the bill.`;
 }
 
 /** `costUSD` in `count` equal parts of six decimals; the first part (the host's) takes what rounding leaves. */
@@ -138,27 +137,26 @@ export function waitsForPayers(game: Pick<Game, 'gameState'>): boolean {
     return game.gameState !== GAME_STATES.GAME_OVER && game.gameState !== GAME_STATES.AFTER_GAME_DISCUSSION;
 }
 
-export type BillBlockReason = 'away' | 'funds';
-
 const BLOCK_PREFIX = 'The game is waiting for';
 
 /**
- * What everybody at the table reads when a payer holds the game up. It names a character,
- * never an account, so it goes to every seat (`viewGameAs` lets it through).
+ * What everybody at the table reads when an away payer holds the game up. It names a
+ * character, never an account, so it goes to every seat (`viewGameAs` lets it through).
  */
-export function billBlockMessage(character: string, reason: BillBlockReason): string {
-    return reason === 'away'
-        ? `${BLOCK_PREFIX} ${character}: they share the bill and have been away from the game. It goes on when they come back, or when the host takes them off the bill.`
-        : `${BLOCK_PREFIX} ${character}: they share the bill and have no free play or balance left. It goes on when they add funds, or when the host takes them off the bill.`;
+export function billBlockMessage(character: string): string {
+    return `${BLOCK_PREFIX} ${character}: they share the bill and have been away from the game. It goes on when they come back, or when the host takes them off the bill.`;
 }
 
+/** The stop when nobody on the bill has anything left; every seat reads it. */
+export const TABLE_OUT_MESSAGE = 'Nobody at the table has free play or balance left. The game is saved: it goes on after midnight UTC, when the daily free play is back, or as soon as one player adds funds.';
+
 export function isBillBlockError(text: string | undefined | null): boolean {
-    return !!text && text.includes(BLOCK_PREFIX) && text.includes('share the bill');
+    return !!text && ((text.includes(BLOCK_PREFIX) && text.includes('share the bill')) || text.includes(TABLE_OUT_MESSAGE));
 }
 
 /** The character a bill stop is waiting for, for the host's "Continue without" button; null for any other error. */
 export function billBlockCharacter(text: string | undefined | null): string | null {
-    if (!isBillBlockError(text)) return null;
+    if (!isBillBlockError(text) || !text!.includes(BLOCK_PREFIX)) return null;
     return text!.slice(text!.indexOf(BLOCK_PREFIX) + BLOCK_PREFIX.length).split(': they share the bill')[0].trim() || null;
 }
 
