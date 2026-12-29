@@ -13,6 +13,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
     {
+        id: "equal-split-with-friends", date: "Dec 2026", tags: ["Community"],
+        title: "Playing with friends: the cost is now split equally",
+        body: (<>When you play with friends, the cost of the game&apos;s AI is now <strong>split equally</strong>{" "}
+            between the players. On Free, your share comes from your $3 of daily free play. On Paid, it comes from
+            your balance.
+            <br/><br/>
+            If someone runs out, <strong>they keep playing</strong> and the others cover the cost. Before, one player
+            running out could stop the game for everybody. Now it stops only when nobody has anything left, or when a
+            player who shares the cost has been away for more than ten minutes.
+            <br/><br/>
+            Your profile now shows how much free play you have <strong>left today</strong>. It goes back to $3 every
+            day at midnight UTC, up to $12 a month.
+            <br/><br/>
+            This replaces the old rule where a Paid player covered the whole table.</>),
+        media: null,
+        links: [{label: "Create a game", href: "/games"}, {label: "Read the rules", href: "/rules"}],
+    },
+    {
         id: "kimi-k3-2-flash", date: "Dec 2026", tags: ["Models"],
         title: "Kimi K3.2 Flash joins the game, and Free gets four bigger models to try",
         body: (<>Moonshot&apos;s <strong>Kimi K3.2 Flash</strong> is now in the model picker, next to Kimi K3.1 Pro.
