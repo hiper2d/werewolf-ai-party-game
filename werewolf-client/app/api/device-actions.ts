@@ -6,6 +6,7 @@ import {FieldValue} from "firebase-admin/firestore";
 import {db} from "@/firebase/server";
 import {appendCapped, appendSighting, canonicalDeviceId, deviceRecordExpiry, pickLinkedDevice} from "@/app/utils/device-utils";
 import {logger} from "@/app/utils/logger";
+import {readClientIp} from "@/app/utils/client-ip";
 import {lookupNetwork} from "@/app/utils/network-lookup";
 import {ipIsShared} from "@/app/utils/network-type";
 import {fullSignalKey, isWeakSignalVector, machineSignalKey, mergeFingerprint, sanitizeBrowserSignals, StoredFingerprint} from "@/app/utils/browser-signals";
@@ -116,23 +117,6 @@ const DEVICE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 
 function isValidDeviceId(value: unknown): value is string {
     return typeof value === 'string' && DEVICE_ID_RE.test(value);
-}
-
-/**
- * The client's public IP. Vercel overwrites `x-forwarded-for` at the edge and refuses to
- * forward externally supplied values, so unlike the device id this one cannot be spoofed
- * from the client. `x-vercel-forwarded-for` is the same value but survives a proxy in
- * front of Vercel, so it is preferred when present.
- */
-async function readClientIp(): Promise<string | undefined> {
-    const h = await headers();
-    const raw = h.get('x-vercel-forwarded-for')
-        || h.get('x-forwarded-for')
-        || h.get('x-real-ip')
-        || '';
-    // x-forwarded-for may be a comma-separated chain; the client is the first entry.
-    const first = raw.split(',')[0]?.trim();
-    return first || undefined;
 }
 
 /**

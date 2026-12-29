@@ -78,7 +78,9 @@ export default function PrivacyPolicy() {
       <p>
         <b>What it is used for.</b> To count free play per browser as well as per account, to give a
         guest one free game per device, and to hand a browser that has lost its id the one it had before
-        when it returns from the same IP address within twelve hours. An address that many people share
+        when it returns from the same IP address within twelve hours. A guest whose browser has lost its
+        cookie within an hour of starting gets their game back when the IP address and all the browser
+        and hardware details are the same. An address that many people share
         at once, a mobile carrier&apos;s or a datacenter&apos;s, is never used to connect two browsers; that
         is what the type of network is for. When an account is new, and again when it signs in on a
         browser, the site also works out whether it looks like a second account of a person who

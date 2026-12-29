@@ -23,12 +23,14 @@ jest.mock('@/app/api/device-actions', () => ({
     registerDevice: jest.fn(),
     getRequestDeviceId: jest.fn(async () => undefined),
 }));
+jest.mock('@/app/utils/client-ip', () => ({readClientIp: jest.fn(async () => '1.2.3.4')}));
 jest.mock('@/app/api/limits-actions', () => ({getFreeTierLimits: jest.fn(async () => ({guestOncePerDevice: 1}))}));
 jest.mock('@/app/api/credits', () => ({chargeGuestSpend: jest.fn()}));
 jest.mock('@/app/utils/logger', () => ({logger: {info: jest.fn(), warn: jest.fn(), error: jest.fn()}}));
 
 import {resolveGuestForRequest} from './guest-accounts';
 import {registerDevice} from './device-actions';
+import {readClientIp} from '@/app/utils/client-ip';
 import {GUEST_DEVICE_LIMIT_MESSAGE} from '@/app/utils/guest';
 
 const DEVICE = '11111111-1111-4111-8111-111111111111';
@@ -57,6 +59,44 @@ describe('resolveGuestForRequest', () => {
         docs[`devices/${DEVICE}`] = {deviceId: DEVICE, lastGuestAt: 1};
         await expect(resolveGuestForRequest()).rejects.toThrow(GUEST_DEVICE_LIMIT_MESSAGE);
         expect(sets.some(s => s.path.startsWith('users/'))).toBe(false);
+    });
+
+    describe('a guest who lost the cookie', () => {
+        const signals = {canvas: 'a'.repeat(64), glVendor: 'Google Inc. (Qualcomm)', glRenderer: 'ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)', platform: 'Android', platformVersion: '14.0.0', browser: 'Google Chrome', timezone: 'America/New_York', screenW: 412, screenH: 915, dpr: 1.75, colorDepth: 24, browserMajor: 159, cores: 8, memory: 4, touchPoints: 5, languages: ['en-US', 'en'], mobile: true};
+
+        /** Makes a guest and stores what was written, as Firestore would. */
+        async function firstVisit() {
+            (registerDevice as jest.Mock).mockResolvedValue(DEVICE);
+            docs[`devices/${DEVICE}`] = {deviceId: DEVICE};
+            const guest = await resolveGuestForRequest({signals});
+            for (const {path, data} of sets) docs[path] = {...docs[path], ...data};
+            sets.length = 0;
+            cookieJar.set.mockClear();
+            return guest;
+        }
+
+        it('gets the same guest and its cookie back, and no new guest is made', async () => {
+            const guest = await firstVisit();
+            // The game page registers the guest itself on the device.
+            docs[`devices/${DEVICE}`].users = [guest.email];
+            expect((await resolveGuestForRequest({signals})).email).toBe(guest.email);
+            expect(cookieJar.set).toHaveBeenCalledWith('ww_guest', guest.id, expect.objectContaining({httpOnly: true}));
+            expect(sets.map(s => s.path)).toEqual([`users/${guest.email}`]);
+        });
+
+        it.each([
+            ['another address', () => (readClientIp as jest.Mock).mockResolvedValueOnce('5.6.7.8'), signals],
+            ['other signals', () => undefined, {...signals, canvas: 'b'.repeat(64)}],
+            ['no signals', () => undefined, undefined],
+            ['an hour later', () => { docs[`devices/${DEVICE}`].lastGuest.at -= 61 * 60 * 1000; }, signals],
+            ['an account on the device', () => { docs[`devices/${DEVICE}`].users = ['someone@example.com']; }, signals],
+            ['a guest already moved to an account', () => { for (const k of Object.keys(docs)) if (k.startsWith('users/')) docs[k].claimedBy = 'someone@example.com'; }, signals],
+        ])('is refused as before: %s', async (_name, change, sent) => {
+            await firstVisit();
+            change();
+            await expect(resolveGuestForRequest({signals: sent})).rejects.toThrow(GUEST_DEVICE_LIMIT_MESSAGE);
+            expect(cookieJar.set).not.toHaveBeenCalled();
+        });
     });
 
     it('refuses a device an account has signed in on', async () => {

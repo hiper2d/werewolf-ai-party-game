@@ -1,11 +1,13 @@
-import {randomUUID} from "crypto";
+import {createHash, randomUUID} from "crypto";
 import {cookies} from "next/headers";
 import {FieldValue} from "firebase-admin/firestore";
 import {db} from "@/firebase/server";
 import {getRequestDeviceId, registerDevice} from "@/app/api/device-actions";
 import {getFreeTierLimits} from "@/app/api/limits-actions";
 import {USER_TIERS} from "@/app/api/game-models";
-import {deviceMayMintGuest, GUEST_DEVICE_LIMIT_MESSAGE, GUEST_DISPLAY_NAME, guestEmailFor, isGuestEmail} from "@/app/utils/guest";
+import {deviceMayMintGuest, GUEST_DEVICE_LIMIT_MESSAGE, GUEST_DISPLAY_NAME, guestEmailFor, guestToReopen, isGuestEmail, LastGuest} from "@/app/utils/guest";
+import {fullSignalKey, isWeakSignalVector, sanitizeBrowserSignals} from "@/app/utils/browser-signals";
+import {readClientIp} from "@/app/utils/client-ip";
 import {chargeGuestSpend} from "@/app/api/credits";
 import {logger} from "@/app/utils/logger";
 
@@ -18,8 +20,9 @@ import {logger} from "@/app/utils/logger";
  *
  * A guest is recognized by the `ww_guest` cookie (httpOnly, two years): it outlives the
  * 30-day session, so a guest who returns after it expired is signed back into the same
- * account and finds their game. The browser's fingerprint is NOT used for this: two phones
- * of one model can share a fingerprint, and one stranger would open another's game.
+ * account and finds their game. The browser's fingerprint alone is NOT used for this: two
+ * phones of one model can share a fingerprint, and one stranger would open another's game.
+ * It counts only together with the same address and within an hour (`guestToReopen`).
  */
 
 const GUEST_COOKIE = 'ww_guest';
@@ -57,6 +60,24 @@ export async function readGuestCookie(): Promise<string | undefined> {
     }
 }
 
+async function setGuestCookie(id: string): Promise<void> {
+    (await cookies()).set(GUEST_COOKIE, id, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: IS_PRODUCTION,
+        path: '/',
+        maxAge: GUEST_COOKIE_MAX_AGE,
+    });
+}
+
+/** A hash of everything the browser told us, or undefined when that is too little to tell browsers apart. */
+function signalHashOf(raw: unknown): string | undefined {
+    const signals = sanitizeBrowserSignals(raw);
+    return signals && !isWeakSignalVector(signals)
+        ? createHash('sha256').update(fullSignalKey(signals)).digest('hex')
+        : undefined;
+}
+
 export async function clearGuestCookie(): Promise<void> {
     try {
         (await cookies()).delete(GUEST_COOKIE);
@@ -65,7 +86,8 @@ export async function clearGuestCookie(): Promise<void> {
 
 /**
  * The guest account for this browser: the one its cookie names, or a new one. Throws
- * `GUEST_DEVICE_LIMIT_MESSAGE` when the device is already known (`deviceMayMintGuest`).
+ * `GUEST_DEVICE_LIMIT_MESSAGE` when the device is already known (`deviceMayMintGuest`),
+ * unless this is plainly the guest made there within the hour (`guestToReopen`).
  *
  * A new guest is a `users` doc like any other (free tier, empty ledgers) plus `guest: true`,
  * the device it was made on, and the environment that made it: local development writes to
@@ -89,11 +111,19 @@ export async function resolveGuestForRequest(browser: { deviceId?: string; signa
     const now = Date.now();
     const deviceId = await registerDevice(browser.deviceId, undefined, browser.signals) ?? await getRequestDeviceId();
     const deviceRef = deviceId ? db.collection('devices').doc(deviceId) : null;
+    const seen = { ip: await readClientIp(), signalHash: signalHashOf(browser.signals) };
     // GUEST_DEVICE_RULE=off in .env lets a developer start guest after guest on one machine.
     if (deviceRef && process.env.GUEST_DEVICE_RULE !== 'off') {
         const limits = await getFreeTierLimits();
         const device = (await deviceRef.get()).data();
         if (!deviceMayMintGuest(device, limits.guestOncePerDevice)) {
+            const lost = await findGuest(guestToReopen(device, now, seen));
+            if (lost) {
+                await db.collection('users').doc(lost.email).set({ last_login_timestamp: FieldValue.serverTimestamp() }, { merge: true });
+                await setGuestCookie(lost.id);
+                logger.info(`GUEST_REOPENED: ${lost.email} came back without its cookie`, { userEmail: lost.email, deviceId });
+                return lost;
+            }
             logger.warn(`GUEST_REFUSED: device ${deviceId} is already known, asked to sign in`, { deviceId, lastGuestAt: device?.lastGuestAt, users: (device?.users ?? []).length });
             throw new Error(GUEST_DEVICE_LIMIT_MESSAGE);
         }
@@ -113,15 +143,10 @@ export async function resolveGuestForRequest(browser: { deviceId?: string; signa
         ...(deviceId ? { lastDeviceId: deviceId, knownDeviceIds: [deviceId] } : {}),
     });
     if (deviceRef) {
-        await deviceRef.set({ deviceId, lastGuestAt: now, guests: FieldValue.arrayUnion(email) }, { merge: true });
+        const lastGuest: LastGuest | null = seen.ip && seen.signalHash ? { id, at: now, ip: seen.ip, signalHash: seen.signalHash } : null;
+        await deviceRef.set({ deviceId, lastGuestAt: now, lastGuest, guests: FieldValue.arrayUnion(email) }, { merge: true });
     }
-    (await cookies()).set(GUEST_COOKIE, id, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: IS_PRODUCTION,
-        path: '/',
-        maxAge: GUEST_COOKIE_MAX_AGE,
-    });
+    await setGuestCookie(id);
     logger.info(`GUEST_CREATED: ${email}`, { userEmail: email, deviceId });
     return { id, email, name: GUEST_DISPLAY_NAME };
 }

@@ -88,6 +88,34 @@ export function deviceMayMintGuest(device: { lastGuestAt?: number | null; users?
     return !device.lastGuestAt && !(Array.isArray(device.users) && device.users.length > 0);
 }
 
+/** How long after its first game a guest can be found again without its cookie. */
+export const GUEST_REOPEN_MS = 60 * 60 * 1000;
+
+/** What the device remembers of the last guest made on it: `devices/{id}.lastGuest`. */
+export interface LastGuest { id: string; at: number; ip: string; signalHash: string }
+
+/**
+ * The exception to `deviceMayMintGuest` (Alex, 2026-12-29): a browser that comes back without
+ * its guest cookie within the hour, from the same address and with exactly the same signals,
+ * is given the guest it had instead of a refusal. A newcomer on a phone pressed Play twice in
+ * 28 seconds, lost the cookie in between, and was locked out of the game just started.
+ * It gives no extra play: same guest, same limits. Two identical phones on one network can
+ * be taken for one another, which is why the window is short and all three must agree; an
+ * account on the device rules it out. Returns the guest's id, or null.
+ */
+export function guestToReopen(
+    device: { lastGuest?: Partial<LastGuest> | null; users?: unknown } | undefined | null,
+    now: number,
+    seen: { ip?: string; signalHash?: string },
+): string | null {
+    const last = device?.lastGuest;
+    if (!last?.id || !last.at || !seen.ip || !seen.signalHash) return null;
+    // The page also lists the guest itself here (DeviceProvider): only a real account counts.
+    if (Array.isArray(device?.users) && device.users.some(user => !isGuestEmail(user))) return null;
+    if (now - last.at > GUEST_REOPEN_MS) return null;
+    return last.ip === seen.ip && last.signalHash === seen.signalHash ? last.id : null;
+}
+
 /** All free spend a guest has ever made: a guest's trial is one amount for all its games, so no window applies. */
 export function guestTotalSpend(spendings: unknown): number {
     if (!Array.isArray(spendings)) return 0;
