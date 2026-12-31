@@ -28,9 +28,9 @@ describe('free tier model limits', () => {
             validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_OPUS, [])
         ).toThrow('not available on the free tier');
 
-        // Kimi K3.1 Pro Highspeed is paid-only on its estimate.
+        // Claude Fable is paid-only on its estimate.
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.KIMI_HIGHSPEED, [])
+            validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_FABLE, [])
         ).toThrow('not available on the free tier');
     });
 
@@ -52,7 +52,7 @@ describe('free tier model limits', () => {
         const candidates = getCandidateModelsForTier('free');
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
-        expect(candidates).toHaveLength(13);
+        expect(candidates).toHaveLength(14);
         expect(candidates).toContain(LLM_CONSTANTS.GEMINI_NEON);
         expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_FLASH);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);

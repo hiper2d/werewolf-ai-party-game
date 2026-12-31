@@ -101,11 +101,11 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
             });
         }
         // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash),
-        // and the trial models: Neon, Fugu Max, Sol and Kimi Flash.
+        // and the trial models: Neon, Kimi Highspeed, Fugu Max, Sol and Kimi Flash.
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
             LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
-            LLM_CONSTANTS.GEMINI_NEON, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL, LLM_CONSTANTS.KIMI_FLASH,
+            LLM_CONSTANTS.GEMINI_NEON, LLM_CONSTANTS.KIMI_HIGHSPEED, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL, LLM_CONSTANTS.KIMI_FLASH,
         ].sort());
     });
 
@@ -368,10 +368,10 @@ describe('Kimi K3.1 Pro free-tier policy', () => {
         expect(getCandidateModelsForTier(USER_TIERS.PAID)).toContain(LLM_CONSTANTS.KIMI);
     });
 
-    it('keeps Kimi K3.1 Pro Highspeed ($4/$20) on the paid tier only — no opt-in, by decision', () => {
+    it('keeps Kimi K3.1 Pro Highspeed ($4/$20) in the Expensive band; on Free it is a trial model since 2026-12-31 (paid only before, by decision)', () => {
         expect(getTurnCost(LLM_CONSTANTS.KIMI_HIGHSPEED)?.source).toBe('estimated');
-        expect(SupportedAiModels[LLM_CONSTANTS.KIMI_HIGHSPEED].freeTier).toEqual({ available: false, maxBotsPerGame: 0 });
-        expect(getCandidateModelsForTier(USER_TIERS.FREE)).not.toContain(LLM_CONSTANTS.KIMI_HIGHSPEED);
+        expect(getCostBand(LLM_CONSTANTS.KIMI_HIGHSPEED).available).toBe(false);
+        expect(SupportedAiModels[LLM_CONSTANTS.KIMI_HIGHSPEED].freeTier).toEqual({ available: true, maxBotsPerGame: 1 });
         expect(getCandidateModelsForTier(USER_TIERS.PAID)).toContain(LLM_CONSTANTS.KIMI_HIGHSPEED);
     });
 });
