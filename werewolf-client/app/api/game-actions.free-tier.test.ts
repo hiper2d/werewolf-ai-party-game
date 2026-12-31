@@ -28,13 +28,13 @@ describe('free tier model limits', () => {
             validateModelUsageForTier('free', LLM_CONSTANTS.CLAUDE_OPUS, [])
         ).toThrow('not available on the free tier');
 
-        // Gemini 4 Neon is paid-only on its estimate.
+        // Kimi K3.1 Pro Highspeed is paid-only on its estimate.
         expect(() =>
-            validateModelUsageForTier('free', LLM_CONSTANTS.GEMINI_NEON, [])
+            validateModelUsageForTier('free', LLM_CONSTANTS.KIMI_HIGHSPEED, [])
         ).toThrow('not available on the free tier');
     });
 
-    it.each([LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.MUSE_WONDER])('%s is Paid only again since 2026-12-27; a Free game that holds one keeps it', model => {
+    it.each([LLM_CONSTANTS.CLAUDE_SONNET, LLM_CONSTANTS.MUSE_WONDER, LLM_CONSTANTS.GEMINI_FLASH])('%s is Paid only again after its trial; a Free game that holds one keeps it', model => {
         const cheap = LLM_CONSTANTS.DEEPSEEK_FLASH;
         expect(() => validateModelUsageForTier('free', cheap, [model])).toThrow();
         expect(() => validateModelUsageForTier('free', cheap, [model, cheap], [model, LLM_CONSTANTS.GPT_MINI])).not.toThrow();
@@ -53,7 +53,8 @@ describe('free tier model limits', () => {
         expect(candidates).toContain(LLM_CONSTANTS.CLAUDE_HAIKU);
         expect(candidates).not.toContain(LLM_CONSTANTS.DEEPSEEK_PRO);
         expect(candidates).toHaveLength(13);
-        expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_NEON);
+        expect(candidates).toContain(LLM_CONSTANTS.GEMINI_NEON);
+        expect(candidates).not.toContain(LLM_CONSTANTS.GEMINI_FLASH);
         expect(candidates).not.toContain(LLM_CONSTANTS.CLAUDE_OPUS);
     });
 });

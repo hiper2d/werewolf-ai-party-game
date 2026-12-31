@@ -49,7 +49,7 @@ const BAND_META: Record<BandId, BandMeta> = {
     },
     three: {
         id: 'three', capLabel: 'Medium', range: `≤ ${fmtCents(FREE_TIER_TURN_COST_BANDS.LIMITED_MAX)} / turn`,
-        desc: 'Paid only.',
+        desc: 'Paid, except where a model is marked Free.',
         pill: 'text-[var(--accent-text)] border-[var(--accent-line)] bg-[var(--accent-soft)]', dot: 'bg-[var(--accent)]',
     },
     one: {
