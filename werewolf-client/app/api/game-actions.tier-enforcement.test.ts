@@ -22,7 +22,8 @@ import {
     assertFreeSpendWithinLimit,
 } from '@/app/api/user-actions';
 import { getVoiceConfig } from '@/app/ai/voice-config';
-import { API_KEY_CONSTANTS, LLM_CONSTANTS, SupportedAiModels } from '@/app/ai/ai-models';
+import { API_KEY_CONSTANTS, FREE_TRIAL_MODELS, LLM_CONSTANTS, SupportedAiModels } from '@/app/ai/ai-models';
+import { getCandidateModelsForTier } from '@/app/ai/model-limit-utils';
 import { recordSpend } from '@/app/api/cost-tracking';
 import {
     GamePreview,
@@ -477,6 +478,26 @@ describe('previewGame tier enforcement', () => {
             }))).rejects.toThrow('No AI models are available for the game master');
             expect(AgentFactory.createAgent).not.toHaveBeenCalled();
         });
+    });
+
+    it('the untouched form (every Free model by name) is dealt ONE of the expensive trial models, whatever the table', async () => {
+        const seen = new Set<string>();
+        for (const bots of [7, 11, 15]) for (let run = 0; run < 15; run++) {
+            mockTier(USER_TIERS.FREE);
+            setupDbForPreview(0);
+            stubAgentReturning(bots);
+            const result = await previewGame(makePreview({
+                playerCount: bots + 1,
+                playersAiType: getCandidateModelsForTier(USER_TIERS.FREE),
+            }));
+            const shared = result.bots.map(b => b.playerAiType).filter(m => FREE_TRIAL_MODELS.includes(m));
+            expect(result.bots).toHaveLength(bots);
+            expect(shared.length).toBeLessThanOrEqual(1);
+            if (bots === 15) expect(shared).toHaveLength(1);
+            shared.forEach(m => seen.add(m));
+        }
+        // Drawn at random, so more than one of them comes up over 45 tables.
+        expect(seen.size).toBeGreaterThan(1);
     });
 
     describe('RANDOM game master resolution', () => {

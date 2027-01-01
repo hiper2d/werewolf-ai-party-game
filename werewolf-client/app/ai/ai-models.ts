@@ -296,7 +296,7 @@ export function freeTierFromBand(band: CostBand): CostBand {
 // model's `freeTier` is derived from it below: available with no per-game cap, or not available.
 // A game created before the change keeps the models it holds (`validateModelUsageForTier`,
 // `held`). An entry in COST_BAND_OVERRIDES replaces the measured band for a model.
-// Exception since 2026-12-26: FREE_TRIAL_MODELS below, one bot each per Free game.
+// Exception since 2026-12-26: FREE_TRIAL_MODELS below, one bot from the whole list per Free game.
 //
 // Claude Sonnet 5.5 (2026-11-02): paid tier only, by decision. Its measured turn (1.97¢ over
 // 937 turns) sits just under the 2¢ ceiling of the 1-bot band, but it was ~93% of the
@@ -313,7 +313,7 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
 // turns answered by the API model the slot runs today (since 2026-12-27), so a re-run is safe.
 
 /**
- * Models above the Cheap band that a Free game may seat as ONE bot each, to collect measured
+ * Models above the Cheap band that a Free game may seat as ONE bot, to collect measured
  * turns (2026-12-26, Alex's decision). The cost band is untouched: they stay in their group on
  * the Models page, Random still deals them after the cheap ones, and a starter game never gets
  * them. Never the Game Master of a Free game (`isAllowedAsGameMasterForTier`). Expected cost per
@@ -325,16 +325,20 @@ COST_BAND_OVERRIDES[LLM_CONSTANTS.GPT] = { available: true, maxBotsPerGame: FREE
  * Grok 4.7, the cheaper candidate, was tried the same day and left out: 7 of 23 eval turns ran past
  * the 60s timeout, 28s on average for the rest. Fugu Max and GPT-6.2 Sol came on on 2026-12-28 (Alex): too few turns to know their cost
  * (Fugu 36 turns at 0.97¢, ~11¢ a bot; Sol none on 6.2, estimate 2.6¢ against 0.8¢ over a handful
- * of 6 / 6.1 turns). Kimi K3.2 Flash (2026-12-28, new, lib 0.56.0): the estimate, 0.36¢, is just over
- * the Cheap line, a probe with a warm cache cost ~0.09¢; when 50 measured turns put it in the Cheap
- * band, take it off this list and it is on Free with no cap. Once a model has 100 measured turns, decide again and take it off this list.
+ * of 6 / 6.1 turns). Once a model has
+ * 100 measured turns, decide again and take it off this list. Kimi K3.2 Flash was on it from
+ * 2026-12-28 to 2027-01-01: 0.26¢ over 80 turns put it in the Cheap band, so it is on Free with no cap.
+ * In long games Neon and Highspeed cost about twice their eval: 5.5¢ and 6.4¢ a turn on the first
+ * 21 and 17 real turns (2027-01-01).
+ * ONE SEAT FOR ALL OF THEM (Alex, 2026-12-31: "one of these expensive models per game"): a Free game
+ * holds one bot from this list in total, not one of each. The form ticks every model by name, so
+ * before this one 12-player game was dealt all of them. Counted in model-limit-utils.ts.
  */
 export const FREE_TRIAL_MODELS: readonly string[] = [
     LLM_CONSTANTS.GEMINI_NEON,
     LLM_CONSTANTS.KIMI_HIGHSPEED,
     LLM_CONSTANTS.FUGU_MAX,
     LLM_CONSTANTS.GPT_SOL,
-    LLM_CONSTANTS.KIMI_FLASH,
 ];
 for (const modelId of FREE_TRIAL_MODELS) {
     SupportedAiModels[modelId].freeTier = { available: true, maxBotsPerGame: 1 };

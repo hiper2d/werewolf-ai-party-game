@@ -29,6 +29,9 @@ import {
     getGameMasterCandidateModelsForTier,
     getRandomPoolForTier,
     getModelPickerOptions,
+    freeSeatsFor,
+    hasCapacity,
+    FREE_TIER_UNLIMITED,
     validateModelUsageForTier,
     type ModelPickerOption,
 } from './model-limit-utils';
@@ -91,7 +94,7 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
         expect([UNLIMITED, LIMITED_3, SINGLE_1, UNAVAILABLE].map(modelIsCheap)).toEqual([true, false, false, false]);
     });
 
-    it('the Free tier is the cheapest band with no per-game cap, plus one bot each of the trial models', () => {
+    it('the Free tier is the cheapest band with no per-game cap, plus the trial models at one bot', () => {
         for (const [id, config] of Object.entries(SupportedAiModels)) {
             const cheapest = getCostBand(id).available && getCostBand(id).maxBotsPerGame === -1;
             expect({ id, freeTier: config.freeTier }).toEqual({
@@ -100,12 +103,12 @@ describe('getModelPickerOptions (single source of truth for every picker)', () =
                     : cheapest ? { available: true, maxBotsPerGame: -1 } : { available: false, maxBotsPerGame: 0 },
             });
         }
-        // One cheap model from each of eight providers, two from Mistral (5 Nano and 5 Flash),
-        // and the trial models: Neon, Kimi Highspeed, Fugu Max, Sol and Kimi Flash.
+        // One cheap model from each of nine providers (Kimi K3.2 Flash since 2027-01-01), two from
+        // Mistral (5 Nano and 5 Flash), and the trial models: Neon, Kimi Highspeed, Fugu Max and Sol.
         expect(getCandidateModelsForTier(USER_TIERS.FREE).sort()).toEqual([
             LLM_CONSTANTS.CLAUDE_HAIKU, LLM_CONSTANTS.DEEPSEEK_FLASH, LLM_CONSTANTS.GEMINI_LITE, LLM_CONSTANTS.GLM_FLASH,
-            LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH,
-            LLM_CONSTANTS.GEMINI_NEON, LLM_CONSTANTS.KIMI_HIGHSPEED, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL, LLM_CONSTANTS.KIMI_FLASH,
+            LLM_CONSTANTS.GPT_MINI, LLM_CONSTANTS.MINIMAX, LLM_CONSTANTS.MISTRAL_FLASH, LLM_CONSTANTS.MISTRAL_NANO, LLM_CONSTANTS.QWEN_FLASH, LLM_CONSTANTS.KIMI_FLASH,
+            LLM_CONSTANTS.GEMINI_NEON, LLM_CONSTANTS.KIMI_HIGHSPEED, LLM_CONSTANTS.FUGU_MAX, LLM_CONSTANTS.GPT_SOL,
         ].sort());
     });
 
@@ -451,7 +454,7 @@ describe('excludedFromGmAndRandom models (Game Master speed rule + RANDOM pool)'
     });
 });
 
-describe('trial models on Free: one bot each per game (2026-12-26)', () => {
+describe('trial models on Free (2026-12-26), all on one shared seat (2026-12-31)', () => {
     const CHEAP = LLM_CONSTANTS.DEEPSEEK_FLASH;
 
     it.each([...FREE_TRIAL_MODELS])('%s: one bot, never two, never the Game Master, not in a starter game', model => {
@@ -463,8 +466,49 @@ describe('trial models on Free: one bot each per game (2026-12-26)', () => {
         expect(getStarterModels()).not.toContain(model);
     });
 
-    it('all of them can sit at one table', () => {
-        expect(() => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, [...FREE_TRIAL_MODELS, CHEAP])).not.toThrow();
+    const [A, B, C] = FREE_TRIAL_MODELS;
+    const FLASH = LLM_CONSTANTS.KIMI_FLASH;
+    const free = (bots: string[], held?: string[]) => () => validateModelUsageForTier(USER_TIERS.FREE, CHEAP, bots, held);
+
+    it('Kimi Flash has graduated: Cheap by its measured cost, any number of bots, Game Master and starter games included', () => {
+        expect(getTurnCost(FLASH)).toMatchObject({source: 'measured'});
+        expect(modelIsCheap(FLASH)).toBe(true);
+        expect(free([FLASH, FLASH, FLASH])).not.toThrow();
+        expect(getGameMasterCandidateModelsForTier(USER_TIERS.FREE)).toContain(FLASH);
+        expect(getStarterModels()).toContain(FLASH);
+    });
+
+    it('a game holds ONE of the expensive ones, whichever it is, and Kimi Flash beside it', () => {
+        for (const x of FREE_TRIAL_MODELS) for (const y of FREE_TRIAL_MODELS) {
+            expect(free([x, CHEAP, y])).toThrow(x === y ? /only be used once per game/ : /only one of its larger trial models/);
+        }
+        expect(free([A, FLASH, CHEAP])).not.toThrow();
+        expect(() => validateModelUsageForTier(USER_TIERS.PAID, CHEAP, [A, B, C])).not.toThrow();
+    });
+
+    it('a game that already held several keeps them, may swap down, and never adds one, in any order', () => {
+        const held = [CHEAP, A, B, CHEAP];
+        expect(free([A, B, LLM_CONSTANTS.GPT_MINI], held)).not.toThrow();
+        expect(free([A, CHEAP, CHEAP], held)).not.toThrow();
+        expect(free([A, B, C], held)).toThrow(/only one of its larger trial models/);
+        expect(free([C, B, CHEAP], held)).toThrow(/only one of its larger trial models/);
+        // The new model listed BEFORE the held one is still the one that is refused.
+        expect(free([B, A], [CHEAP, CHEAP, A])).toThrow(/only one of its larger trial models/);
+        // One for another is a swap.
+        expect(free([B, CHEAP], [CHEAP, A, CHEAP])).not.toThrow();
+    });
+
+    it('capacity, pickers and the form count the seat once', () => {
+        expect(hasCapacity(B, USER_TIERS.FREE, {})).toBe(true);
+        expect(hasCapacity(B, USER_TIERS.FREE, {[A]: 1})).toBe(false);
+        expect(hasCapacity(FLASH, USER_TIERS.FREE, {[A]: 1})).toBe(true);
+        expect(freeSeatsFor([...FREE_TRIAL_MODELS])).toBe(1);
+        expect(freeSeatsFor([A, CHEAP])).toBe(FREE_TIER_UNLIMITED);
+        const option = (model: string, currentModel: string) =>
+            getModelPickerOptions(USER_TIERS.FREE, {usageCounts: {[A]: 1, [CHEAP]: 5}, currentModel}).find(o => o.model === model);
+        expect(option(B, CHEAP)).toMatchObject({disabled: true});
+        expect(option(B, A)).toMatchObject({disabled: false});
+        expect(option(A, A)).toMatchObject({disabled: false});
     });
 
     it('a game that already held two keeps both, and cannot add a third or swap one in on top of a held one', () => {

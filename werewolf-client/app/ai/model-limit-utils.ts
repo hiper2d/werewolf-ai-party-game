@@ -1,4 +1,4 @@
-import {LLM_CONSTANTS, SupportedAiModels, assertAllowedAsGameMaster, getCostBand, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
+import {FREE_TRIAL_MODELS, LLM_CONSTANTS, SupportedAiModels, assertAllowedAsGameMaster, getCostBand, isAllowedAsGameMaster, isExcludedFromGmAndRandom, resolveModelId} from '@/app/ai/ai-models';
 import {UserTier, USER_TIERS} from '@/app/api/game-models';
 
 export const FREE_TIER_UNLIMITED = Number.POSITIVE_INFINITY;
@@ -26,6 +26,32 @@ export function getPerGameModelLimit(modelName: string, tier: UserTier): number 
         : config.freeTier.maxBotsPerGame;
 }
 
+/** One of the expensive trial models, which share ONE seat per Free game (FREE_TRIAL_MODELS). */
+export function sharesFreeSeat(modelName: string): boolean {
+    return FREE_TRIAL_MODELS.includes(resolveModelId(modelName));
+}
+
+/** How much of a model's Free limit a game has used: its own bots, or for a shared seat everybody's on that seat. */
+function usedOfFreeLimit(resolved: string, usageCounts: Record<string, number>): number {
+    if (!sharesFreeSeat(resolved)) return usageCounts[resolved] ?? 0;
+    return FREE_TRIAL_MODELS.reduce((sum, model) => sum + (usageCounts[model] ?? 0), 0);
+}
+
+/** How many bots a selection of models can seat in a Free game. RANDOM and unknown ids seat nobody. */
+export function freeSeatsFor(models: string[]): number {
+    let total = 0;
+    let sharedCounted = false;
+    for (const model of new Set(models.map(m => resolveModelId(m)))) {
+        if (!SupportedAiModels[model]) continue;
+        if (sharesFreeSeat(model)) {
+            if (sharedCounted) continue;
+            sharedCounted = true;
+        }
+        total += getPerGameModelLimit(model, USER_TIERS.FREE);
+    }
+    return total;
+}
+
 export function hasCapacity(modelName: string, tier: UserTier, usageCounts: Record<string, number>): boolean {
     if (tier !== USER_TIERS.FREE) {
         return true;
@@ -45,8 +71,7 @@ export function hasCapacity(modelName: string, tier: UserTier, usageCounts: Reco
         return true;
     }
 
-    const used = usageCounts[resolved] ?? 0;
-    return used < limit;
+    return usedOfFreeLimit(resolved, usageCounts) < limit;
 }
 
 export function consumeModelUsage(
@@ -69,13 +94,15 @@ export function consumeModelUsage(
         throw new Error(`The AI model ${resolved} is not available on the free tier ${context}.`);
     }
 
-    const used = usageCounts[resolved] ?? 0;
-    if (limit !== FREE_TIER_UNLIMITED && used >= limit) {
+    if (limit !== FREE_TIER_UNLIMITED && usedOfFreeLimit(resolved, usageCounts) >= limit) {
+        if (sharesFreeSeat(resolved) && !usageCounts[resolved]) {
+            throw new Error(`The AI model ${resolved} cannot be added: a game on the free tier can have only one of its larger trial models.`);
+        }
         const limitText = limit === 1 ? 'once' : `${limit} times`;
         throw new Error(`The AI model ${resolved} can only be used ${limitText} per game on the free tier.`);
     }
 
-    usageCounts[resolved] = used + 1;
+    usageCounts[resolved] = (usageCounts[resolved] ?? 0) + 1;
 }
 
 /**
@@ -122,6 +149,9 @@ export function getCandidateModelsForTier(tier: UserTier): string[] {
 
 /** What a Free account's picker says next to a model it cannot use. */
 export const PAID_ONLY_SUFFIX = '(Paid)';
+
+/** What a Free account's picker says next to the models that share one seat. */
+export const SHARED_SEAT_SUFFIX = '(one of these per game)';
 
 /** Display-ready entry for a model picker. `suffix` is an optional label decoration
  *  (e.g. "(unlimited)", "(3 left)", "(Paid)"); pickers that don't show a
@@ -199,8 +229,10 @@ export function getModelPickerOptions(
                 options.push({ model, disabled: true, suffix: PAID_ONLY_SUFFIX });
                 continue;
             }
-            const used = usageCounts[model] ?? 0;
-            const adjustedUsed = isCurrent ? Math.max(0, used - 1) : used;
+            const used = usedOfFreeLimit(model, usageCounts);
+            // Swapping one shared-seat model for another frees the seat, so the current one is not counted.
+            const freesSeat = isCurrent || (hasCurrent && sharesFreeSeat(model) && sharesFreeSeat(currentModel!));
+            const adjustedUsed = freesSeat ? Math.max(0, used - 1) : used;
             const remaining = Math.max(0, limit - adjustedUsed);
             options.push({ model, disabled: remaining === 0, suffix: `(${remaining} left)` });
             continue;
@@ -213,7 +245,7 @@ export function getModelPickerOptions(
         const limit = config.freeTier!.maxBotsPerGame;
         options.push(limit === -1
             ? { model, disabled: false, suffix: '(unlimited)' }
-            : { model, disabled: false, suffix: `(${limit}x per game)` });
+            : { model, disabled: false, suffix: sharesFreeSeat(model) ? SHARED_SEAT_SUFFIX : `(${limit}x per game)` });
     }
 
     // Current model not in the catalog (legacy/unknown id): include as an enabled
@@ -258,7 +290,10 @@ export function validateModelUsageForTier(
         heldLeft[resolved] = (heldLeft[resolved] ?? 0) + 1;
     }
     const usage: Record<string, number> = {};
-    const consume = (model: string, context: string) => {
+    // Held seats first, whatever their order in the lists: they fill the caps, and only then are
+    // the models this change brings in measured against what is left.
+    const added: [string, string][] = [];
+    const takeHeld = (model: string, context: string) => {
         const resolved = model === LLM_CONSTANTS.RANDOM ? model : resolveModelId(model);
         if (heldLeft[resolved] > 0 && SupportedAiModels[resolved] && getPerGameModelLimit(resolved, tier) !== FREE_TIER_UNLIMITED) {
             heldLeft[resolved] -= 1;
@@ -266,11 +301,14 @@ export function validateModelUsageForTier(
             usage[resolved] = (usage[resolved] ?? 0) + 1;
             return;
         }
-        consumeModelUsage(model, tier, usage, context);
+        added.push([model, context]);
     };
-    consume(gameMasterModel, 'as the game master');
+    takeHeld(gameMasterModel, 'as the game master');
     for (const botModel of botModels) {
-        consume(botModel, 'for bots');
+        takeHeld(botModel, 'for bots');
+    }
+    for (const [model, context] of added) {
+        consumeModelUsage(model, tier, usage, context);
     }
 }
 

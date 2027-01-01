@@ -1,86 +1,70 @@
 {
-  "measuredAt": "2026-12-28",
+  "measuredAt": "2027-01-01",
   "windowDays": 30,
   "models": {
-    "deepseek-flash": {
-      "usdPerTurn": 0.000604,
-      "calls": 1878,
-      "inputTokens": 8365,
-      "cachedInputTokens": 6300,
-      "outputTokens": 325,
-      "reasoningTokens": 195
+    "gemini-lite": {
+      "usdPerTurn": 0.001813,
+      "calls": 1661,
+      "inputTokens": 8065,
+      "cachedInputTokens": 2759,
+      "outputTokens": 88,
+      "reasoningTokens": 0
     },
     "gpt-mini": {
-      "usdPerTurn": 0.000547,
-      "calls": 1925,
-      "inputTokens": 8018,
-      "cachedInputTokens": 5019,
-      "outputTokens": 393,
-      "reasoningTokens": 283
+      "usdPerTurn": 0.000538,
+      "calls": 2009,
+      "inputTokens": 7782,
+      "cachedInputTokens": 4862,
+      "outputTokens": 394,
+      "reasoningTokens": 282
     },
-    "minimax": {
-      "usdPerTurn": 0.000701,
-      "calls": 1673,
-      "inputTokens": 8705,
-      "cachedInputTokens": 5730,
-      "outputTokens": 281,
+    "deepseek-flash": {
+      "usdPerTurn": 0.00061,
+      "calls": 1885,
+      "inputTokens": 8114,
+      "cachedInputTokens": 6087,
+      "outputTokens": 326,
+      "reasoningTokens": 196
+    },
+    "claude-haiku": {
+      "usdPerTurn": 0.001103,
+      "calls": 1716,
+      "inputTokens": 13171,
+      "cachedInputTokens": 6697,
+      "outputTokens": 463,
       "reasoningTokens": 0
     },
     "gpt": {
-      "usdPerTurn": 0.004856,
-      "calls": 463,
-      "inputTokens": 10157,
-      "cachedInputTokens": 6450,
-      "outputTokens": 165,
-      "reasoningTokens": 68
+      "usdPerTurn": 0.004733,
+      "calls": 281,
+      "inputTokens": 9162,
+      "cachedInputTokens": 5505,
+      "outputTokens": 160,
+      "reasoningTokens": 57
     },
-    "claude-haiku": {
-      "usdPerTurn": 0.001102,
-      "calls": 1703,
-      "inputTokens": 13312,
-      "cachedInputTokens": 6918,
-      "outputTokens": 477,
+    "minimax": {
+      "usdPerTurn": 0.000692,
+      "calls": 1706,
+      "inputTokens": 8564,
+      "cachedInputTokens": 5605,
+      "outputTokens": 274,
       "reasoningTokens": 0
     },
     "glm-flash": {
-      "usdPerTurn": 0.001037,
-      "calls": 1905,
-      "inputTokens": 8303,
-      "cachedInputTokens": 2681,
-      "outputTokens": 227,
+      "usdPerTurn": 0.001057,
+      "calls": 1725,
+      "inputTokens": 8049,
+      "cachedInputTokens": 2128,
+      "outputTokens": 209,
       "reasoningTokens": 0
-    },
-    "gemini-lite": {
-      "usdPerTurn": 0.001818,
-      "calls": 1615,
-      "inputTokens": 8125,
-      "cachedInputTokens": 2738,
-      "outputTokens": 87,
-      "reasoningTokens": 0
-    },
-    "qwen-flash": {
-      "usdPerTurn": 0.000935,
-      "calls": 1054,
-      "inputTokens": 9198,
-      "cachedInputTokens": 4957,
-      "outputTokens": 467,
-      "reasoningTokens": 0
-    },
-    "muse-spark": {
-      "usdPerTurn": 0.01355,
-      "calls": 122,
-      "inputTokens": 11888,
-      "cachedInputTokens": 4701,
-      "outputTokens": 909,
-      "reasoningTokens": 739
     },
     "deepseek-pro": {
-      "usdPerTurn": 0.004672,
-      "calls": 241,
-      "inputTokens": 11015,
-      "cachedInputTokens": 7917,
-      "outputTokens": 788,
-      "reasoningTokens": 684
+      "usdPerTurn": 0.004858,
+      "calls": 213,
+      "inputTokens": 11026,
+      "cachedInputTokens": 7893,
+      "outputTokens": 811,
+      "reasoningTokens": 705
     },
     "muse-wonder": {
       "usdPerTurn": 0.031967,
@@ -98,21 +82,37 @@
       "outputTokens": 656,
       "reasoningTokens": 524
     },
+    "qwen-flash": {
+      "usdPerTurn": 0.000912,
+      "calls": 995,
+      "inputTokens": 9014,
+      "cachedInputTokens": 4806,
+      "outputTokens": 433,
+      "reasoningTokens": 0
+    },
     "kimi-highspeed": {
-      "usdPerTurn": 0.023886,
-      "calls": 5,
-      "inputTokens": 5309,
-      "cachedInputTokens": 1024,
-      "outputTokens": 327,
-      "reasoningTokens": 225
+      "usdPerTurn": 0.064272,
+      "calls": 17,
+      "inputTokens": 11683,
+      "cachedInputTokens": 301,
+      "outputTokens": 934,
+      "reasoningTokens": 723
+    },
+    "muse-spark": {
+      "usdPerTurn": 0.013621,
+      "calls": 154,
+      "inputTokens": 11689,
+      "cachedInputTokens": 4532,
+      "outputTokens": 940,
+      "reasoningTokens": 760
     },
     "gemini-neon": {
-      "usdPerTurn": 0.024058,
-      "calls": 3,
-      "inputTokens": 5646,
-      "cachedInputTokens": 1219,
-      "outputTokens": 706,
-      "reasoningTokens": 590
+      "usdPerTurn": 0.054813,
+      "calls": 21,
+      "inputTokens": 13291,
+      "cachedInputTokens": 174,
+      "outputTokens": 1029,
+      "reasoningTokens": 823
     },
     "claude-fable": {
       "usdPerTurn": 0.060022,
@@ -123,11 +123,11 @@
       "reasoningTokens": 0
     },
     "qwen-max": {
-      "usdPerTurn": 0.008542,
-      "calls": 100,
-      "inputTokens": 11265,
-      "cachedInputTokens": 7107,
-      "outputTokens": 393,
+      "usdPerTurn": 0.007758,
+      "calls": 167,
+      "inputTokens": 11946,
+      "cachedInputTokens": 8376,
+      "outputTokens": 394,
       "reasoningTokens": 0
     },
     "glm": {
@@ -147,36 +147,36 @@
       "reasoningTokens": 0
     },
     "fugu-max": {
-      "usdPerTurn": 0.009661,
-      "calls": 36,
-      "inputTokens": 10433,
-      "cachedInputTokens": 3233,
-      "outputTokens": 475,
-      "reasoningTokens": 359
+      "usdPerTurn": 0.009857,
+      "calls": 91,
+      "inputTokens": 10313,
+      "cachedInputTokens": 3270,
+      "outputTokens": 553,
+      "reasoningTokens": 424
     },
     "mistral-nano": {
-      "usdPerTurn": 0.000827,
-      "calls": 832,
-      "inputTokens": 10432,
-      "cachedInputTokens": 5616,
-      "outputTokens": 881,
+      "usdPerTurn": 0.000792,
+      "calls": 1144,
+      "inputTokens": 10045,
+      "cachedInputTokens": 5330,
+      "outputTokens": 802,
       "reasoningTokens": 0
     },
     "mistral-flash": {
-      "usdPerTurn": 0.001529,
-      "calls": 661,
-      "inputTokens": 9638,
-      "cachedInputTokens": 4283,
-      "outputTokens": 535,
+      "usdPerTurn": 0.001482,
+      "calls": 903,
+      "inputTokens": 9439,
+      "cachedInputTokens": 4287,
+      "outputTokens": 518,
       "reasoningTokens": 0
     },
     "gemini-flash": {
-      "usdPerTurn": 0.016649,
-      "calls": 117,
-      "inputTokens": 9807,
-      "cachedInputTokens": 620,
-      "outputTokens": 376,
-      "reasoningTokens": 225
+      "usdPerTurn": 0.015772,
+      "calls": 146,
+      "inputTokens": 9608,
+      "cachedInputTokens": 881,
+      "outputTokens": 349,
+      "reasoningTokens": 207
     },
     "claude-sonnet": {
       "usdPerTurn": 0.035271,
@@ -185,6 +185,22 @@
       "cachedInputTokens": 6930,
       "outputTokens": 1220,
       "reasoningTokens": 0
+    },
+    "kimi-flash": {
+      "usdPerTurn": 0.002614,
+      "calls": 80,
+      "inputTokens": 11288,
+      "cachedInputTokens": 3488,
+      "outputTokens": 211,
+      "reasoningTokens": 54
+    },
+    "gpt-sol": {
+      "usdPerTurn": 0.01307,
+      "calls": 62,
+      "inputTokens": 9416,
+      "cachedInputTokens": 3721,
+      "outputTokens": 131,
+      "reasoningTokens": 8
     }
   }
 }

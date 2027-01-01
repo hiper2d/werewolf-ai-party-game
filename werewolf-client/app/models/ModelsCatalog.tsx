@@ -12,6 +12,7 @@ import {
     getTurnCost,
     type TurnCost,
 } from '@/app/ai/ai-models';
+import { sharesFreeSeat } from '@/app/ai/model-limit-utils';
 
 type BandId = 'unlim' | 'three' | 'one' | 'paid';
 type Filter = 'all' | 'free' | 'paid';
@@ -65,7 +66,7 @@ const BAND_META: Record<BandId, BandMeta> = {
 };
 
 // The four cost bands by name (Alex, 2026-12-15): Cheap, Medium, A Bit Expensive, Expensive.
-// The Free tier plays the Cheap band, plus one bot each of FREE_TRIAL_MODELS; the band says what a model costs, not a per-game cap.
+// The Free tier plays the Cheap band, plus one bot from FREE_TRIAL_MODELS in all; the band says what a model costs, not a per-game cap.
 const BAND_ORDER: BandId[] = ['unlim', 'three', 'one', 'paid'];
 
 function policyToBand(maxBots: number, available: boolean): BandId {
@@ -150,7 +151,7 @@ function Band({ meta, models }: { meta: BandMeta; models: CatalogModel[] }) {
                                     </td>
                                     <td className="px-5 py-[14px] border-b border-[var(--line-1)] text-right align-middle">
                                         <span className={`font-mono text-[10.5px] tracking-[0.03em] uppercase px-[9px] py-[3px] rounded-full whitespace-nowrap border ${m.freeBots !== 0 ? BAND_META.unlim.pill : meta.pill}`}>{m.freeBots !== 0 ? 'Free' : 'Paid'}</span>
-                                        {m.freeBots > 0 && <span className="block text-[11px] text-[var(--fg-3)] font-mono mt-1 whitespace-nowrap">{m.freeBots} {m.freeBots === 1 ? 'bot' : 'bots'} per game</span>}
+                                        {m.freeBots > 0 && <span className="block text-[11px] text-[var(--fg-3)] font-mono mt-1 whitespace-nowrap">{sharesFreeSeat(m.id) ? 'one of these per game' : `${m.freeBots} ${m.freeBots === 1 ? 'bot' : 'bots'} per game`}</span>}
                                     </td>
                                 </tr>
                             ))}

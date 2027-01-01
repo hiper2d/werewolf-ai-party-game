@@ -23,7 +23,7 @@ import GeneratingStatus from '@/app/games/newgame/components/GeneratingStatus';
 import {iconButton, InfoButton, inputStyle, labelStyle, monoLabel, monoMeta, PlayIcon, primaryButton, secondaryButton, SegmentedControl} from '@/app/games/newgame/components/form-ui';
 import ReframeModal from '@/app/components/ReframeModal';
 import {LLM_CONSTANTS, SupportedAiModels, getModelDisplayName, isAllowedAsGameMaster, isExcludedFromGmAndRandom, modelHasTag, modelIsFast} from "@/app/ai/ai-models";
-import {FREE_TIER_UNLIMITED, getCandidateModelsForTier, getGameMasterCandidateModelsForTier, getModelPickerOptions, getPerGameModelLimit, isAllowedAsGameMasterForTier} from "@/app/ai/model-limit-utils";
+import {FREE_TIER_UNLIMITED, getCandidateModelsForTier, getGameMasterCandidateModelsForTier, getModelPickerOptions, freeSeatsFor, isAllowedAsGameMasterForTier} from "@/app/ai/model-limit-utils";
 import AIModelSelect from '@/app/components/AIModelSelect';
 import ModelSelectDropdown from '@/app/components/ModelSelectDropdown';
 import SelectDropdown from '@/app/components/SelectDropdown';
@@ -312,22 +312,7 @@ export default function CreateNewGamePage() {
 
         if (!playersAiValidationError && userTier === USER_TIERS.FREE) {
             const requiredBots = Math.max(0, playerCount - 1);
-            const totalCapacity = selectedPlayerAiTypes.reduce<number>((total, model) => {
-                if (total === FREE_TIER_UNLIMITED) {
-                    return total;
-                }
-
-                try {
-                    const limit = getPerGameModelLimit(model, 'free');
-                    if (limit === FREE_TIER_UNLIMITED) {
-                        return FREE_TIER_UNLIMITED;
-                    }
-                    return total + limit;
-                } catch (err) {
-                    console.warn('Unable to evaluate free tier capacity for model', model, err);
-                    return total;
-                }
-            }, 0);
+            const totalCapacity = freeSeatsFor(selectedPlayerAiTypes);
 
             if (totalCapacity !== FREE_TIER_UNLIMITED && totalCapacity < requiredBots) {
                 const capacityLabel = totalCapacity === 1 ? '1 bot' : `${totalCapacity} bots`;

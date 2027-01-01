@@ -14,6 +14,7 @@ import { SITE_URL } from '@/app/config/external-links';
 import { ROLE_DETAILS } from '@/app/rules/role-details';
 import { CHANGELOG } from '@/app/news/changelog';
 import { PLAY_STYLE_CONFIGS } from '@/app/api/game-models';
+import { sharesFreeSeat } from '@/app/ai/model-limit-utils';
 import {
     SupportedAiModels,
     SupportedAiKeyNames,
@@ -206,7 +207,7 @@ function catalogModels(): CatalogModel[] {
                 ? 'paid only'
                 : policy.maxBotsPerGame === -1
                     ? 'free and paid'
-                    : `${policy.maxBotsPerGame} / game on free tier`,
+                    : sharesFreeSeat(id) ? 'one of the larger trial models per game on free tier' : `${policy.maxBotsPerGame} / game on free tier`,
         });
     }
     return models;
